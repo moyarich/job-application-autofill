@@ -62,11 +62,11 @@ on:
           - delete-release-tag.yml
           - history-cleanup.yml
           - pages.yml
-          - prepare-release-pr.yml
           - publish-browser-extension.yml
           - publish-vscode-vsx.yml
           - publish.yml
           - release-approved-pr.yml
+          - release-create-pr.yml
           - release-draft.yml
           - release-tag.yml
           - release.yml
