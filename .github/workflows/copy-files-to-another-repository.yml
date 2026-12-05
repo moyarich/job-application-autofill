@@ -53,26 +53,28 @@ on:
           - ci_application-viewer.yml
           - ci_cli.yml
           - ci_docker.yml
+          - ci_npm-cross-platform.yml
           - ci_npm-package-lint.yml
           - ci_package-lock.yml
           - ci_pdf-ocr.yml
           - ci_playwright.yml
           - ci_prettier.yml
           - ci_storybook.yml
-          - delete-release-tag.yml
           - history-cleanup.yml
           - pages.yml
           - publish-browser-extension.yml
+          - publish-npm.yml
           - publish-vscode-vsx.yml
-          - publish.yml
           - release-approved-pr.yml
-          - release-create-pr.yml
-          - release-draft.yml
-          - release-tag.yml
-          - release.yml
-          - reset-release.yml
-          - restore-release.yml
-          - sync-release-package-choices.yml
+          - release-backfill-assets.yml
+          - release-drafter-auto.yml
+          - release-finalize-staged.yml
+          - release-package-assets.yml
+          - release-prepare-files-pr.yml
+          - release-recovery-delete-tag.yml
+          - release-recovery-manage-tag.yml
+          - release-recovery-reset.yml
+          - release-recovery-restore.yml
           - upgrade-dependencies.yml
       dry-run:
         description: Preview changes without writing to destination repositories
