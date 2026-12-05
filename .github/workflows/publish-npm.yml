@@ -1,4 +1,4 @@
-name: Publish npm package
+name: "Publish / npm"
 
 run-name: >-
   Publish · ${{ inputs.package }} · ${{ inputs.registry }} · ${{ inputs.version-mode

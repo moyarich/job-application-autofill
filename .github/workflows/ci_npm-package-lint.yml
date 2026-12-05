@@ -30,6 +30,7 @@ on:
         default: ""
 permissions:
   contents: read
+  packages: read
 jobs:
   workflow-call-input-summary:
     name: "job: Reusable workflow parameters"
