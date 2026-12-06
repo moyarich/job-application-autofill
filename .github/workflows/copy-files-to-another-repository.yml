@@ -67,10 +67,10 @@ on:
           - publish-vscode-vsx.yml
           - release-approved-pr.yml
           - release-backfill-assets.yml
-          - release-drafter-auto.yml
           - release-finalize-staged.yml
           - release-package-assets.yml
-          - release-prepare-files-pr.yml
+          - release-package-draft-auto.yml
+          - release-prepare-pr.yml
           - release-recovery-delete-tag.yml
           - release-recovery-manage-tag.yml
           - release-recovery-reset.yml
