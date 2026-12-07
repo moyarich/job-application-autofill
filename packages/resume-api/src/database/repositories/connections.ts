@@ -1,4 +1,9 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  randomUUID,
+} from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
   createAirtableConnector,
@@ -25,34 +30,73 @@ function canonicalEndpoint(value: unknown): string {
   if (typeof value !== "string" || value.length > 2048)
     throw new Error("Invalid MCP endpoint.");
   const url = new URL(value);
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
-    throw new Error("MCP endpoint must be HTTPS without credentials, query or fragment.");
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw new Error(
+      "MCP endpoint must be HTTPS without credentials, query or fragment.",
+    );
   return url.href;
 }
 
 export function approvedMcpEndpoints(): string[] {
-  return [...new Set((process.env.MOYA_MCP_ENDPOINTS ?? "").split(",")
-    .map((value) => value.trim()).filter(Boolean).map(canonicalEndpoint))];
+  return [
+    ...new Set(
+      (process.env.MOYA_MCP_ENDPOINTS ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+        .map(canonicalEndpoint),
+    ),
+  ];
 }
 
 function requireEndpoint(value: unknown): string {
   const endpoint = canonicalEndpoint(value);
-  if (!approvedMcpEndpoints().includes(endpoint)) throw new Error("MCP endpoint is not approved.");
+  if (!approvedMcpEndpoints().includes(endpoint))
+    throw new Error("MCP endpoint is not approved.");
   return endpoint;
 }
 
-type McpConfig = { endpoint: string; authentication: "none" | "token" | "oauth2"; tools: Record<string, ConnectorTool["access"]> };
+type McpConfig = {
+  endpoint: string;
+  authentication: "none" | "token" | "oauth2";
+  tools: Record<string, ConnectorTool["access"]>;
+};
 function parseMcpConfig(value: Record<string, unknown>): McpConfig {
   const endpoint = requireEndpoint(value.endpoint);
-  if (value.authentication !== "none" && value.authentication !== "token" && value.authentication !== "oauth2")
+  if (
+    value.authentication !== "none" &&
+    value.authentication !== "token" &&
+    value.authentication !== "oauth2"
+  )
     throw new Error("Invalid MCP authentication.");
-  if (!value.tools || typeof value.tools !== "object" || Array.isArray(value.tools))
+  if (
+    !value.tools ||
+    typeof value.tools !== "object" ||
+    Array.isArray(value.tools)
+  )
     throw new Error("Explicit MCP tool permissions are required.");
   const entries = Object.entries(value.tools);
-  if (!entries.length || entries.length > 50 || entries.some(([name, access]) =>
-    !/^[A-Za-z0-9_.-]{1,128}$/.test(name) || (access !== "read" && access !== "write")))
+  if (
+    !entries.length ||
+    entries.length > 50 ||
+    entries.some(
+      ([name, access]) =>
+        !/^[A-Za-z0-9_.-]{1,128}$/.test(name) ||
+        (access !== "read" && access !== "write"),
+    )
+  )
     throw new Error("Invalid MCP tool permissions.");
-  return { endpoint, authentication: value.authentication, tools: Object.fromEntries(entries) as McpConfig["tools"] };
+  return {
+    endpoint,
+    authentication: value.authentication,
+    tools: Object.fromEntries(entries) as McpConfig["tools"],
+  };
 }
 
 function key() {
@@ -79,9 +123,9 @@ function encrypt(secret: string, scope: string) {
 function decrypt(value: string, scope: string) {
   const encryptionKey = key();
   try {
-    const [nonce, tag, encrypted] = value.split(".").map((part) =>
-      Buffer.from(part, "base64"),
-    );
+    const [nonce, tag, encrypted] = value
+      .split(".")
+      .map((part) => Buffer.from(part, "base64"));
     const decipher = createDecipheriv("aes-256-gcm", encryptionKey, nonce);
     decipher.setAAD(Buffer.from(scope));
     decipher.setAuthTag(tag);
@@ -110,16 +154,24 @@ export function createConnections(
   db: DatabaseSync,
   requireProfile: (id: string) => string,
 ) {
-  const columns = "id,connector_id AS connectorId,name,allow_writes AS allowWrites,created_at AS createdAt";
+  const columns =
+    "id,connector_id AS connectorId,name,allow_writes AS allowWrites,created_at AS createdAt";
   const ajv = new Ajv();
   const oauth = createMcpOAuth();
   const refreshing = new Map<string, Promise<string>>();
-  const listConnectors = () => [...registry.list(), ...(approvedMcpEndpoints().length ? [mcpManifest] : [])];
+  const listConnectors = () => [
+    ...registry.list(),
+    ...(approvedMcpEndpoints().length ? [mcpManifest] : []),
+  ];
   function listConnections(profileId: string) {
     return (
-      db.prepare(
-        "SELECT " + columns + " FROM connections WHERE profile_id=? ORDER BY name,id",
-      ).all(requireProfile(profileId)) as ConnectionRow[]
+      db
+        .prepare(
+          "SELECT " +
+            columns +
+            " FROM connections WHERE profile_id=? ORDER BY name,id",
+        )
+        .all(requireProfile(profileId)) as ConnectionRow[]
     ).map(metadata);
   }
 
@@ -132,10 +184,20 @@ export function createConnections(
     const isMcp = value.connectorId === "mcp";
     const config = isMcp ? parseMcpConfig(value) : null;
     const needsToken = !config || config.authentication === "token";
-    const grant = config?.authentication === "oauth2" ? oauth.grant(owner, config.endpoint, value.flowId) : undefined;
+    const grant =
+      config?.authentication === "oauth2"
+        ? oauth.grant(owner, config.endpoint, value.flowId)
+        : undefined;
     if (
       Object.keys(value).some(
-        (field) => !["connectorId", "name", "accessToken", "allowWrites", ...(isMcp ? ["endpoint", "authentication", "tools", "flowId"] : [])].includes(field),
+        (field) =>
+          ![
+            "connectorId",
+            "name",
+            "accessToken",
+            "allowWrites",
+            ...(isMcp ? ["endpoint", "authentication", "tools", "flowId"] : []),
+          ].includes(field),
       ) ||
       typeof value.name !== "string" ||
       !value.name.trim() ||
@@ -145,7 +207,8 @@ export function createConnections(
       (!needsToken && value.accessToken !== "") ||
       value.accessToken.length > 4096 ||
       /\s/.test(value.accessToken) ||
-      (value.allowWrites !== undefined && typeof value.allowWrites !== "boolean") ||
+      (value.allowWrites !== undefined &&
+        typeof value.allowWrites !== "boolean") ||
       !listConnectors().some((item) => item.id === value.connectorId)
     ) {
       throw new Error("Invalid connection configuration.");
@@ -153,20 +216,27 @@ export function createConnections(
     const id = randomUUID();
     db.exec("BEGIN IMMEDIATE");
     try {
-    db.prepare(
-      "INSERT INTO connections VALUES(?,?,?,?,?,?,?)",
-    ).run(
-      id,
-      owner,
-      String(value.connectorId),
-      value.name.trim(),
-      Number(value.allowWrites === true),
-      grant ? encrypt(JSON.stringify(grant), owner + ":" + id) : needsToken ? encrypt(value.accessToken, owner + ":" + id) : "",
-      new Date().toISOString(),
-    );
-    if (config) db.prepare("INSERT INTO connection_mcp VALUES(?,?,?,?)")
-      .run(id, config.endpoint, config.authentication, JSON.stringify(config.tools));
-    db.exec("COMMIT");
+      db.prepare("INSERT INTO connections VALUES(?,?,?,?,?,?,?)").run(
+        id,
+        owner,
+        String(value.connectorId),
+        value.name.trim(),
+        Number(value.allowWrites === true),
+        grant
+          ? encrypt(JSON.stringify(grant), owner + ":" + id)
+          : needsToken
+            ? encrypt(value.accessToken, owner + ":" + id)
+            : "",
+        new Date().toISOString(),
+      );
+      if (config)
+        db.prepare("INSERT INTO connection_mcp VALUES(?,?,?,?)").run(
+          id,
+          config.endpoint,
+          config.authentication,
+          JSON.stringify(config.tools),
+        );
+      db.exec("COMMIT");
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
@@ -176,59 +246,112 @@ export function createConnections(
   }
 
   function removeConnection(profileId: string, id: string) {
-    const result = db.prepare(
-      "DELETE FROM connections WHERE profile_id=? AND id=?",
-    ).run(requireProfile(profileId), id);
+    const result = db
+      .prepare("DELETE FROM connections WHERE profile_id=? AND id=?")
+      .run(requireProfile(profileId), id);
     if (!result.changes) throw new Error("Connection not found.");
     return { deleted: true };
   }
 
-  async function oauthToken(owner: string, id: string, credential: string, endpoint: string) {
+  async function oauthToken(
+    owner: string,
+    id: string,
+    credential: string,
+    endpoint: string,
+  ) {
     const active = refreshing.get(id);
     if (active) return active;
     const task = (async () => {
-      const current = JSON.parse(decrypt(credential, owner + ":" + id)) as OAuthGrant;
-      if (current.config.endpoint !== endpoint) throw new Error("OAuth resource mismatch.");
+      const current = JSON.parse(
+        decrypt(credential, owner + ":" + id),
+      ) as OAuthGrant;
+      if (current.config.endpoint !== endpoint)
+        throw new Error("OAuth resource mismatch.");
       const next = await oauth.refresh(current);
       if (next !== current) {
-        const update = db.prepare("UPDATE connections SET credential=? WHERE id=? AND profile_id=? AND credential=?")
-          .run(encrypt(JSON.stringify(next), owner + ":" + id), id, owner, credential);
+        const update = db
+          .prepare(
+            "UPDATE connections SET credential=? WHERE id=? AND profile_id=? AND credential=?",
+          )
+          .run(
+            encrypt(JSON.stringify(next), owner + ":" + id),
+            id,
+            owner,
+            credential,
+          );
         if (!update.changes) throw new Error("OAuth connection changed.");
       }
       return next.tokens.accessToken;
     })();
     refreshing.set(id, task);
-    try { return await task; } finally { refreshing.delete(id); }
+    try {
+      return await task;
+    } finally {
+      refreshing.delete(id);
+    }
   }
 
   async function withConnection<T>(
     profileId: string,
     id: string,
-    action: (session: Awaited<ReturnType<typeof registry.connect>>) => Promise<T>,
+    action: (
+      session: Awaited<ReturnType<typeof registry.connect>>,
+    ) => Promise<T>,
   ) {
     const owner = requireProfile(profileId);
-    const row = db.prepare(
-      "SELECT " + columns + ",credential FROM connections WHERE profile_id=? AND id=?",
-    ).get(owner, id) as (ConnectionRow & { credential: string }) | undefined;
+    const row = db
+      .prepare(
+        "SELECT " +
+          columns +
+          ",credential FROM connections WHERE profile_id=? AND id=?",
+      )
+      .get(owner, id) as (ConnectionRow & { credential: string }) | undefined;
     if (!row) throw new Error("Connection not found.");
     const context = {
       connectionId: id,
       profileId: owner,
       configuration: { allowWrites: Boolean(row.allowWrites) },
       getSecret: async (name: string) =>
-        name === "accessToken" ? decrypt(row.credential, owner + ":" + id) : undefined,
+        name === "accessToken"
+          ? decrypt(row.credential, owner + ":" + id)
+          : undefined,
     };
     let session;
     if (row.connectorId === "mcp") {
-      const stored = db.prepare("SELECT endpoint,authentication,tools_json AS toolsJson FROM connection_mcp WHERE connection_id=?").get(id) as { endpoint: string; authentication: string; toolsJson: string } | undefined;
+      const stored = db
+        .prepare(
+          "SELECT endpoint,authentication,tools_json AS toolsJson FROM connection_mcp WHERE connection_id=?",
+        )
+        .get(id) as
+        | { endpoint: string; authentication: string; toolsJson: string }
+        | undefined;
       if (!stored) throw new Error("MCP configuration not found.");
-      const config = parseMcpConfig({ ...stored, tools: JSON.parse(stored.toolsJson) });
+      const config = parseMcpConfig({
+        ...stored,
+        tools: JSON.parse(stored.toolsJson),
+      });
       const connector = createMcpConnector({
-        manifest: { ...mcpManifest, authentication: config.authentication === "oauth2" ? "token" : config.authentication },
+        manifest: {
+          ...mcpManifest,
+          authentication:
+            config.authentication === "oauth2"
+              ? "token"
+              : config.authentication,
+        },
         endpoint: config.endpoint,
         tools: config.tools,
       });
-      session = await connector.connect(config.authentication === "oauth2" ? { ...context, getSecret: async (name) => name === "accessToken" ? oauthToken(owner, id, row.credential, config.endpoint) : undefined } : context);
+      session = await connector.connect(
+        config.authentication === "oauth2"
+          ? {
+              ...context,
+              getSecret: async (name) =>
+                name === "accessToken"
+                  ? oauthToken(owner, id, row.credential, config.endpoint)
+                  : undefined,
+            }
+          : context,
+      );
     } else {
       session = await registry.connect(row.connectorId, context);
     }
@@ -241,19 +364,37 @@ export function createConnections(
 
   async function discoverMcpTools(profileId: string, raw: unknown) {
     const owner = requireProfile(profileId);
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid discovery configuration.");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+      throw new Error("Invalid discovery configuration.");
     const value = raw as Record<string, unknown>;
     const endpoint = requireEndpoint(value.endpoint);
     const authentication = value.authentication;
     const token = value.accessToken;
-    if ((authentication !== "token" && authentication !== "none" && authentication !== "oauth2") ||
-      typeof token !== "string" || token.length > 4096 || /\s/.test(token) ||
+    if (
+      (authentication !== "token" &&
+        authentication !== "none" &&
+        authentication !== "oauth2") ||
+      typeof token !== "string" ||
+      token.length > 4096 ||
+      /\s/.test(token) ||
       (authentication === "token" ? !token : token !== "") ||
-      Object.keys(value).some((key) => !["endpoint", "authentication", "accessToken", "flowId"].includes(key)))
+      Object.keys(value).some(
+        (key) =>
+          !["endpoint", "authentication", "accessToken", "flowId"].includes(
+            key,
+          ),
+      )
+    )
       throw new Error("Invalid discovery credentials.");
-    const grant = authentication === "oauth2" ? oauth.grant(owner, endpoint, value.flowId) : undefined;
+    const grant =
+      authentication === "oauth2"
+        ? oauth.grant(owner, endpoint, value.flowId)
+        : undefined;
     const connector = createMcpConnector({
-      manifest: { ...mcpManifest, authentication: authentication === "oauth2" ? "token" : authentication },
+      manifest: {
+        ...mcpManifest,
+        authentication: authentication === "oauth2" ? "token" : authentication,
+      },
       endpoint,
       tools: {},
       discoveryOnly: true,
@@ -262,10 +403,20 @@ export function createConnections(
       connectionId: "discovery",
       profileId: owner,
       configuration: { allowWrites: false },
-      getSecret: async (name) => name === "accessToken" ? grant?.tokens.accessToken ?? (authentication === "token" ? token : undefined) : undefined,
+      getSecret: async (name) =>
+        name === "accessToken"
+          ? (grant?.tokens.accessToken ??
+            (authentication === "token" ? token : undefined))
+          : undefined,
     });
     try {
-      return (await session.listTools()).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+      return (await session.listTools()).map(
+        ({ name, description, inputSchema }) => ({
+          name,
+          description,
+          inputSchema,
+        }),
+      );
     } finally {
       await session.close();
     }
@@ -282,7 +433,9 @@ export function createConnections(
     input: unknown,
   ) {
     return withConnection(profileId, id, async (session) => {
-      const tool = (await session.listTools()).find((item) => item.name === name);
+      const tool = (await session.listTools()).find(
+        (item) => item.name === name,
+      );
       if (!tool) throw new Error("Connection tool is unavailable.");
       if (!ajv.compile(tool.inputSchema as AnySchema)(input)) {
         throw new Error("Invalid connection tool input.");
@@ -293,8 +446,12 @@ export function createConnections(
 
   return {
     listMcpEndpoints: approvedMcpEndpoints,
-    listMcpOAuthEndpoints: () => oauth.endpoints().filter((endpoint) => approvedMcpEndpoints().includes(endpoint)),
-    beginMcpOAuth: (profileId: string, endpoint: unknown) => oauth.begin(requireProfile(profileId), requireEndpoint(endpoint)),
+    listMcpOAuthEndpoints: () =>
+      oauth
+        .endpoints()
+        .filter((endpoint) => approvedMcpEndpoints().includes(endpoint)),
+    beginMcpOAuth: (profileId: string, endpoint: unknown) =>
+      oauth.begin(requireProfile(profileId), requireEndpoint(endpoint)),
     completeMcpOAuth: (params: URLSearchParams) => oauth.callback(params),
     discoverMcpTools,
     listConnectors,

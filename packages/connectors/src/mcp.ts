@@ -19,9 +19,15 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Read bounded JSON or a request-scoped SSE response; never execute server requests. */
-async function readMessage(response: Response, id: number): Promise<Record<string, unknown>> {
+async function readMessage(
+  response: Response,
+  id: number,
+): Promise<Record<string, unknown>> {
   const type = response.headers.get("content-type") ?? "";
-  if (!response.body || (!type.includes("application/json") && !type.includes("text/event-stream"))) {
+  if (
+    !response.body ||
+    (!type.includes("application/json") && !type.includes("text/event-stream"))
+  ) {
     await response.body?.cancel();
     throw new Error("Unsupported MCP response content type.");
   }
@@ -44,8 +50,11 @@ async function readMessage(response: Response, id: number): Promise<Record<strin
     while (true) {
       const { done, value } = await reader.read();
       bytes += value?.byteLength ?? 0;
-      if (bytes > maxResponseBytes) throw new Error("MCP response exceeds size limit.");
-      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      if (bytes > maxResponseBytes)
+        throw new Error("MCP response exceeds size limit.");
+      buffer += done
+        ? decoder.decode()
+        : decoder.decode(value, { stream: true });
       if (type.includes("text/event-stream")) {
         let end: number;
         while ((end = buffer.indexOf("\n")) >= 0) {
@@ -60,7 +69,8 @@ async function readMessage(response: Response, id: number): Promise<Record<strin
         }
       }
       if (done) {
-        if (type.includes("application/json")) return record(JSON.parse(buffer));
+        if (type.includes("application/json"))
+          return record(JSON.parse(buffer));
         throw new Error("MCP event stream ended before the response.");
       }
     }
@@ -103,7 +113,8 @@ export function createMcpConnector(
       let nextId = 0;
 
       async function rpc(method: string, params: Record<string, unknown>) {
-        if (controller.signal.aborted) throw new Error("MCP session is closed.");
+        if (controller.signal.aborted)
+          throw new Error("MCP session is closed.");
         const id = ++nextId;
         const headers = new Headers({
           Accept: "application/json, text/event-stream",
@@ -111,13 +122,17 @@ export function createMcpConnector(
           "MCP-Protocol-Version": version,
           "Mcp-Method": method,
         });
-        if (typeof params.name === "string") headers.set("Mcp-Name", params.name);
+        if (typeof params.name === "string")
+          headers.set("Mcp-Name", params.name);
         if (token) headers.set("Authorization", "Bearer " + token);
         const response = await request(endpoint, {
           method: "POST",
           headers,
           redirect: "error",
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(15000),
+          ]),
           body: JSON.stringify({
             jsonrpc: "2.0",
             id,
@@ -126,12 +141,17 @@ export function createMcpConnector(
               ...params,
               _meta: {
                 "io.modelcontextprotocol/protocolVersion": version,
-                "io.modelcontextprotocol/clientInfo": { name: "Moya", version: "0.1.0" },
+                "io.modelcontextprotocol/clientInfo": {
+                  name: "Moya",
+                  version: "0.1.0",
+                },
                 "io.modelcontextprotocol/clientCapabilities": {},
               },
             },
           }),
-        }).catch(() => { throw new Error("MCP request failed."); });
+        }).catch(() => {
+          throw new Error("MCP request failed.");
+        });
         if (!response.ok) {
           await response.body?.cancel();
           throw new Error("MCP HTTP error: " + response.status);
@@ -140,7 +160,8 @@ export function createMcpConnector(
         if (message.jsonrpc !== "2.0" || message.id !== id || message.error)
           throw new Error("Invalid or unsuccessful MCP response.");
         const result = record(message.result);
-        if (result.resultType !== "complete") throw new Error("Unsupported MCP result type.");
+        if (result.resultType !== "complete")
+          throw new Error("Unsupported MCP result type.");
         return result;
       }
       async function listTools(): Promise<ConnectorTool[]> {
@@ -154,12 +175,23 @@ export function createMcpConnector(
           }
           for (const entry of result.tools) {
             const item = record(entry);
-            if (typeof item.name !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(item.name)) continue;
-            const access = options.discoveryOnly ? "write" : allowed.get(item.name);
-            if (!access) continue;
-            if (!options.discoveryOnly && access === "write" && context.configuration.allowWrites !== true)
+            if (
+              typeof item.name !== "string" ||
+              !/^[A-Za-z0-9_.-]{1,128}$/.test(item.name)
+            )
               continue;
-            if (found.size >= 500 && !found.has(item.name)) throw new Error("MCP tool limit exceeded.");
+            const access = options.discoveryOnly
+              ? "write"
+              : allowed.get(item.name);
+            if (!access) continue;
+            if (
+              !options.discoveryOnly &&
+              access === "write" &&
+              context.configuration.allowWrites !== true
+            )
+              continue;
+            if (found.size >= 500 && !found.has(item.name))
+              throw new Error("MCP tool limit exceeded.");
             found.set(item.name, {
               name: item.name,
               description:
@@ -169,7 +201,9 @@ export function createMcpConnector(
             });
           }
           cursor =
-            typeof result.nextCursor === "string" ? result.nextCursor : undefined;
+            typeof result.nextCursor === "string"
+              ? result.nextCursor
+              : undefined;
           if (cursor) {
             if (cursors.has(cursor) || cursors.size >= 99) {
               throw new Error("MCP pagination limit exceeded.");
@@ -182,7 +216,8 @@ export function createMcpConnector(
       return {
         listTools,
         async callTool(name, input) {
-          if (options.discoveryOnly) throw new Error("MCP discovery session cannot execute tools.");
+          if (options.discoveryOnly)
+            throw new Error("MCP discovery session cannot execute tools.");
           const tools = await listTools();
           if (!tools.some((tool) => tool.name === name)) {
             throw new Error("MCP tool is not allowed.");

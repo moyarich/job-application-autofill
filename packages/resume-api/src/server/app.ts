@@ -15,8 +15,11 @@ function isDashboardRequest(headers: Headers, allowedOrigin: string): boolean {
   // Fetch Metadata prevents a different website from reading local resume data,
   // even if it attempts to supply the dashboard marker header.
   const fetchSite = headers["sec-fetch-site"];
-  const sameSite = !fetchSite || fetchSite === "same-origin" || fetchSite === "none";
-  return originAllowed && sameSite && headers["x-moya-client"] === DASHBOARD_CLIENT;
+  const sameSite =
+    !fetchSite || fetchSite === "same-origin" || fetchSite === "none";
+  return (
+    originAllowed && sameSite && headers["x-moya-client"] === DASHBOARD_CLIENT
+  );
 }
 
 /** Read a header that must not be repeated. */
@@ -40,12 +43,23 @@ export function createApiHandler(store: Store, options: { origin: string }) {
       }
 
       // OAuth callback is authenticated by one-time state, PKCE and issuer checks.
-      if (method === "GET" && url.pathname === "/api/connectors/mcp-oauth/callback") {
+      if (
+        method === "GET" &&
+        url.pathname === "/api/connectors/mcp-oauth/callback"
+      ) {
         try {
           await store.completeMcpOAuth(url.searchParams);
-          return reply(200, "Authorization completed. Close this tab and return to Connections.", "text/plain; charset=utf-8");
+          return reply(
+            200,
+            "Authorization completed. Close this tab and return to Connections.",
+            "text/plain; charset=utf-8",
+          );
         } catch {
-          return reply(400, "Authorization failed or expired. Return to Connections and start again.", "text/plain; charset=utf-8");
+          return reply(
+            400,
+            "Authorization failed or expired. Return to Connections and start again.",
+            "text/plain; charset=utf-8",
+          );
         }
       }
       if (!isDashboardRequest(headers, options.origin)) {

@@ -2,7 +2,10 @@ import { createCipheriv } from "node:crypto";
 import { connect, createServer, type Socket } from "node:net";
 
 /** VNC authentication uses DES with each password byte's bits reversed. */
-export function vncChallengeResponse(password: string, challenge: Buffer): Buffer {
+export function vncChallengeResponse(
+  password: string,
+  challenge: Buffer,
+): Buffer {
   if (challenge.length !== 16) throw new Error("Invalid VNC challenge.");
   const key = Buffer.alloc(8);
   Buffer.from(password, "latin1").copy(key, 0, 0, 8);
@@ -14,7 +17,11 @@ export function vncChallengeResponse(password: string, challenge: Buffer): Buffe
   }
   // DES-EDE3 with the same key repeated three times equals single DES.
   // des-ede3 remains available on Node/OpenSSL builds without legacy providers.
-  const cipher = createCipheriv("des-ede3", Buffer.concat([key, key, key]), null);
+  const cipher = createCipheriv(
+    "des-ede3",
+    Buffer.concat([key, key, key]),
+    null,
+  );
   cipher.setAutoPadding(false);
   return Buffer.concat([cipher.update(challenge), cipher.final()]);
 }
@@ -22,7 +29,11 @@ export function vncChallengeResponse(password: string, challenge: Buffer): Buffe
 /** Buffer exact RFB protocol bytes during authentication, then release the socket. */
 class Reader {
   private buffered = Buffer.alloc(0);
-  private waiting?: { count: number; resolve: (data: Buffer) => void; reject: (error: Error) => void };
+  private waiting?: {
+    count: number;
+    resolve: (data: Buffer) => void;
+    reject: (error: Error) => void;
+  };
   private readonly onData = (chunk: Buffer) => {
     this.buffered = Buffer.concat([this.buffered, chunk]);
     if (this.buffered.length > 65536) {
@@ -31,8 +42,10 @@ class Reader {
     }
     this.flush();
   };
-  private readonly onClose = () => this.waiting?.reject(new Error("VNC connection closed."));
-  private readonly onError = () => this.waiting?.reject(new Error("VNC connection failed."));
+  private readonly onClose = () =>
+    this.waiting?.reject(new Error("VNC connection closed."));
+  private readonly onError = () =>
+    this.waiting?.reject(new Error("VNC connection failed."));
 
   constructor(private readonly socket: Socket) {
     socket.on("data", this.onData);
@@ -41,7 +54,8 @@ class Reader {
   }
 
   take(count: number): Promise<Buffer> {
-    if (this.waiting) throw new Error("Concurrent VNC reads are not supported.");
+    if (this.waiting)
+      throw new Error("Concurrent VNC reads are not supported.");
     if (this.buffered.length >= count) {
       const result = this.buffered.subarray(0, count);
       this.buffered = this.buffered.subarray(count);
@@ -74,8 +88,12 @@ class Reader {
  * localhost x11vnc server. The password is only handled by this Node process.
  * The bridge is reachable solely through the session-checked WebSocket proxy.
  */
-export function createAuthenticatedVncBridge(password: string, upstreamPort = 5900) {
-  if (!password) throw new Error("WEB_VNC_PASSWORD is required for the viewer.");
+export function createAuthenticatedVncBridge(
+  password: string,
+  upstreamPort = 5900,
+) {
+  if (!password)
+    throw new Error("WEB_VNC_PASSWORD is required for the viewer.");
   return createServer((viewer) => {
     const backend = connect(upstreamPort, "127.0.0.1");
     const browser = new Reader(viewer);
@@ -96,7 +114,8 @@ export function createAuthenticatedVncBridge(password: string, upstreamPort = 59
       const count = (await server.take(1))[0];
       if (!count) throw new Error("VNC security negotiation failed.");
       const types = await server.take(count);
-      if (!types.includes(2)) throw new Error("VNC password authentication is unavailable.");
+      if (!types.includes(2))
+        throw new Error("VNC password authentication is unavailable.");
       // Present security type None to noVNC, but use type 2 with x11vnc locally.
       viewer.write(Buffer.from([1, 1]));
       if ((await browser.take(1))[0] !== 1)

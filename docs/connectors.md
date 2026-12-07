@@ -2,14 +2,14 @@
 
 The local API owns credentials, profile-scoped records and synchronization. No model is involved.
 
-| Layer | Location |
-| --- | --- |
-| Connector interface and registry | `packages/connectors/src` |
-| Native Airtable and optional remote MCP adapters | `packages/connectors/src` |
-| Credential storage and tool authorization | `packages/resume-api/src/database/repositories/connections.ts` |
-| Mapping, links, review and transfers | `packages/resume-api/src/database/repositories/application-sync.ts` |
-| HTTP routes | `packages/resume-api/src/api/connections.ts` |
-| Dashboard | `packages/job-application-autofill/src/pages/connections` |
+| Layer                                            | Location                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------- |
+| Connector interface and registry                 | `packages/connectors/src`                                           |
+| Native Airtable and optional remote MCP adapters | `packages/connectors/src`                                           |
+| Credential storage and tool authorization        | `packages/resume-api/src/database/repositories/connections.ts`      |
+| Mapping, links, review and transfers             | `packages/resume-api/src/database/repositories/application-sync.ts` |
+| HTTP routes                                      | `packages/resume-api/src/api/connections.ts`                        |
+| Dashboard                                        | `packages/job-application-autofill/src/pages/connections`           |
 
 ## Data and access
 

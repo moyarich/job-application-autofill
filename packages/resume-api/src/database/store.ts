@@ -1187,11 +1187,35 @@ export function openStore(
   }
   const connections = createConnections(db, requireProfile);
   const links = createMcpLinks(db, connections);
-  const imports = createMcpImports(db, connections, getJobList, updateJobRecord, links);
+  const imports = createMcpImports(
+    db,
+    connections,
+    getJobList,
+    updateJobRecord,
+    links,
+  );
   const review = createMcpChangeReview(connections, imports, links, getJobList);
-  const resolution = createMcpResolution(db, connections, imports, links, review, getJobList);
-  const schedules = createMcpSchedules(db, connections, imports, links, resolution);
-  const airtable = createApplicationSync(db, connections, getJobList, updateJobRecord);
+  const resolution = createMcpResolution(
+    db,
+    connections,
+    imports,
+    links,
+    review,
+    getJobList,
+  );
+  const schedules = createMcpSchedules(
+    db,
+    connections,
+    imports,
+    links,
+    resolution,
+  );
+  const airtable = createApplicationSync(
+    db,
+    connections,
+    getJobList,
+    updateJobRecord,
+  );
   return {
     ...connections,
     listMcpLinks: links.listMcpLinks,
@@ -1203,7 +1227,10 @@ export function openStore(
     ...schedules,
     ...airtable,
     async runDueConnectionSchedules() {
-      await Promise.all([airtable.runDueConnectionSchedules(), schedules.runDueMcpSchedules()]);
+      await Promise.all([
+        airtable.runDueConnectionSchedules(),
+        schedules.runDueMcpSchedules(),
+      ]);
     },
     ...createApplicationPreferences(db, requireProfile),
     listProfiles,

@@ -1,8 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import {
-  focusViewerBrowser,
-  pasteViewerText,
-} from "../../api/viewer";
+import { focusViewerBrowser, pasteViewerText } from "../../api/viewer";
 
 interface RemoteFrame extends EventTarget {
   scaleViewport: boolean;
@@ -231,9 +228,7 @@ export const NoVncView = forwardRef<
           );
       });
       rfb.addEventListener("securityfailure", () =>
-        report(
-          "Browser authentication failed. Reopen the application viewer.",
-        ),
+        report("Browser authentication failed. Reopen the application viewer."),
       );
     })().catch((error: Error) => {
       if (!disposed)

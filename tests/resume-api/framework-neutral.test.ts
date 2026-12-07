@@ -64,7 +64,9 @@ describe("transport-neutral resume API", () => {
     const original = process.env.WEB_VNC_PASSWORD;
     process.env.WEB_VNC_PASSWORD = "private-vnc-secret";
     try {
-      const handler = createApiHandler(store, { origin: "http://localhost:5173" });
+      const handler = createApiHandler(store, {
+        origin: "http://localhost:5173",
+      });
       const response = await handler(request("/api/viewer/config"));
       expect(response.status).toBe(404);
       expect(JSON.stringify(response.body)).not.toContain("private-vnc-secret");
@@ -80,14 +82,18 @@ describe("transport-neutral resume API", () => {
     const pii = "private-person@example.test / 555-0101";
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const handler = createApiHandler(store, { origin: "http://localhost:5173" });
+      const handler = createApiHandler(store, {
+        origin: "http://localhost:5173",
+      });
       vi.spyOn(store, "listResumes").mockImplementation(() => {
         throw new Error(pii);
       });
       const response = await handler(request("/api/resumes"));
       expect(response.status).toBe(400);
       expect(JSON.stringify(response.body)).not.toContain(pii);
-      expect(response.body).toEqual({ error: "Request could not be processed." });
+      expect(response.body).toEqual({
+        error: "Request could not be processed.",
+      });
       expect(spy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();

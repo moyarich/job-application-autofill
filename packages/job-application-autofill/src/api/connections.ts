@@ -40,7 +40,9 @@ export async function connectionRequest<T>(
     signal,
   });
   if (!response.ok) {
-    throw new Error("Connection request failed (HTTP " + response.status + ").");
+    throw new Error(
+      "Connection request failed (HTTP " + response.status + ").",
+    );
   }
   return (await response.json()) as T;
 }

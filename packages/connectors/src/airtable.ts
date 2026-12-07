@@ -40,13 +40,11 @@ const tools = [
     { baseId, tableId, offset },
     ["baseId", "tableId"],
   ),
-  tool(
-    "get_record",
-    "Read one record",
-    "read",
-    { baseId, tableId, recordId },
-    ["baseId", "tableId", "recordId"],
-  ),
+  tool("get_record", "Read one record", "read", { baseId, tableId, recordId }, [
+    "baseId",
+    "tableId",
+    "recordId",
+  ]),
   tool(
     "create_record",
     "Create a record",
@@ -114,7 +112,9 @@ export function createAirtableConnector(
           if (!definition) throw new Error("Airtable tool is unavailable.");
           const data = object(input);
           const properties = object(definition.inputSchema.properties);
-          if (Object.keys(data).some((key) => !Object.hasOwn(properties, key))) {
+          if (
+            Object.keys(data).some((key) => !Object.hasOwn(properties, key))
+          ) {
             throw new Error("Unknown Airtable tool parameter.");
           }
           let path = "meta/bases";
@@ -150,7 +150,10 @@ export function createAirtableConnector(
             url.searchParams.set("returnFieldsByFieldId", "true");
           }
           if (body) {
-            body = JSON.stringify({ ...JSON.parse(body), returnFieldsByFieldId: true });
+            body = JSON.stringify({
+              ...JSON.parse(body),
+              returnFieldsByFieldId: true,
+            });
           }
           if (data.offset !== undefined) {
             if (typeof data.offset !== "string" || !data.offset) {

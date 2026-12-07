@@ -99,7 +99,9 @@ export function initializeDatabase(db: DatabaseSync): void {
       if (version === 12) {
         db.exec("ALTER TABLE connection_mcp RENAME TO connection_mcp_previous");
         db.exec(tableSql("connection-mcp.sql"));
-        db.exec("INSERT INTO connection_mcp SELECT * FROM connection_mcp_previous; DROP TABLE connection_mcp_previous");
+        db.exec(
+          "INSERT INTO connection_mcp SELECT * FROM connection_mcp_previous; DROP TABLE connection_mcp_previous",
+        );
       } else db.exec(tableSql("connection-mcp.sql"));
       db.exec(tableSql("connection-workflows.sql"));
       db.exec(tableSql("connection-import-workflows.sql"));

@@ -32,8 +32,12 @@ test("manages profile connections without exposing the saved token", async ({
     await page.getByLabel("Connection name").fill("Job tracker");
     await page.getByLabel("Personal access token").fill("example-token");
     await page.getByRole("button", { name: "Save connection" }).click();
-    await expect(page.getByRole("heading", { name: "Job tracker" })).toBeVisible();
-    expect(store.listConnections(DEFAULT_PROFILE_ID)[0].allowWrites).toBe(false);
+    await expect(
+      page.getByRole("heading", { name: "Job tracker" }),
+    ).toBeVisible();
+    expect(store.listConnections(DEFAULT_PROFILE_ID)[0].allowWrites).toBe(
+      false,
+    );
     await page.reload();
     await page.getByRole("button", { name: "View tools" }).click();
     await expect(page.getByText("list_bases", { exact: true })).toBeVisible();

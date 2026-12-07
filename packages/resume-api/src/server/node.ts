@@ -32,18 +32,24 @@ export function createNodeServer(
     try {
       // Only the Node server may reach the internal noVNC static asset server.
       if (req.method === "GET" && req.url.pathname.startsWith("/vnc/")) {
-        const upstream = httpRequest({
-          hostname: "127.0.0.1", port: 6080,
-          path: req.url.pathname.slice(4), method: "GET",
-        }, (source) => {
-          response.writeHead(source.statusCode ?? 502, {
-            "Content-Type": source.headers["content-type"] ?? "application/octet-stream",
-            "Cache-Control": "no-store",
-            "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
-          });
-          source.pipe(response);
-        });
+        const upstream = httpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: 6080,
+            path: req.url.pathname.slice(4),
+            method: "GET",
+          },
+          (source) => {
+            response.writeHead(source.statusCode ?? 502, {
+              "Content-Type":
+                source.headers["content-type"] ?? "application/octet-stream",
+              "Cache-Control": "no-store",
+              "Referrer-Policy": "no-referrer",
+              "X-Content-Type-Options": "nosniff",
+            });
+            source.pipe(response);
+          },
+        );
         upstream.on("error", () => {
           if (!response.headersSent) response.writeHead(502);
           response.end();
@@ -129,12 +135,14 @@ export function createNodeServer(
       const url = new URL(request.url ?? "/", "http://localhost");
       const session = url.searchParams.get("session");
       const profile = url.searchParams.get("profile");
-      const validId = (id: string | null) => !!id && /^[0-9a-f-]{36}$/i.test(id);
+      const validId = (id: string | null) =>
+        !!id && /^[0-9a-f-]{36}$/i.test(id);
       if (
         url.pathname !== "/vnc/websockify" ||
         request.headers.origin !== allowedOrigin ||
         request.headers["sec-fetch-site"] === "cross-site" ||
-        !validId(session) || !validId(profile)
+        !validId(session) ||
+        !validId(profile)
       ) {
         socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
         return;
@@ -154,14 +162,18 @@ export function createNodeServer(
         return;
       }
       const upstream = httpRequest({
-        hostname: "127.0.0.1", port: 6080, path: "/websockify",
+        hostname: "127.0.0.1",
+        port: 6080,
+        path: "/websockify",
         headers: {
           ...(request.headers as IncomingHttpHeaders),
           host: "127.0.0.1:6080",
         },
       });
       upstream.once("upgrade", (reply, tunnel, tunnelHead) => {
-        socket.write(`HTTP/1.1 101 Switching Protocols\r\n${reply.rawHeaders.reduce((lines, value, index, array) => index % 2 === 0 ? lines + value + ": " + array[index + 1] + "\r\n" : lines, "")}\r\n`);
+        socket.write(
+          `HTTP/1.1 101 Switching Protocols\r\n${reply.rawHeaders.reduce((lines, value, index, array) => (index % 2 === 0 ? lines + value + ": " + array[index + 1] + "\r\n" : lines), "")}\r\n`,
+        );
         if (head.length) tunnel.write(head);
         if (tunnelHead.length) socket.write(tunnelHead);
         socket.on("error", () => tunnel.destroy());

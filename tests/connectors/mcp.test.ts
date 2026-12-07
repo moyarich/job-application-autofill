@@ -50,16 +50,22 @@ describe("MCP connector", () => {
   it("discovers unapproved tools without permitting any execution", async () => {
     const { request, session } = fixture(false, true);
     const connection = await session;
-    expect((await connection.listTools()).map((tool) => tool.name)).toEqual(["read", "write", "unknown"]);
-    await expect(connection.callTool("read", {})).rejects.toThrow("cannot execute");
+    expect((await connection.listTools()).map((tool) => tool.name)).toEqual([
+      "read",
+      "write",
+      "unknown",
+    ]);
+    await expect(connection.callTool("read", {})).rejects.toThrow(
+      "cannot execute",
+    );
     expect(request).toHaveBeenCalledTimes(1);
     await connection.close();
   });
   it("discovers only explicitly allowed tools", async () => {
     const { session } = fixture();
-    expect((await (await session).listTools()).map((tool) => tool.name)).toEqual([
-      "read",
-    ]);
+    expect(
+      (await (await session).listTools()).map((tool) => tool.name),
+    ).toEqual(["read"]);
   });
 
   it("calls a permitted tool with protocol headers and credentials", async () => {

@@ -32,7 +32,10 @@ const scheduleTimer = setInterval(() => {
 scheduleTimer.unref();
 // Password stays in Node; only the loopback RFB adapter can reach x11vnc.
 if (process.env.CONTAINER_MODE === "true")
-  createAuthenticatedVncBridge(process.env.WEB_VNC_PASSWORD ?? "").listen(5901, "127.0.0.1");
+  createAuthenticatedVncBridge(process.env.WEB_VNC_PASSWORD ?? "").listen(
+    5901,
+    "127.0.0.1",
+  );
 createNodeServer(handler, origin).listen(port, host, () =>
   console.log(
     "job-application-autofill local API listening on " + host + ":" + port,

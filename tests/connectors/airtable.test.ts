@@ -18,7 +18,9 @@ function fixture(allowWrites = false) {
 describe("Airtable connector", () => {
   it("reads a page using stable field IDs and an opaque offset", async () => {
     const { request, session } = fixture();
-    const result = await (await session).callTool("list_records", {
+    const result = await (
+      await session
+    ).callTool("list_records", {
       baseId: "app123",
       tableId: "tbl123",
       offset: "next/offset",
@@ -50,7 +52,9 @@ describe("Airtable connector", () => {
 
   it("updates records without replacing unrelated fields", async () => {
     const { request, session } = fixture(true);
-    await (await session).callTool("update_record", {
+    await (
+      await session
+    ).callTool("update_record", {
       baseId: "app123",
       tableId: "tbl123",
       recordId: "rec123",
@@ -61,7 +65,10 @@ describe("Airtable connector", () => {
     );
     expect(request.mock.calls[0][1]).toMatchObject({
       method: "PATCH",
-      body: JSON.stringify({ fields: { fld123: "Applied" }, returnFieldsByFieldId: true }),
+      body: JSON.stringify({
+        fields: { fld123: "Applied" },
+        returnFieldsByFieldId: true,
+      }),
     });
   });
 
@@ -80,9 +87,11 @@ describe("Airtable connector", () => {
 
   it("does not expose error response bodies", async () => {
     const { request, session } = fixture();
-    request.mockResolvedValueOnce(new Response("private data", { status: 403 }));
-    await expect(
-      (await session).callTool("list_bases", {}),
-    ).rejects.toThrow("HTTP 403");
+    request.mockResolvedValueOnce(
+      new Response("private data", { status: 403 }),
+    );
+    await expect((await session).callTool("list_bases", {})).rejects.toThrow(
+      "HTTP 403",
+    );
   });
 });

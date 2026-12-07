@@ -22,7 +22,7 @@ pypdfium2
                               ▼
                         Recognized text
 ```
-       
+
 ## Install
 
 From the repository root, install into your Python environment:

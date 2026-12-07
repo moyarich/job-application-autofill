@@ -4,7 +4,10 @@ import { ConnectionHistory } from "./ConnectionHistory";
 import { AirtableChangeReview } from "./AirtableChangeReview";
 import { connectionRequest, type Connection } from "../../api/connections";
 import { readJobs } from "../../api/client";
-import type { ApplicationStatus, JobApplication } from "../../types/job-application";
+import type {
+  ApplicationStatus,
+  JobApplication,
+} from "../../types/job-application";
 
 const fields = ["company", "role", "url", "notes"] as const;
 type Field = (typeof fields)[number];
@@ -16,8 +19,14 @@ const statuses: { id: ApplicationStatus; label: string }[] = [
   { id: "interview", label: "Interview" },
   { id: "rejected", label: "Rejected" },
 ];
-type StatusMapping = { fieldId: string; values: Record<ApplicationStatus, string> };
-const emptyStatusValues = () => Object.fromEntries(statuses.map(({ id }) => [id, ""])) as StatusMapping["values"];
+type StatusMapping = {
+  fieldId: string;
+  values: Record<ApplicationStatus, string>;
+};
+const emptyStatusValues = () =>
+  Object.fromEntries(
+    statuses.map(({ id }) => [id, ""]),
+  ) as StatusMapping["values"];
 type Mapping = {
   baseId: string;
   tableId: string;
@@ -28,7 +37,12 @@ type Base = { id: string; name: string };
 type Table = {
   id: string;
   name: string;
-  fields: { id: string; name: string; type: string; options?: { choices?: { name: string }[] } }[];
+  fields: {
+    id: string;
+    name: string;
+    type: string;
+    options?: { choices?: { name: string }[] };
+  }[];
 };
 
 const emptyMapping = (): Mapping => ({
@@ -119,15 +133,24 @@ export function AirtableMapping({
   }
 
   const table = tables.find((item) => item.id === mapping.tableId);
-  const statusField = table?.fields.find((item) => item.id === mapping.status?.fieldId);
-  const statusValid = !mapping.status || (statuses.every(({ id }) => mapping.status?.values[id].trim()) && new Set(Object.values(mapping.status.values)).size === statuses.length);
+  const statusField = table?.fields.find(
+    (item) => item.id === mapping.status?.fieldId,
+  );
+  const statusValid =
+    !mapping.status ||
+    (statuses.every(({ id }) => mapping.status?.values[id].trim()) &&
+      new Set(Object.values(mapping.status.values)).size === statuses.length);
   return (
     <div className="connection-inspection">
       <button type="button" disabled={busy} onClick={configure}>
         {open ? "Close application mapping" : "Configure application mapping"}
       </button>
       <ConnectionHistory profileId={profileId} connectionId={connection.id} />
-      <ConnectionSchedule profileId={profileId} connectionId={connection.id} allowWrites={connection.allowWrites} />
+      <ConnectionSchedule
+        profileId={profileId}
+        connectionId={connection.id}
+        allowWrites={connection.allowWrites}
+      />
       {open && (
         <>
           {error && <p role="alert">{error}</p>}
@@ -148,7 +171,9 @@ export function AirtableMapping({
               >
                 <option value="">Choose a base</option>
                 {bases.map((base) => (
-                  <option key={base.id} value={base.id}>{base.name}</option>
+                  <option key={base.id} value={base.id}>
+                    {base.name}
+                  </option>
                 ))}
               </select>
             </label>
@@ -167,19 +192,30 @@ export function AirtableMapping({
               >
                 <option value="">Choose a table</option>
                 {tables.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
                 ))}
               </select>
             </label>
             {fields.map((field) => (
               <label key={field}>
-                {field === "role" ? "Job title" : field === "url" ? "Job URL" : field === "company" ? "Company" : "Notes"}
+                {field === "role"
+                  ? "Job title"
+                  : field === "url"
+                    ? "Job URL"
+                    : field === "company"
+                      ? "Company"
+                      : "Notes"}
                 <select
                   value={mapping.fields[field]}
                   onChange={(event) => {
                     setMapping({
                       ...mapping,
-                      fields: { ...mapping.fields, [field]: event.target.value },
+                      fields: {
+                        ...mapping.fields,
+                        [field]: event.target.value,
+                      },
                     });
                     setSaved(false);
                   }}
@@ -187,70 +223,142 @@ export function AirtableMapping({
                   <option value="">Choose a field</option>
                   {table?.fields
                     .filter((item) =>
-                      ["singleLineText", "multilineText", ...(field === "url" ? ["url"] : [])].includes(item.type),
+                      [
+                        "singleLineText",
+                        "multilineText",
+                        ...(field === "url" ? ["url"] : []),
+                      ].includes(item.type),
                     )
                     .map((item) => (
-                      <option key={item.id} value={item.id}>{item.name}</option>
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
                     ))}
                 </select>
               </label>
             ))}
             <label>
               Application status (optional)
-              <select value={mapping.status?.fieldId ?? ""} onChange={(event) => {
-                const fieldId = event.target.value;
-                const next = { ...mapping };
-                if (fieldId) next.status = { fieldId, values: emptyStatusValues() };
-                else delete next.status;
-                setMapping(next);
-                setSaved(false);
-              }}>
+              <select
+                value={mapping.status?.fieldId ?? ""}
+                onChange={(event) => {
+                  const fieldId = event.target.value;
+                  const next = { ...mapping };
+                  if (fieldId)
+                    next.status = { fieldId, values: emptyStatusValues() };
+                  else delete next.status;
+                  setMapping(next);
+                  setSaved(false);
+                }}
+              >
                 <option value="">Do not synchronize status</option>
-                {table?.fields.filter((item) => ["singleSelect", "singleLineText"].includes(item.type) && !Object.values(mapping.fields).includes(item.id)).map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
+                {table?.fields
+                  .filter(
+                    (item) =>
+                      ["singleSelect", "singleLineText"].includes(item.type) &&
+                      !Object.values(mapping.fields).includes(item.id),
+                  )
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
               </select>
             </label>
-            {mapping.status && statuses.map(({ id, label }) => {
-              const update = (value: string) => {
-                if (!mapping.status) return;
-                setMapping({ ...mapping, status: { ...mapping.status, values: { ...mapping.status.values, [id]: value } } });
-                setSaved(false);
-              };
-              return <label key={id}>
-                {label} in Airtable
-                {statusField?.type === "singleSelect" ? (
-                  <select value={mapping.status?.values[id] ?? ""} onChange={(event) => update(event.target.value)}>
-                    <option value="">Choose an option</option>
-                    {statusField.options?.choices?.map((choice) => <option key={choice.name} value={choice.name}>{choice.name}</option>)}
-                  </select>
-                ) : <input maxLength={500} value={mapping.status?.values[id] ?? ""} onChange={(event) => update(event.target.value)} />}
-              </label>;
-            })}
+            {mapping.status &&
+              statuses.map(({ id, label }) => {
+                const update = (value: string) => {
+                  if (!mapping.status) return;
+                  setMapping({
+                    ...mapping,
+                    status: {
+                      ...mapping.status,
+                      values: { ...mapping.status.values, [id]: value },
+                    },
+                  });
+                  setSaved(false);
+                };
+                return (
+                  <label key={id}>
+                    {label} in Airtable
+                    {statusField?.type === "singleSelect" ? (
+                      <select
+                        value={mapping.status?.values[id] ?? ""}
+                        onChange={(event) => update(event.target.value)}
+                      >
+                        <option value="">Choose an option</option>
+                        {statusField.options?.choices?.map((choice) => (
+                          <option key={choice.name} value={choice.name}>
+                            {choice.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        maxLength={500}
+                        value={mapping.status?.values[id] ?? ""}
+                        onChange={(event) => update(event.target.value)}
+                      />
+                    )}
+                  </label>
+                );
+              })}
             <button
               type="button"
-              disabled={!mapping.tableId || fields.some((field) => !mapping.fields[field]) || !statusValid}
-              onClick={() => void run(async () => {
-                await connectionRequest(profileId, path + "/mapping", "PUT", mapping);
-                setSaved(true);
-                setMessage("Mapping saved.");
-              })}
+              disabled={
+                !mapping.tableId ||
+                fields.some((field) => !mapping.fields[field]) ||
+                !statusValid
+              }
+              onClick={() =>
+                void run(async () => {
+                  await connectionRequest(
+                    profileId,
+                    path + "/mapping",
+                    "PUT",
+                    mapping,
+                  );
+                  setSaved(true);
+                  setMessage("Mapping saved.");
+                })
+              }
             >
               Save mapping
             </button>
           </fieldset>
-          {saved && <AirtableChangeReview profileId={profileId} connectionId={connection.id} disabled={busy} allowWrites={connection.allowWrites} />}
-          <p>Transfers create new records only. Matching job URLs are skipped; existing records are not overwritten. Imported applications use the mapped status, or Saved when status mapping is disabled. Unknown mapped statuses are skipped.</p>
+          {saved && (
+            <AirtableChangeReview
+              profileId={profileId}
+              connectionId={connection.id}
+              disabled={busy}
+              allowWrites={connection.allowWrites}
+            />
+          )}
+          <p>
+            Transfers create new records only. Matching job URLs are skipped;
+            existing records are not overwritten. Imported applications use the
+            mapped status, or Saved when status mapping is disabled. Unknown
+            mapped statuses are skipped.
+          </p>
           <button
             type="button"
             disabled={busy || !saved}
-            onClick={() => void run(async () => {
-              const result = await connectionRequest<{ imported: number; skipped: number }>(
-                profileId, path + "/import", "POST", {},
-              );
-              setJobs((await readJobs(profileId)).jobs);
-              setMessage("Imported " + result.imported + "; skipped " + result.skipped + ".");
-            })}
+            onClick={() =>
+              void run(async () => {
+                const result = await connectionRequest<{
+                  imported: number;
+                  skipped: number;
+                }>(profileId, path + "/import", "POST", {});
+                setJobs((await readJobs(profileId)).jobs);
+                setMessage(
+                  "Imported " +
+                    result.imported +
+                    "; skipped " +
+                    result.skipped +
+                    ".",
+                );
+              })
+            }
           >
             Import new applications
           </button>
@@ -258,22 +366,34 @@ export function AirtableMapping({
             <>
               <label>
                 Application to export
-                <select value={jobId} disabled={busy} onChange={(event) => setJobId(event.target.value)}>
+                <select
+                  value={jobId}
+                  disabled={busy}
+                  onChange={(event) => setJobId(event.target.value)}
+                >
                   <option value="">Choose an application</option>
                   {jobs.map((job) => (
-                    <option key={job.id} value={job.id}>{job.company} — {job.role}</option>
+                    <option key={job.id} value={job.id}>
+                      {job.company} — {job.role}
+                    </option>
                   ))}
                 </select>
               </label>
               <button
                 type="button"
                 disabled={busy || !saved || !jobId}
-                onClick={() => void run(async () => {
-                  const result = await connectionRequest<{ created: boolean }>(
-                    profileId, path + "/export", "POST", { jobId },
-                  );
-                  setMessage(result.created ? "Application exported." : "Matching URL already exists; no changes made.");
-                })}
+                onClick={() =>
+                  void run(async () => {
+                    const result = await connectionRequest<{
+                      created: boolean;
+                    }>(profileId, path + "/export", "POST", { jobId });
+                    setMessage(
+                      result.created
+                        ? "Application exported."
+                        : "Matching URL already exists; no changes made.",
+                    );
+                  })
+                }
               >
                 Export selected application
               </button>
