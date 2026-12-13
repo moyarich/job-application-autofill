@@ -33,7 +33,7 @@ on:
       registry:
         description: Registry alias (npm, github, all, or a configured registry)
         required: true
-        default: npm
+        default: all
         type: string
       registries-file:
         description: Optional caller repository registry YAML location
