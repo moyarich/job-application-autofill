@@ -1,4 +1,4 @@
-import Form from "@rjsf/core";
+import { SchemaForm } from "../SchemaForm/SchemaForm";
 import { Pagination } from "../Pagination/Pagination";
 import { useListPagination } from "../../hooks/useListPagination";
 import type { RJSFSchema, UiSchema } from "@rjsf/utils";
@@ -21,7 +21,6 @@ import {
   type PreferenceSelection,
 } from "../../api/application-preferences";
 import "./ApplicationPreferences.css";
-import "../SchemaForm/SchemaForm.css";
 
 const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }] } });
 
@@ -34,7 +33,7 @@ function boardUiSchema(schema: RJSFSchema): UiSchema {
       if (parent !== "" || keyword !== "properties") return;
       const field = node as RJSFSchema;
       if (field.enum) ui[String(key)] = { "ui:placeholder": "Not specified" };
-      if (field.type === "array" && field.uniqueItems)
+      if (field.type === "array" && field.uniqueItems && field.items && !Array.isArray(field.items) && typeof field.items === "object" && field.items.enum)
         ui[String(key)] = { "ui:widget": "checkboxes" };
       if (field.type === "number")
         ui[String(key)] = { "ui:options": { step: "any" } };
@@ -216,10 +215,9 @@ function PreferenceEditor({
           </label>
         </fieldset>
         {boardSchema ? (
-          <Form
+          <SchemaForm<PreferenceData>
             key={jobBoard}
             id={formId}
-            className="schema-form"
             idPrefix={`application-preferences-${jobBoard}`}
             idSeparator="__"
             schema={boardSchema}
