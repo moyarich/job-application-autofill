@@ -172,3 +172,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+.contact-management button.management-icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+}
