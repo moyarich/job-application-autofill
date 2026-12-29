@@ -22,6 +22,7 @@ export function createApplicationPreferences(
     job_board AS jobBoard,revision,updated_at AS updatedAt FROM application_preferences WHERE profile_id=?`;
   const ajv = new Ajv({ allErrors: true });
   addFormats(ajv);
+  ajv.addKeyword({ keyword: "x-autofill", valid: true });
   const schemas = db
     .prepare(
       "SELECT job_board AS jobBoard,label,schema_json AS schemaJson FROM application_preference_schemas ORDER BY label",
