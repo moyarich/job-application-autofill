@@ -1,3 +1,5 @@
+import { Pagination } from "../Pagination/Pagination";
+import { useListPagination } from "../../hooks/useListPagination";
 import { mutateApplicationAnswer } from "../../api/answers";
 import { useMemo, useState } from "react";
 import { filterAnswerLibrary, type LibraryFilters } from "./suggestions";
@@ -87,6 +89,11 @@ export function AnswerLibrary({
     () => filterAnswerLibrary(examples, filters),
     [examples, filters],
   );
+  const pagination = useListPagination(found);
+  function updateFilters(update: (old: LibraryFilters) => LibraryFilters) {
+    setFilters(update);
+    pagination.reset();
+  }
   return (
     <section
       className="answer-library"
@@ -115,7 +122,7 @@ export function AnswerLibrary({
                 value={filters.search}
                 placeholder="Search keywords, employer or answer"
                 onChange={(event) =>
-                  setFilters((old) => ({ ...old, search: event.target.value }))
+                  updateFilters((old) => ({ ...old, search: event.target.value }))
                 }
               />
             </label>
@@ -124,7 +131,7 @@ export function AnswerLibrary({
               <select
                 value={filters.company}
                 onChange={(event) =>
-                  setFilters((old) => ({
+                  updateFilters((old) => ({
                     ...old,
                     company: event.target.value,
                     role: "",
@@ -144,7 +151,7 @@ export function AnswerLibrary({
               <select
                 value={filters.role}
                 onChange={(event) =>
-                  setFilters((old) => ({ ...old, role: event.target.value }))
+                  updateFilters((old) => ({ ...old, role: event.target.value }))
                 }
               >
                 <option value="">All job titles</option>
@@ -160,7 +167,7 @@ export function AnswerLibrary({
               <select
                 value={filters.sort}
                 onChange={(event) =>
-                  setFilters((old) => ({
+                  updateFilters((old) => ({
                     ...old,
                     sort: event.target.value as LibraryFilters["sort"],
                   }))
@@ -228,7 +235,7 @@ export function AnswerLibrary({
           {found.length === 0 && (
             <p>No matching saved answers. Try different filters.</p>
           )}
-          {found.slice(0, 40).map((item) => (
+          {pagination.rows.map((item) => (
             <article
               className="screening-dock-example"
               key={item.applicationId + ":" + item.question}
@@ -334,8 +341,8 @@ export function AnswerLibrary({
               </div>
             </article>
           ))}
-          {found.length > 40 && (
-            <p>Showing the first 40 results. Narrow your search to see more.</p>
+          {found.length > 0 && (
+            <Pagination {...pagination.props} itemLabel="answer" itemLabelPlural="answers" />
           )}
         </div>
       )}
