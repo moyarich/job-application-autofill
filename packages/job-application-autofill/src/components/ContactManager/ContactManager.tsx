@@ -8,6 +8,7 @@ import {
   updateProfileContact,
   deleteProfileContact,
   chooseDefaultContact,
+  changeResumeContact,
 } from "../../api/client";
 import { fields } from "../../constants/fields";
 import "./ContactManager.css";
@@ -33,8 +34,9 @@ export function ContactManager({
 }: {
   controller: ContactManagerData;
 }) {
-  const { contacts, resumeVersions, activeProfileId, flushPending } =
+  const { contacts, resumeVersions, activeProfileId, flushPending, applicationId } =
     controller;
+  const [association, setAssociation] = useState<{ resumeId: string; contactId: string } | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [label, setLabel] = useState("");
   const [contact, setContact] = useState<Contact>(blank);
@@ -42,6 +44,7 @@ export function ContactManager({
   const [error, setError] = useState("");
 
   function startNew() {
+    setAssociation(null);
     setLabel("Primary contact");
     setContact(blank());
     setEditing("new");
@@ -50,6 +53,7 @@ export function ContactManager({
   function startEdit(id: string) {
     const record = contacts.find((item) => item.id === id);
     if (!record) return;
+    setAssociation(null);
     setLabel(record.name);
     setContact(values(record));
     setEditing(id);
@@ -124,9 +128,10 @@ export function ContactManager({
       ) : (
         <div className="contact-management-list">
           {contacts.map((item) => {
-            const usages = resumeVersions.filter(
+            const linkedResumes = resumeVersions.filter(
               (resume) => resume.contactId === item.id,
-            ).length;
+            );
+            const usages = linkedResumes.length;
             return (
               <article className="contact-management-record" key={item.id}>
                 <div className="contact-management-avatar" aria-hidden="true">
@@ -153,6 +158,7 @@ export function ContactManager({
                     {usages} {usages === 1 ? "resume" : "resumes"} using this
                     contact
                   </small>
+                  {usages > 0 && <small>{linkedResumes.map((resume) => resume.name).join(", ")}</small>}
                 </div>
                 <div className="contact-management-actions">
                   <button
@@ -162,6 +168,18 @@ export function ContactManager({
                     disabled={working}
                   >
                     <Pencil size={14} /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={working || Boolean(applicationId) || !resumeVersions.length}
+                    onClick={() => {
+                      setEditing(null);
+                      setError("");
+                      setAssociation({ resumeId: "", contactId: item.id });
+                    }}
+                  >
+                    Manage resumes
                   </button>
                   {!item.isDefault && (
                     <button
@@ -200,9 +218,36 @@ export function ContactManager({
         resumeVersions.some((resume) => resume.contactId === item.id),
       ) && (
         <p className="contact-management-help">
-          To delete a contact used by a resume, open the Resume editor and
-          select a different contact or “Draft — no saved contact” first.
+          To delete a contact used by a resume, use Manage resumes to select a
+          different contact or “Draft — no saved contact” first.
         </p>
+      )}
+      {association && (
+        <form className="contact-management-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (!association.resumeId || applicationId) return;
+          void action(() => changeResumeContact(activeProfileId, association.resumeId, association.contactId || null));
+        }}>
+          <h3>Manage resume association</h3>
+          <label>
+            Resume
+            <select required value={association.resumeId} disabled={working} onChange={(event) => setAssociation({ ...association, resumeId: event.target.value })}>
+              <option value="">Select a resume</option>
+              {resumeVersions.map((resume) => <option key={resume.id} value={resume.id}>{resume.name} — {contacts.find((item) => item.id === resume.contactId)?.name ?? "No saved contact"}</option>)}
+            </select>
+          </label>
+          <label>
+            Associated contact
+            <select value={association.contactId} disabled={working} onChange={(event) => setAssociation({ ...association, contactId: event.target.value })}>
+              <option value="">Draft — no saved contact</option>
+              {contacts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={working || !association.resumeId}>Save contact association</button>
+            <button type="button" className="secondary" disabled={working} onClick={() => setAssociation(null)}>Cancel</button>
+          </div>
+        </form>
       )}
       {editing && (
         <form className="contact-management-form" onSubmit={submit}>
