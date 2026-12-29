@@ -44,8 +44,17 @@ export function useResumeDraft({
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errors = validateResume(profile);
 
+  const scopeKey = JSON.stringify([profileId, resumeId, enabled]);
+  const scope = useRef(scopeKey);
+  scope.current = scopeKey;
+  const [loadedScope, setLoadedScope] = useState("");
+  const ready = hydrated && loadedScope === scopeKey;
+  const latest = useRef({ profile, contactId });
+  latest.current = { profile, contactId };
+
   useEffect(() => {
     setHydrated(false);
+    setLoadedScope("");
     if (!enabled || !resumeId) {
       setProfile(structuredClone(EMPTY_CANDIDATE));
       setContactId(null);
@@ -55,9 +64,9 @@ export function useResumeDraft({
       return;
     }
     let cancelled = false;
-    readResumeContent(profileId, resumeId)
+    saveQueueRef.current.catch(() => {}).then(() => readResumeContent(profileId, resumeId))
       .then((result) => {
-        if (cancelled) return;
+        if (cancelled || scope.current !== scopeKey) return;
         const linked = contacts.find((item) => item.id === result.contactId);
         const contact = linked
           ? (Object.fromEntries(
@@ -72,12 +81,14 @@ export function useResumeDraft({
           : { ...structuredClone(EMPTY_CANDIDATE), contact };
         setProfile(value);
         setContactId(result.contactId);
-        revisionRef.current = result.revision;
+        if (scope.current !== scopeKey) return;
+    revisionRef.current = result.revision;
         savedRef.current = JSON.stringify({
           profile: value,
           contactId: result.contactId,
         });
         blockedRef.current = false;
+        setLoadedScope(scopeKey);
         setHydrated(true);
       })
       .catch((error) => {
@@ -90,7 +101,9 @@ export function useResumeDraft({
   }, [profileId, resumeId, enabled]);
 
   async function persistResume() {
-    if (blockedRef.current || !resumeId) return;
+    if (!ready || scope.current !== scopeKey) throw new Error("Selection changed before saving.");
+    const { profile, contactId } = latest.current;
+    if (blockedRef.current || !resumeId) throw new Error("Resume changes could not be saved.");
     const signature = JSON.stringify({ profile, contactId });
     if (signature === savedRef.current) return;
     const result = await saveResumeContent(profileId, resumeId, {
@@ -103,12 +116,13 @@ export function useResumeDraft({
   }
 
   useEffect(() => {
-    if (!hydrated || applicationId || blockedRef.current) return;
+    if (!ready || applicationId || blockedRef.current) return;
     if (JSON.stringify({ profile, contactId }) === savedRef.current) return;
     const current = setTimeout(() => {
       saveQueueRef.current = saveQueueRef.current
-        .then(persistResume)
+        .then(() => persistResume())
         .catch((error) => {
+          if (scope.current !== scopeKey) return;
           blockedRef.current = true;
           setMessage(
             "Your resume could not be saved: " +
@@ -119,24 +133,19 @@ export function useResumeDraft({
     }, 350);
     saveTimerRef.current = current;
     return () => clearTimeout(current);
-  }, [hydrated, profile, contactId, profileId, resumeId, applicationId]);
+  }, [ready, profile, contactId, profileId, resumeId, applicationId]);
 
   async function flushResume() {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    await saveQueueRef.current;
-    if (blockedRef.current)
-      throw new Error("The current resume changes could not be saved.");
-    try {
-      await persistResume();
-    } catch (error) {
-      blockedRef.current = true;
-      throw error;
-    }
+    if (!ready) return;
+    const operation = saveQueueRef.current.then(() => persistResume());
+    saveQueueRef.current = operation.catch(() => {});
+    await operation;
   }
 
   usePendingSave(
     () =>
-      hydrated &&
+      ready &&
       !applicationId &&
       JSON.stringify({ profile, contactId }) !== savedRef.current,
     flushResume,
@@ -148,7 +157,7 @@ export function useResumeDraft({
     contactId,
     setContactId,
     errors,
-    resumeHydrated: hydrated,
+    resumeHydrated: ready,
     revisionRef,
     savedRef,
     saveQueueRef,
