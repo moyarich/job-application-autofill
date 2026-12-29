@@ -1,9 +1,10 @@
 """Serve a single, reusable local resume extractor over HTTP."""
 
 import argparse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+from threading import Lock
 
 from .extract import MODEL
 from .profile import ResumeExtractor
@@ -12,6 +13,8 @@ MAX_BODY_BYTES = 10 * 1024 * 1024
 
 
 def serve(extractor, host, port):
+    inference_lock = Lock()
+
     class ParseHandler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -24,6 +27,15 @@ def serve(extractor, host, port):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path != "/health":
+                self.respond(404, {"error": "Unknown route."})
+                return
+            self.respond(200, {
+                "status": "ready",
+                "busy": inference_lock.locked(),
+            })
 
         def do_POST(self):
             if self.path != "/parse":
@@ -46,13 +58,14 @@ def serve(extractor, host, port):
                 return
 
             try:
-                profile = extractor.extract(text)
+                with inference_lock:
+                    profile = extractor.extract(text)
             except Exception:
                 self.respond(500, {"error": "Qwen could not parse the resume."})
                 return
             self.respond(200, profile)
 
-    with HTTPServer((host, port), ParseHandler) as server:
+    with ThreadingHTTPServer((host, port), ParseHandler) as server:
         print(f"Resume parser listening on {host}:{port}", flush=True)
         server.serve_forever()
 
