@@ -6,6 +6,18 @@ export async function generateResumePdf(input: unknown) {
   return renderResumePdf(profile);
 }
 
+export async function getQwenStatus() {
+  try {
+    const url = new URL("/health", process.env.RESUME_LLM_URL || "http://127.0.0.1:4178/parse");
+    const response = await fetch(url, { signal: AbortSignal.timeout(2000), redirect: "error" });
+    if (!response.ok) return { status: "offline", busy: false };
+    const health = await response.json();
+    return { status: health.status === "ready" ? "ready" : "loading", busy: health.busy === true };
+  } catch {
+    return { status: "offline", busy: false };
+  }
+}
+
 async function extractWithQwen(text: string): Promise<unknown> {
   const url = process.env.RESUME_LLM_URL || "http://127.0.0.1:4178/parse";
   let response: Response;
