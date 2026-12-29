@@ -2,6 +2,7 @@ import { SchemaForm } from "../SchemaForm/SchemaForm";
 import { Pagination } from "../Pagination/Pagination";
 import { useListPagination } from "../../hooks/useListPagination";
 import type { RJSFSchema, UiSchema } from "@rjsf/utils";
+import type { IChangeEvent } from "@rjsf/core";
 import { customizeValidator } from "@rjsf/validator-ajv8";
 import {
   Eye,
@@ -105,7 +106,13 @@ function PreferenceEditor({
   const [drafts, setDrafts] = useState<Record<string, PreferenceData>>({
     [jobBoard ?? ""]: preference?.data ?? {},
   });
-  const data = drafts[jobBoard ?? ""] ?? {};
+  const data: PreferenceData = drafts[jobBoard ?? ""] ?? {};
+  const onFormChange = (event: IChangeEvent<PreferenceData>) => {
+    setData(event.formData ?? {});
+  };
+  const onFormSubmit = (event: IChangeEvent<PreferenceData>) => {
+    void save(event.formData ?? {});
+  };
   function setData(value: PreferenceData) {
     setDrafts((current) => ({ ...current, [jobBoard ?? ""]: value }));
   }
@@ -226,8 +233,8 @@ function PreferenceEditor({
             validator={validator}
             formData={data}
             disabled={busy}
-            onChange={({ formData }) => setData(formData ?? {})}
-            onSubmit={({ formData }) => void save(formData ?? {})}
+            onChange={onFormChange}
+            onSubmit={onFormSubmit}
           />
         ) : (
           <p role="status">Choose a supported job board to load its preference schema.</p>
