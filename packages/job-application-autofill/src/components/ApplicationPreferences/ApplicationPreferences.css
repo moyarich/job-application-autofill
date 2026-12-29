@@ -6,7 +6,13 @@
 .preference-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; margin: 0; }
 .preference-details dd { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .preference-form > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
-.preference-identity { display: grid; gap: 12px; }
+.preference-identity { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
 .preference-identity label { display: grid; gap: 6px; }
-.preference-default { display: flex; align-items: center; gap: 8px; }
-.preference-form > form { margin-top: 16px; }
+.preference-form label.preference-default { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; font-size: 13px; }
+.preference-form label.preference-default input { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.preference-form { container-type: inline-size; }
+.preference-form > form { margin-top: 18px; }
+.preference-form > fieldset { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.preference-form :is(input:not([type="checkbox"]):not([type="radio"]), select) { box-sizing: border-box; min-width: 0; width: 100%; min-height: 36px; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
+.preference-form label { font-size: 13px; font-weight: 500; }
+@container (max-width: 480px) { .preference-identity { grid-template-columns: minmax(0, 1fr); } }
