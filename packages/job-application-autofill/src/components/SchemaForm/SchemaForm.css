@@ -1,7 +1,130 @@
-.schema-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
-.schema-form .rjsf-field, .schema-form .field { min-width: 0; display: grid; gap: 6px; }
-.schema-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { width: 100%; min-width: 0; box-sizing: border-box; }
-.schema-form :is(.checkbox, .radio) label { display: flex; align-items: center; gap: 8px; }
-.schema-form :is(input[type="checkbox"], input[type="radio"]) { width: auto; min-height: 0; accent-color: var(--accent); }
-.schema-form :is(.field-description, .help-block) { color: var(--muted); font-size: 13px; }
-.schema-form :is(.error-detail, [aria-invalid="true"]) { color: #b42318; }
+/* Native RJSF theme. Layout is independent of schema property names. */
+.schema-form {
+  container-type: inline-size;
+  min-width: 0;
+}
+.schema-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.schema-form .rjsf-field,
+.schema-form .field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.schema-form :is(.rjsf-field-object, .field-object) > fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+.schema-form :is(.rjsf-field-object, .field-object) > fieldset > :not(.rjsf-field, .field),
+.schema-form :is(.rjsf-field-object, .field-object) > fieldset > :is(.rjsf-field-object, .field-object, .rjsf-field-array, .field-array),
+.schema-form :is(.rjsf-field, .field):has(> textarea, > .checkboxes, > .radio-group) {
+  grid-column: 1 / -1;
+}
+.schema-form :is(.rjsf-field-object, .field-object) :is(.rjsf-field-object, .field-object) > fieldset {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.schema-form legend {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 8px 0 0;
+  margin-bottom: 10px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.schema-form label {
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.schema-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.schema-form textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+.schema-form :is(.checkboxes, .radio-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.schema-form :is(.checkbox, .radio) label,
+.schema-form :is(.checkbox, .radio) label > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+.schema-form :is(input[type="checkbox"], input[type="radio"]) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.schema-form :is(.field-description, .help-block, .description) {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.schema-form :is(.rjsf-field-array, .field-array) > fieldset,
+.schema-form .array-item-list {
+  display: grid;
+  gap: 12px;
+}
+.schema-form .array-item {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.schema-form :is(.array-item-toolbox, .btn-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.schema-form .array-item-toolbox { justify-content: flex-end; margin-top: 8px; }
+.schema-form .btn {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  min-height: 34px;
+  padding: 6px 10px;
+}
+.schema-form .btn:disabled { opacity: .5; cursor: not-allowed; }
+.schema-form :is(.error-detail, .text-danger) {
+  color: #b42318;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.schema-form .error-detail { padding-inline-start: 18px; }
+.schema-form :is(input, select, textarea)[aria-invalid="true"],
+.schema-form .has-error :is(input, select, textarea) {
+  border-color: #b42318;
+}
+.schema-form :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@container (max-width: 560px) {
+  .schema-form :is(.rjsf-field-object, .field-object) > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
