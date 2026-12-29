@@ -23,6 +23,7 @@ export function createApplicationPreferences(
   const ajv = new Ajv({ allErrors: true });
   addFormats(ajv);
   ajv.addKeyword({ keyword: "x-autofill", valid: true });
+  ajv.addKeyword({ keyword: "x-ui", valid: true });
   const schemas = db
     .prepare(
       "SELECT job_board AS jobBoard,label,schema_json AS schemaJson FROM application_preference_schemas ORDER BY label",
