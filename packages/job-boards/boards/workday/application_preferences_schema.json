@@ -66,7 +66,10 @@
     "salary": {
       "title": "Salary notes",
       "type": "string",
-      "maxLength": 1000
+      "maxLength": 1000,
+      "x-ui": {
+        "widget": "textarea"
+      }
     },
     "availabilityType": {
       "title": "Availability",
@@ -109,7 +112,10 @@
     "availability": {
       "title": "Availability notes",
       "type": "string",
-      "maxLength": 1000
+      "maxLength": 1000,
+      "x-ui": {
+        "widget": "textarea"
+      }
     },
     "relocation": {
       "title": "Relocation preferences",
@@ -161,5 +167,46 @@
         ]
       }
     }
+  },
+  "x-ui": {
+    "groups": [
+      {
+        "title": "Employment eligibility",
+        "fields": [
+          "country",
+          "workAuthorization",
+          "sponsorship"
+        ]
+      },
+      {
+        "title": "Compensation",
+        "fields": [
+          "salaryMinimum",
+          "salaryMaximum",
+          "currency",
+          "salaryPeriod",
+          "salary"
+        ]
+      },
+      {
+        "title": "Availability",
+        "fields": [
+          "availabilityType",
+          "startDate",
+          "noticePeriod",
+          "noticeUnit",
+          "availability"
+        ]
+      },
+      {
+        "title": "Work preferences",
+        "fields": [
+          "workArrangement",
+          "employmentType",
+          "relocation",
+          "travel"
+        ]
+      }
+    ]
   }
 }
