@@ -3,57 +3,14 @@ import { useSidebarResize, MIN_WIDTH, MAX_WIDTH } from "./useSidebarResize";
 import { NavLink, useLocation } from "react-router";
 import {
   BriefcaseBusiness,
-  ContactRound,
   ChevronDown,
-  LayoutDashboard,
-  SlidersHorizontal,
-  FileText,
-  FileUp,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Plug,
-  UserRound,
   X,
 } from "lucide-react";
 import "./Sidebar.css";
-import { routes } from "../../routes";
-
-const menuGroups = [
-  {
-    label: "Workspace",
-    pages: [
-      { path: routes.workspace, label: "Workspace", icon: LayoutDashboard },
-      {
-        path: routes.applications,
-        label: "Applications",
-        icon: BriefcaseBusiness,
-      },
-    ],
-  },
-  {
-    label: "Resumes",
-    pages: [
-      { path: routes.resumes, label: "Manage resumes", icon: FileText },
-      { path: routes.resumeImport, label: "Import resume", icon: FileUp },
-    ],
-  },
-  {
-    label: "Profile management",
-    pages: [
-      { path: routes.profile, label: "Profiles", icon: UserRound },
-      { path: routes.contacts, label: "Contacts", icon: ContactRound },
-
-    ],
-  },
-  {
-    label: "Configuration",
-    pages: [
-      { path: routes.applicationPreferences, label: "Application preferences", icon: SlidersHorizontal },
-      { path: routes.connections, label: "Connections", icon: Plug },
-    ],
-  },
-] as const;
+import { menuGroups, routes } from "../../routes";
 
 export function Sidebar() {
   const location = useLocation();
