@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -29,6 +29,32 @@ export function ResumeParser({ controller }: { controller: ResumeImportData }) {
     pendingImport,
   } = controller;
   const [parser, setParser] = useState<ResumeParserChoice>("standard");
+  const [qwen, setQwen] = useState<{ status: string; busy: boolean }>({ status: "checking", busy: false });
+  useEffect(() => {
+    if (parser !== "qwen") return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const controller = new AbortController();
+    setQwen({ status: "checking", busy: false });
+    async function check() {
+      try {
+        const response = await fetch("/api/resume/qwen/status", { signal: controller.signal });
+        if (!response.ok) throw new Error("Status unavailable");
+        const status = await response.json();
+        if (active) setQwen(status);
+      } catch {
+        if (active) setQwen({ status: "offline", busy: false });
+      } finally {
+        if (active) timer = setTimeout(check, 3000);
+      }
+    }
+    void check();
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [parser]);
   const [dragging, setDragging] = useState(false);
   const selected = controller.resumeVersions.find(
     (item) => item.id === controller.activeResumeId,
@@ -196,11 +222,20 @@ export function ResumeParser({ controller }: { controller: ResumeImportData }) {
               <option value="qwen">Local AI (Qwen)</option>
             </select>
           </label>
+          {parser === "qwen" && (
+            <p className="import-helper" role="status">
+              {qwen.status === "ready"
+                ? qwen.busy ? "Qwen is processing a request." : "Qwen is ready."
+                : qwen.status === "checking" ? "Checking Qwen availability…"
+                : qwen.status === "loading" ? "Qwen is loading the model…"
+                : "Qwen is unavailable. Start the local Qwen service and wait for readiness."}
+            </p>
+          )}
           {!pendingImport && (
             <button
               className="primary parser-button"
               type="button"
-              disabled={parseBusy || !resume}
+              disabled={parseBusy || !resume || (parser === "qwen" && (qwen.status !== "ready" || qwen.busy))}
               onClick={() => parseResume(parser)}
             >
               {parseBusy ? (
