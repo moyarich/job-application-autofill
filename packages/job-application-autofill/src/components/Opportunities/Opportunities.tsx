@@ -690,6 +690,8 @@ export function Opportunities({
         </div>
         {filtered.length > 0 && (
           <Pagination
+          itemLabel="application"
+          itemLabelPlural="applications"
             page={paginated.page}
             pageCount={paginated.pageCount}
             start={paginated.start}
