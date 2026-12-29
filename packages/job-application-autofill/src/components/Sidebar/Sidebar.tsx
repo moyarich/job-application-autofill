@@ -4,6 +4,9 @@ import { NavLink, useLocation } from "react-router";
 import {
   BriefcaseBusiness,
   ContactRound,
+  ChevronDown,
+  LayoutDashboard,
+  SlidersHorizontal,
   FileText,
   FileUp,
   Menu,
@@ -18,8 +21,9 @@ import { routes } from "../../routes";
 
 const menuGroups = [
   {
-    label: "Job search",
+    label: "Workspace",
     pages: [
+      { path: routes.workspace, label: "Workspace", icon: LayoutDashboard },
       {
         path: routes.applications,
         label: "Applications",
@@ -30,25 +34,24 @@ const menuGroups = [
   {
     label: "Resumes",
     pages: [
-      { path: routes.resumes, label: "Resumes", icon: FileText },
+      { path: routes.resumes, label: "Manage resumes", icon: FileText },
       { path: routes.resumeImport, label: "Import resume", icon: FileUp },
     ],
   },
   {
-    label: "Profile",
+    label: "Profile management",
     pages: [
       { path: routes.profile, label: "Profiles", icon: UserRound },
       { path: routes.contacts, label: "Contacts", icon: ContactRound },
-      {
-        path: routes.applicationPreferences,
-        label: "Application preferences",
-        icon: BriefcaseBusiness,
-      },
+
     ],
   },
   {
-    label: "Integrations",
-    pages: [{ path: routes.connections, label: "Connections", icon: Plug }],
+    label: "Configuration",
+    pages: [
+      { path: routes.applicationPreferences, label: "Application preferences", icon: SlidersHorizontal },
+      { path: routes.connections, label: "Connections", icon: Plug },
+    ],
   },
 ] as const;
 
@@ -56,6 +59,7 @@ export function Sidebar() {
   const location = useLocation();
   const resize = useSidebarResize();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
   // Only profile/resume selection belongs across the application and resume pages.
   // Don't propagate unrelated route parameters to other pages.
   const currentParams = new URLSearchParams(location.search);
@@ -100,17 +104,23 @@ export function Sidebar() {
       </div>
       <div id="sidebar-content" className="sidebar-content">
         <nav className="sidebar-navigation" aria-label="Main navigation">
-          {menuGroups.map((group) => (
+          {menuGroups.map((group, index) => {
+            const active = group.pages.some(page => page.path === location.pathname || (page.path === routes.resumes && [routes.resumeEditor, routes.resumeView].some(path => path === location.pathname)));
+            const closed = closedGroups.includes(group.label) && !active;
+            return (
             <div
               className="sidebar-menu-group"
               key={group.label}
               role="group"
               aria-label={group.label}
             >
-              <span className="nav-label">{group.label}</span>
+              <button type="button" className="nav-label sidebar-group-toggle" aria-expanded={!closed} aria-controls={`sidebar-group-${index}`} onClick={() => setClosedGroups(previous => previous.includes(group.label) ? previous.filter(label => label !== group.label) : [...previous, group.label])} disabled={active}>
+                {group.label}<ChevronDown size={14} aria-hidden="true" />
+              </button>
+              <ul id={`sidebar-group-${index}`} className={`sidebar-menu-list${closed ? " sidebar-group-closed" : ""}`}>
               {group.pages.map(({ path, label, icon: Icon }) => (
+                <li key={path}>
                 <NavLink
-                  key={path}
                   title={label}
                   aria-label={label}
                   to={{
@@ -135,9 +145,11 @@ export function Sidebar() {
                   <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
                   <span>{label}</span>
                 </NavLink>
+                </li>
               ))}
+              </ul>
             </div>
-          ))}
+          );})}
         </nav>
         <div className="sidebar-bottom">
           <span className="sidebar-privacy-dot" aria-hidden="true" />
