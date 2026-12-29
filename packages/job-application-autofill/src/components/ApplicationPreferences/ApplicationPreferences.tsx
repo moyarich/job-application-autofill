@@ -21,6 +21,7 @@ import {
   type PreferenceSelection,
 } from "../../api/application-preferences";
 import "./ApplicationPreferences.css";
+import "../SchemaForm/SchemaForm.css";
 
 const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }] } });
 
