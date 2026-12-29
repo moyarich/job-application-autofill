@@ -1,3 +1,5 @@
+import { Pagination } from "../Pagination/Pagination";
+import { useListPagination } from "../../hooks/useListPagination";
 import type { Contact } from "@moyarich/resume";
 import type { ContactManagerData } from "../../types/feature-props";
 import { useState, type SubmitEvent } from "react";
@@ -36,6 +38,7 @@ export function ContactManager({
 }) {
   const { contacts, resumeVersions, activeProfileId, flushPending, applicationId } =
     controller;
+  const pagination = useListPagination(contacts);
   const [association, setAssociation] = useState<{
     ownerId: string;
     resumeId: string;
@@ -131,7 +134,7 @@ export function ContactManager({
         <div className="contact-management-empty">No contacts yet.</div>
       ) : (
         <div className="contact-management-list">
-          {contacts.map((item) => {
+          {pagination.rows.map((item) => {
             const linkedResumes = resumeVersions.filter(
               (resume) => resume.contactId === item.id,
             );
@@ -264,6 +267,9 @@ export function ContactManager({
             );
           })}
         </div>
+      )}
+      {contacts.length > 0 && (
+        <Pagination {...pagination.props} itemLabel="contact" itemLabelPlural="contacts" />
       )}
       {contacts.some((item) =>
         resumeVersions.some((resume) => resume.contactId === item.id),
