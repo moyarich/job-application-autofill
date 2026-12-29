@@ -1054,26 +1054,29 @@ export function openStore(
     expectedAnswer: string,
     expectedUpdatedAt: string,
     answer: string,
+    newQuestion: string = question,
   ) {
     const owner = requireProfile(profileId),
       id = validId(applicationId);
     if (!getJobRevision.get(owner, id))
       throw new Error("Source application not found.");
     if (
-      !reusableAnswer(question, answer) ||
+      !reusableAnswer(newQuestion, answer) ||
       typeof expectedAnswer !== "string" ||
       typeof expectedUpdatedAt !== "string"
     )
       throw new Error("Invalid answer update.");
+    const normalizedQuestion = newQuestion.trim();
     const timestamp = now();
     const result = db
       .prepare(
         `
-      UPDATE application_answers SET answer=?,updated_at=?
+      UPDATE OR IGNORE application_answers SET question=?,answer=?,updated_at=?
       WHERE profile_id=? AND application_id=? AND question=? AND answer=? AND updated_at=?
     `,
       )
       .run(
+        normalizedQuestion,
         answer.trim(),
         timestamp,
         owner,
@@ -1082,11 +1085,17 @@ export function openStore(
         expectedAnswer,
         expectedUpdatedAt,
       );
-    if (!result.changes)
+    if (!result.changes) {
+      const original = db.prepare(
+        "SELECT 1 FROM application_answers WHERE profile_id=? AND application_id=? AND question=? AND answer=? AND updated_at=?",
+      ).get(owner, id, question, expectedAnswer, expectedUpdatedAt);
+      if (original)
+        throw new Error("An answer already exists for that application and question.");
       throw new Error("Answer changed or was deleted. Reload before editing.");
+    }
     return {
       applicationId: id,
-      question,
+      question: normalizedQuestion,
       answer: answer.trim(),
       updatedAt: timestamp,
     };
