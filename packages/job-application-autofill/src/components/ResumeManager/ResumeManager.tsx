@@ -1,3 +1,5 @@
+import { Pagination } from "../Pagination/Pagination";
+import { useListPagination } from "../../hooks/useListPagination";
 import type { ResumeLibraryData } from "../../types/feature-props";
 import {
   resumeExportFormats,
@@ -59,6 +61,7 @@ export function ResumeManager({
   const visibleResumes = resumeVersions.filter((resume) =>
     resume.name.toLowerCase().includes(search.toLowerCase()),
   );
+  const pagination = useListPagination(visibleResumes);
   const [form, setForm] = useState<FormMode | null>(null);
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
@@ -168,7 +171,10 @@ export function ResumeManager({
             aria-label="Search resumes"
             placeholder="Search your resumes…"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              pagination.reset();
+            }}
           />
         </label>
         <span>
@@ -177,7 +183,7 @@ export function ResumeManager({
         </span>
       </div>
       <div className="resume-management-list">
-        {visibleResumes.map((resume) => {
+        {pagination.rows.map((resume) => {
           const linked = contacts.find(
             (contact) => contact.id === resume.contactId,
           );
@@ -309,6 +315,9 @@ export function ResumeManager({
           );
         })}
       </div>
+      {visibleResumes.length > 0 && (
+        <Pagination {...pagination.props} itemLabel="resume" itemLabelPlural="resumes" />
+      )}
       {!visibleResumes.length && (
         <div className="resume-library-empty">
           <Search size={25} />
