@@ -86,6 +86,7 @@ export function useProfileContacts({
         item.id,
         item.name,
         contactValues(item),
+        saved.current.get(item.id),
       );
       if (scope.current !== scopeKey) return;
       saved.current.set(item.id, next);
