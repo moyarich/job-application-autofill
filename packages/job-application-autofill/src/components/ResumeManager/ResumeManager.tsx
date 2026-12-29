@@ -16,6 +16,7 @@ import {
   Link2,
 } from "lucide-react";
 
+import { changeResumeContact } from "../../api/client";
 import "./ResumeManager.css";
 
 type FormMode = { action: "new" | "copy" | "rename"; resumeId?: string };
@@ -27,6 +28,8 @@ export function ResumeManager({
 }) {
   const {
     resumeVersions,
+    activeProfileId,
+    flushPending,
     contacts,
     activeResumeId,
     createResume,
@@ -37,6 +40,21 @@ export function ResumeManager({
     applicationId,
   } = controller;
   const locked = Boolean(applicationId);
+  const [association, setAssociation] = useState<{ resumeId: string; contactId: string } | null>(null);
+  async function saveAssociation(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!association || locked) return;
+    setPending(true);
+    setError("");
+    try {
+      await flushPending();
+      await changeResumeContact(activeProfileId, association.resumeId, association.contactId || null);
+      window.location.reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not change contact.");
+      setPending(false);
+    }
+  }
   const [search, setSearch] = useState("");
   const visibleResumes = resumeVersions.filter((resume) =>
     resume.name.toLowerCase().includes(search.toLowerCase()),
@@ -48,6 +66,7 @@ export function ResumeManager({
 
   function showForm(action: FormMode["action"], resumeId?: string) {
     const source = resumeVersions.find((item) => item.id === resumeId);
+    setAssociation(null);
     setForm({ action, resumeId });
     setName(
       action === "new"
@@ -212,6 +231,18 @@ export function ResumeManager({
                   className="secondary"
                   type="button"
                   disabled={locked || pending}
+                  onClick={() => {
+                    setForm(null);
+                    setError("");
+                    setAssociation({ resumeId: resume.id, contactId: resume.contactId ?? "" });
+                  }}
+                >
+                  Change contact
+                </button>
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={locked || pending}
                   onClick={() => showForm("copy", resume.id)}
                 >
                   <Copy size={14} /> Copy
@@ -267,6 +298,22 @@ export function ResumeManager({
               : "No resumes found"}
           </h3>
         </div>
+      )}
+      {association && (
+        <form className="resume-management-form" onSubmit={saveAssociation}>
+          <h3>Change contact for {resumeVersions.find((item) => item.id === association.resumeId)?.name}</h3>
+          <label>
+            Associated contact
+            <select value={association.contactId} disabled={pending} onChange={(event) => setAssociation({ ...association, contactId: event.target.value })}>
+              <option value="">Draft — no saved contact</option>
+              {contacts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={pending}>Save contact association</button>
+            <button type="button" className="secondary" disabled={pending} onClick={() => setAssociation(null)}>Cancel</button>
+          </div>
+        </form>
       )}
       {form && (
         <form
