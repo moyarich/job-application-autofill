@@ -8,6 +8,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { getQwenStatus } from "../../api/qwen";
 import type { ResumeParserChoice } from "../../api/resumes";
 import type { ResumeImportData } from "../../types/feature-props";
 import "./ResumeParser.css";
@@ -38,9 +39,7 @@ export function ResumeParser({ controller }: { controller: ResumeImportData }) {
     setQwen({ status: "checking", busy: false });
     async function check() {
       try {
-        const response = await fetch("/api/resume/qwen/status", { signal: controller.signal });
-        if (!response.ok) throw new Error("Status unavailable");
-        const status = await response.json();
+        const status = await getQwenStatus(controller.signal);
         if (active) setQwen(status);
       } catch {
         if (active) setQwen({ status: "offline", busy: false });
