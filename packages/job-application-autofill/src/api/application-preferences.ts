@@ -1,37 +1,12 @@
 import type { RJSFSchema } from "@rjsf/utils";
 
-export const preferenceFields = {
-  country: "Employment country",
-  workAuthorization: "Work authorization",
-  sponsorship: "Sponsorship requirements",
-  salary: "Salary notes",
-  currency: "Salary currency",
-  relocation: "Relocation preferences",
-  workArrangement: "Work arrangement",
-  availability: "Availability notes",
-  travel: "Travel preferences",
-  employmentType: "Employment type",
-  salaryMinimum: "Minimum salary",
-  salaryMaximum: "Maximum salary",
-  salaryPeriod: "Salary period",
-  availabilityType: "Availability",
-  startDate: "Earliest start date",
-  noticePeriod: "Notice period",
-  noticeUnit: "Notice period unit",
-} as const;
-
-export type GeneralPreferenceData = Partial<
-  Record<keyof typeof preferenceFields, string>
->;
 export type BoardPreferenceSchema = {
   jobBoard: string;
   label: string;
   schema: RJSFSchema;
 };
-export type PreferenceData = Record<
-  string,
-  string | number | string[] | undefined
->;
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type PreferenceData = Record<string, JsonValue>;
 
 export type ApplicationPreference = {
   id: string;
