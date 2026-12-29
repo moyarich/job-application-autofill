@@ -16,7 +16,6 @@ export function WorkspaceHeader({
   return (
     <header className="workspace-header">
       <div>
-        <div className="eyebrow">Workspace / {title}</div>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>
