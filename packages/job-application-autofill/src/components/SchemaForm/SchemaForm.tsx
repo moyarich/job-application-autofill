@@ -1,10 +1,15 @@
-import Form, { type FormProps } from "@rjsf/core";
+import Form, { getDefaultRegistry, type FormProps } from "@rjsf/core";
 import type { RJSFSchema, StrictRJSFSchema, FormContextType, ObjectFieldTemplateProps } from "@rjsf/utils";
 import "./SchemaForm.css";
 
 function ObjectLayout<T, S extends StrictRJSFSchema, F extends FormContextType>({
-  title, description, properties, disabled,
+  ...props
 }: ObjectFieldTemplateProps<T, S, F>) {
+  const { title, description, properties, disabled, schema } = props;
+  if (schema.additionalProperties) {
+    const DefaultObject = getDefaultRegistry<T, S, F>().templates.ObjectFieldTemplate;
+    return <DefaultObject {...props} />;
+  }
   return (
     <fieldset className="schema-object" disabled={disabled}>
       {title && <legend>{title}</legend>}
