@@ -1,7 +1,7 @@
 import { getDefaultRegistry } from "@rjsf/core";
 import ShadcnForm from "@rjsf/shadcn";
 import type { RJSFSchema, UiSchema } from "@rjsf/utils";
-import validator from "@rjsf/validator-ajv8";
+import { customizeValidator } from "@rjsf/validator-ajv8";
 import traverse from "json-schema-traverse";
 import {
   ChevronDown,
@@ -21,6 +21,8 @@ import {
   type PreferenceSelection,
 } from "../../api/application-preferences";
 import "./ApplicationPreferences.css";
+
+const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }] } });
 
 const { SelectWidget, CheckboxesWidget } = getDefaultRegistry().widgets;
 const boardWidgets = { SelectWidget, CheckboxesWidget };
