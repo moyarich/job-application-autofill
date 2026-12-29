@@ -1,33 +1,22 @@
 import { getDefaultRegistry } from "@rjsf/core";
 import ShadcnForm from "@rjsf/shadcn";
-import type {
-  ObjectFieldTemplateProps,
-  RJSFSchema,
-  UiSchema,
-} from "@rjsf/utils";
+import type { RJSFSchema, UiSchema } from "@rjsf/utils";
 import validator from "@rjsf/validator-ajv8";
 import traverse from "json-schema-traverse";
 import {
-  Banknote,
-  BriefcaseBusiness,
-  CalendarDays,
   ChevronDown,
   Eye,
-  Globe,
   Pencil,
   Plus,
   Save,
   Trash2,
 } from "lucide-react";
-import { PreferenceInputs } from "./PreferenceInputs";
 import { useEffect, useId, useMemo, useState } from "react";
 import { FloatingDialog } from "../FloatingDialog/FloatingDialog";
 import {
-  preferenceFields,
   preferenceRequest,
   type ApplicationPreference,
   type BoardPreferenceSchema,
-  type GeneralPreferenceData,
   type PreferenceData,
   type PreferenceSelection,
 } from "../../api/application-preferences";
@@ -35,91 +24,6 @@ import "./ApplicationPreferences.css";
 
 const { SelectWidget, CheckboxesWidget } = getDefaultRegistry().widgets;
 const boardWidgets = { SelectWidget, CheckboxesWidget };
-
-const preferenceSections = [
-  {
-    title: "Employment eligibility",
-    icon: Globe,
-    fields: ["country", "workAuthorization", "sponsorship"],
-  },
-  {
-    title: "Salary expectations",
-    icon: Banknote,
-    fields: [
-      "salaryMinimum",
-      "salaryMaximum",
-      "currency",
-      "salaryPeriod",
-      "salary",
-    ],
-  },
-  {
-    title: "Availability",
-    icon: CalendarDays,
-    fields: [
-      "availabilityType",
-      "startDate",
-      "noticePeriod",
-      "noticeUnit",
-      "availability",
-    ],
-  },
-  {
-    title: "Work preferences",
-    icon: BriefcaseBusiness,
-    fields: ["workArrangement", "employmentType", "relocation", "travel"],
-  },
-];
-
-const groupedFields = new Set(
-  preferenceSections.flatMap(({ fields }) => fields),
-);
-
-function PreferenceSections({ properties }: ObjectFieldTemplateProps) {
-  function renderField({
-    name,
-    content,
-    hidden,
-  }: ObjectFieldTemplateProps["properties"][number]) {
-    return (
-      <div
-        className="preference-schema-field"
-        data-field={name}
-        key={name}
-        hidden={hidden}
-      >
-        {content}
-      </div>
-    );
-  }
-  return (
-    <div className="preference-schema-sections">
-      {preferenceSections.map(({ title, icon: Icon, fields }) => {
-        const section = fields.flatMap((name) =>
-          properties.filter((property) => property.name === name),
-        );
-        return (
-          section.length > 0 && (
-            <fieldset className="preference-schema-section" key={title}>
-              <legend>
-                <Icon size={17} aria-hidden="true" />
-                {title}
-              </legend>
-              <div className="preference-schema-grid">
-                {section.map(renderField)}
-              </div>
-            </fieldset>
-          )
-        );
-      })}
-      {properties
-        .filter(({ name }) => !groupedFields.has(name))
-        .map(renderField)}
-    </div>
-  );
-}
-
-const boardTemplates = { ObjectFieldTemplate: PreferenceSections };
 
 function boardUiSchema(schema: RJSFSchema): UiSchema {
   const ui: UiSchema = { "ui:submitButtonOptions": { norender: true } };
@@ -131,12 +35,6 @@ function boardUiSchema(schema: RJSFSchema): UiSchema {
       if (field.enum) ui[String(key)] = { "ui:placeholder": "Not specified" };
       if (field.type === "array" && field.uniqueItems)
         ui[String(key)] = { "ui:widget": "checkboxes" };
-      if (key === "salary" || key === "availability")
-        ui[String(key)] = {
-          "ui:widget": "textarea",
-          "ui:options": { rows: 2 },
-        };
-      if (key === "currency") ui.currency = { "ui:placeholder": "USD" };
       if (field.type === "number")
         ui[String(key)] = { "ui:options": { step: "any" } };
     },
@@ -158,7 +56,7 @@ function PreferenceDetails({
           typeof field === "object" ? (field.title ?? key) : key,
         ],
       )
-    : Object.entries(preferenceFields);
+    : Object.keys(preference.data).map((key) => [key, key]);
   return (
     <dl className="preference-details">
       {labels.map(([key, label]) => {
@@ -167,10 +65,7 @@ function PreferenceDetails({
           <div key={key}>
             <dt>{label}</dt>
             <dd>
-              {value === 0
-                ? 0
-                : (Array.isArray(value) ? value.join(", ") : value) ||
-                  "Not specified"}
+              {value === undefined || value === null ? "Not specified" : typeof value === "object" ? JSON.stringify(value) : String(value)}
             </dd>
           </div>
         );
@@ -263,7 +158,7 @@ function PreferenceEditor({
             type="submit"
             form={formId}
             className="primary"
-            disabled={busy}
+            disabled={busy || !boardSchema}
           >
             <Save size={16} aria-hidden="true" />
             {busy ? "Saving…" : "Save preference"}
@@ -294,7 +189,7 @@ function PreferenceEditor({
                   setJobBoard(event.target.value || null);
                 }}
               >
-                <option value="">All job boards</option>
+                <option value="">Choose a job board</option>
                 {schemas
                   .filter(
                     (entry) =>
@@ -328,7 +223,6 @@ function PreferenceEditor({
             schema={boardSchema}
             uiSchema={uiSchema}
             widgets={boardWidgets}
-            templates={boardTemplates}
             validator={validator}
             formData={data}
             disabled={busy}
@@ -336,20 +230,7 @@ function PreferenceEditor({
             onSubmit={({ formData }) => void save(formData ?? {})}
           />
         ) : (
-          <form
-            id={formId}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save(data);
-            }}
-          >
-            <fieldset disabled={busy}>
-              <PreferenceInputs
-                data={data as GeneralPreferenceData}
-                onChange={setData}
-              />
-            </fieldset>
-          </form>
+          <p role="status">Choose a supported job board to load its preference schema.</p>
         )}
         {error && <p role="alert">{error}</p>}
       </div>
@@ -393,7 +274,7 @@ export function ApplicationPreferences({
     setPreferences(
       selection
         ? list.preferences.filter(
-            (item) => !item.jobBoard || item.jobBoard === selection.jobBoard,
+            (item) => item.jobBoard !== null && item.jobBoard === selection.jobBoard,
           )
         : list.preferences,
     );
@@ -420,7 +301,7 @@ export function ApplicationPreferences({
   const defaultPreference =
     preferences.find(
       (item) => item.isDefault && item.jobBoard === applicationBoard,
-    ) ?? preferences.find((item) => item.isDefault && !item.jobBoard);
+    );
   const selected =
     preferences.find((item) => item.id === selectedId) ?? defaultPreference;
   const selectedSchema = schemas.find(
@@ -499,7 +380,7 @@ export function ApplicationPreferences({
             <button
               type="button"
               className="secondary"
-              disabled={busy}
+              disabled={busy || !selectedSchema}
               onClick={() => setEditing(selected)}
             >
               <Pencil size={16} aria-hidden="true" />
