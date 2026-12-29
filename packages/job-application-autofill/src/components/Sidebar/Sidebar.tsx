@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSidebarResize, MIN_WIDTH, MAX_WIDTH } from "./useSidebarResize";
 import { NavLink, useLocation } from "react-router";
 import {
   BriefcaseBusiness,
@@ -6,6 +7,8 @@ import {
   FileText,
   FileUp,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plug,
   UserRound,
   X,
@@ -51,6 +54,7 @@ const menuGroups = [
 
 export function Sidebar() {
   const location = useLocation();
+  const resize = useSidebarResize();
   const [menuOpen, setMenuOpen] = useState(false);
   // Only profile/resume selection belongs across the application and resume pages.
   // Don't propagate unrelated route parameters to other pages.
@@ -62,7 +66,7 @@ export function Sidebar() {
   }
   const pageSearch = pageParams.toString();
   return (
-    <aside className={menuOpen ? "sidebar sidebar-open" : "sidebar"}>
+    <aside className={`sidebar${menuOpen ? " sidebar-open" : ""}${resize.collapsed ? " sidebar-collapsed" : ""}`} style={{ width: resize.collapsed ? 56 : resize.width }}>
       <div className="sidebar-header">
         <div className="brand" aria-label="job-application-autofill">
           <span className="brand-symbol" aria-hidden="true">
@@ -72,6 +76,17 @@ export function Sidebar() {
             Job Application<span className="brand-light"> Autofill</span>
           </span>
         </div>
+        <button
+          className="sidebar-collapse"
+          type="button"
+          title={resize.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={resize.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!resize.collapsed}
+          aria-controls="sidebar-content"
+          onClick={resize.toggle}
+        >
+          {resize.collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+        </button>
         <button
           className="sidebar-toggle"
           type="button"
@@ -96,6 +111,8 @@ export function Sidebar() {
               {group.pages.map(({ path, label, icon: Icon }) => (
                 <NavLink
                   key={path}
+                  title={label}
+                  aria-label={label}
                   to={{
                     pathname: path,
                     search:
@@ -124,9 +141,22 @@ export function Sidebar() {
         </nav>
         <div className="sidebar-bottom">
           <span className="sidebar-privacy-dot" aria-hidden="true" />
-          Your workspace is saved on this device
+          <span>Your workspace is saved on this device</span>
         </div>
       </div>
+      <div
+        className="sidebar-resize-handle"
+        role="separator"
+        aria-label="Resize sidebar"
+        aria-orientation="vertical"
+        aria-valuemin={MIN_WIDTH}
+        aria-valuemax={MAX_WIDTH}
+        aria-valuenow={resize.width}
+        tabIndex={0}
+        onPointerDown={resize.onPointerDown}
+        onPointerMove={resize.onPointerMove}
+        onKeyDown={resize.onKeyDown}
+      />
     </aside>
   );
 }
