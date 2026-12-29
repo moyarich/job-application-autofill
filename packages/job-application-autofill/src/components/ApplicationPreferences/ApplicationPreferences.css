@@ -243,43 +243,6 @@
   --board-tint: #f0f7ff;
   --board-line: #d2e5fb;
 }
-.preference-schema-sections {
-  display: grid;
-  gap: 16px;
-}
-.preference-form .preference-schema-section {
-  padding: 10px 16px 14px;
-  border: 1px solid var(--board-line);
-  border-radius: 12px;
-  background: var(--board-tint);
-}
-.preference-schema-section > legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  color: var(--board-accent);
-  font-size: 14px;
-  font-weight: 650;
-}
-.preference-schema-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 14px;
-  row-gap: 12px;
-}
-.preference-schema-field {
-  min-width: 0;
-}
-.preference-schema-field:is(
-  [data-field="country"],
-  [data-field="salary"],
-  [data-field="availability"],
-  [data-field="workArrangement"],
-  [data-field="employmentType"]
-) {
-  grid-column: 1 / -1;
-}
 .preference-schema-fields :is(input:not([type="checkbox"]), select, textarea) {
   width: 100%;
   min-width: 0;
@@ -338,12 +301,78 @@
 .preference-schema-fields input.border-destructive {
   border-color: #b42318;
 }
-@media (max-width: 540px) {
-  .preference-schema-grid {
+
+/* Schema-independent field layout, including nested objects. */
+.preference-schema-fields {
+  container-type: inline-size;
+}
+.preference-schema-fields .rjsf-field,
+.preference-schema-fields .field {
+  min-width: 0;
+}
+.preference-schema-fields :is(.rjsf-field-object, .field-object) > fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel, #fff);
+}
+.preference-schema-fields :is(.rjsf-field-object, .field-object) > fieldset > legend {
+  padding: 0 8px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.preference-schema-fields :is(.rjsf-field-object, .field-object) > fieldset > :is(
+  .rjsf-field-object, .field-object, .rjsf-field-array, .field-array,
+  .field-description, .description, .error-detail
+) {
+  grid-column: 1 / -1;
+}
+.preference-schema-fields :is(.rjsf-field, .field):has(> textarea),
+.preference-schema-fields :is(.rjsf-field, .field):has(.checkboxes) {
+  grid-column: 1 / -1;
+}
+.preference-schema-fields :is(.rjsf-field, .field) label {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.preference-schema-fields :is(.field-description, .description, .help-block) {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.preference-schema-fields :is(input[type="radio"], input[type="checkbox"]) {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--board-accent);
+}
+.preference-schema-fields :is(.checkbox, .radio) label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+.preference-schema-fields :is(.error-detail, .text-destructive) {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.preference-schema-fields [aria-invalid="true"] {
+  border-color: #b42318;
+}
+@container (max-width: 520px) {
+  .preference-schema-fields :is(.rjsf-field-object, .field-object) > fieldset {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .preference-form .preference-schema-section {
-    padding-inline: 12px;
+    padding: 12px;
+    gap: 14px;
   }
 }
