@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, SlidersHorizontal, Plug } from "lucide-react";
+import { Building2, Cpu, BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, SlidersHorizontal, Plug } from "lucide-react";
 
 /** Canonical frontend paths. Define route URLs here, not in components or actions. */
 export const routes = {
@@ -13,6 +13,8 @@ export const routes = {
   resumeView: "/resumes/view",
   resumeImport: "/resumes/import",
   connections: "/connections",
+  employerAccounts: "/employer-accounts",
+  llmManagement: "/llm",
   applicationPreferences: "/application-preferences",
   notFound: "*",
 } as const;
@@ -26,6 +28,8 @@ export const pageRoutes = [
   routes.resumeView,
   routes.resumeImport,
   routes.connections,
+  routes.employerAccounts,
+  routes.llmManagement,
   routes.applicationPreferences,
 ] as const;
 
@@ -38,6 +42,8 @@ export const tabRoutes: Record<string, string> = {
   contacts: routes.contacts,
   parser: routes.resumeImport,
   connections: routes.connections,
+  employerAccounts: routes.employerAccounts,
+  llmManagement: routes.llmManagement,
   preferences: routes.applicationPreferences,
 };
 
@@ -103,6 +109,8 @@ export const menuGroups = [
     pages: [
       { path: routes.applicationPreferences, label: "Application preferences", icon: SlidersHorizontal },
       { path: routes.connections, label: "Connections", icon: Plug },
+      { path: routes.employerAccounts, label: "Employer accounts", icon: Building2 },
+      { path: routes.llmManagement, label: "LLM management", icon: Cpu },
     ],
   },
 ] as const;
