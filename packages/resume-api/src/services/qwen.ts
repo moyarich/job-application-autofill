@@ -4,7 +4,7 @@ export async function getQwenStatus() {
     const response = await fetch(url, { signal: AbortSignal.timeout(2000), redirect: "error" });
     if (!response.ok) return { status: "offline", busy: false };
     const health = await response.json();
-    return { status: health.status === "ready" ? "ready" : "loading", busy: health.busy === true };
+    return { status: ["ready", "loading", "stopped", "failed"].includes(health.status) ? health.status : "offline", busy: health.busy === true };
   } catch {
     return { status: "offline", busy: false };
   }
@@ -33,3 +33,13 @@ export async function extractWithQwen(text: string): Promise<unknown> {
   return response.json();
 }
 
+
+export async function controlQwen(action: "start" | "stop") {
+  try {
+    const url = new URL("/" + action, process.env.RESUME_LLM_URL || "http://127.0.0.1:4178/parse");
+    const response = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(5000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
