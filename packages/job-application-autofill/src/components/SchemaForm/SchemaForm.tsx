@@ -1,11 +1,36 @@
 import Form, { type FormProps } from "@rjsf/core";
-import type { RJSFSchema, StrictRJSFSchema, FormContextType } from "@rjsf/utils";
+import type { RJSFSchema, StrictRJSFSchema, FormContextType, ObjectFieldTemplateProps } from "@rjsf/utils";
 import "./SchemaForm.css";
 
-/** Native RJSF controls with the shared application form layout. */
+function ObjectLayout<T, S extends StrictRJSFSchema, F extends FormContextType>({
+  title, description, properties, disabled,
+}: ObjectFieldTemplateProps<T, S, F>) {
+  return (
+    <fieldset className="schema-object" disabled={disabled}>
+      {title && <legend>{title}</legend>}
+      {description && <p className="schema-object-description">{description}</p>}
+      <div className="schema-object-grid">
+        {properties.map((property) => (
+          <div key={property.name} className="schema-property" hidden={property.hidden}>
+            {property.content}
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Shared native RJSF theme, with explicit object layout rather than Bootstrap grid assumptions. */
 export function SchemaForm<T = unknown, S extends StrictRJSFSchema = RJSFSchema, F extends FormContextType = FormContextType>({
   className,
+  templates,
   ...props
 }: FormProps<T, S, F>) {
-  return <Form<T, S, F> {...props} className={["schema-form", className].filter(Boolean).join(" ")} />;
+  return (
+    <Form<T, S, F>
+      {...props}
+      templates={{ ObjectFieldTemplate: ObjectLayout<T, S, F>, ...templates }}
+      className={["schema-form", className].filter(Boolean).join(" ")}
+    />
+  );
 }
