@@ -12,7 +12,7 @@ export type AnswerLibraryProps = {
   onChanged: () => Promise<void>;
 };
 
-/** The historical library is read-only. Adapting only updates the current draft. */
+/** Edit saved question/answer records or adapt them into the current draft. */
 export function AnswerLibrary({
   examples,
   questions,
@@ -32,6 +32,7 @@ export function AnswerLibrary({
   const [newQuestion, setNewQuestion] = useState("");
   const [newAnswer, setNewAnswer] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [editQuestion, setEditQuestion] = useState("");
   const [editValue, setEditValue] = useState("");
   const [working, setWorking] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -237,15 +238,26 @@ export function AnswerLibrary({
               </small>
               <strong>{item.question}</strong>
               {editing === keyFor(item) ? (
-                <label className="answer-library-editor">
-                  Edit saved answer
+                <>
+                  <label className="answer-library-editor">
+                    Edit saved question
+                    <input
+                      maxLength={300}
+                      value={editQuestion}
+                      disabled={working}
+                      onChange={(event) => setEditQuestion(event.target.value)}
+                    />
+                  </label>
+                  <label className="answer-library-editor">
+                    Edit saved answer
                   <textarea
                     rows={4}
                     maxLength={4000}
                     value={editValue}
                     onChange={(event) => setEditValue(event.target.value)}
                   />
-                </label>
+                  </label>
+                </>
               ) : (
                 <p>{item.answer}</p>
               )}
@@ -263,13 +275,14 @@ export function AnswerLibrary({
                     <button
                       type="button"
                       className="secondary"
-                      disabled={working || !editValue.trim()}
+                      disabled={working || !editQuestion.trim() || !editValue.trim()}
                       onClick={() =>
                         void mutate("PATCH", {
                           applicationId: item.applicationId,
                           question: item.question,
                           expectedAnswer: item.answer,
                           expectedUpdatedAt: item.updatedAt,
+                          newQuestion: editQuestion,
                           answer: editValue,
                         })
                       }
@@ -291,6 +304,7 @@ export function AnswerLibrary({
                     disabled={working}
                     onClick={() => {
                       setEditing(keyFor(item));
+                      setEditQuestion(item.question);
                       setEditValue(item.answer);
                     }}
                   >
