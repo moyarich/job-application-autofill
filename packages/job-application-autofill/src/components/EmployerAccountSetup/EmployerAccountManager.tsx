@@ -7,6 +7,7 @@ type Account = {
   employerName: string;
   host: string;
   status: Status;
+  updatedAt: string;
 };
 
 export function EmployerAccountManager({ profileId }: { profileId: string }) {
@@ -57,6 +58,7 @@ export function EmployerAccountManager({ profileId }: { profileId: string }) {
           provider: editing.provider,
           employerKey: editing.employerKey,
           status,
+          expectedUpdatedAt: editing.updatedAt,
         }),
       });
       const data = await response.json();
