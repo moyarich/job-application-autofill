@@ -237,7 +237,7 @@ export function ResumeManager({
                     setAssociation({ resumeId: resume.id, contactId: resume.contactId ?? "" });
                   }}
                 >
-                  Change contact
+                  <Link2 size={14} /> Change contact
                 </button>
                 <button
                   className="secondary"
@@ -285,6 +285,26 @@ export function ResumeManager({
                   <Trash2 size={14} /> Delete
                 </button>
               </div>
+      {association?.resumeId === resume.id && (
+        <form className="resume-management-form association-editor" onSubmit={saveAssociation}>
+          <div className="resume-management-form-heading">
+            <h3>Change contact · {resume.name}</h3>
+            <button type="button" className="secondary" aria-label="Cancel association changes" disabled={pending} onClick={() => setAssociation(null)}><X size={16} /></button>
+          </div>
+          <p>Current contact: {linked?.name ?? "No saved contact"}. Choose a new contact or unlink this resume.</p>
+          <label>
+            Associated contact
+            <select value={association.contactId} disabled={pending} onChange={(event) => setAssociation({ ...association, contactId: event.target.value })}>
+              <option value="">Draft — no saved contact</option>
+              {contacts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={pending}>{pending ? "Saving…" : "Save association"}</button>
+            <button type="button" className="secondary" disabled={pending} onClick={() => setAssociation(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
             </article>
           );
         })}
@@ -298,22 +318,6 @@ export function ResumeManager({
               : "No resumes found"}
           </h3>
         </div>
-      )}
-      {association && (
-        <form className="resume-management-form" onSubmit={saveAssociation}>
-          <h3>Change contact for {resumeVersions.find((item) => item.id === association.resumeId)?.name}</h3>
-          <label>
-            Associated contact
-            <select value={association.contactId} disabled={pending} onChange={(event) => setAssociation({ ...association, contactId: event.target.value })}>
-              <option value="">Draft — no saved contact</option>
-              {contacts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-          <div className="actions">
-            <button type="submit" className="primary" disabled={pending}>Save contact association</button>
-            <button type="button" className="secondary" disabled={pending} onClick={() => setAssociation(null)}>Cancel</button>
-          </div>
-        </form>
       )}
       {form && (
         <form
