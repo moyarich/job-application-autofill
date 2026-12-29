@@ -18,6 +18,9 @@ import { retryWorkdayResumeUpload } from "./resume/resume.ts";
 import { resumeFields } from "./resume/selectors.ts";
 import { skillsFields } from "./skills/selectors.ts";
 import { discoverQuestions } from "../../index.ts";
+import preferencesSchema from "./application_preferences_schema.json" with { type: "json" };
+import { fillWorkdayScreeningAnswers } from "./screening/answers.ts";
+import { normalizedQuestion } from "../../screening-policy.ts";
 import { SECTION as WORK_EXPERIENCE_SECTION } from "./experience/selectors.ts";
 import { educationFields } from "./education/selectors.ts";
 import { inspectWorkdayFields } from "./menu-status.ts";
@@ -290,11 +293,32 @@ export const workdaySteps = [
   {
     id: "workday.screening",
     matches: ({ page }) => screeningIsOpen(page),
-    run: async ({ page }) => ({
-      filled: [],
-      missing: [],
-      questions: await discoverQuestions(page).catch(() => []),
-    }),
+    run: async ({ page, applicationPreference }) => {
+      const questions = await discoverQuestions(page).catch(() => []);
+      const answers: Record<string, string> = {};
+      const missing: string[] = [];
+      if (applicationPreference?.jobBoard === "workday") {
+        for (const [key, property] of Object.entries(preferencesSchema.properties)) {
+          const value = applicationPreference.data[key];
+          if (value === undefined || value === null || value === "") continue;
+          const mapping = "x-autofill" in property ? property["x-autofill"] : undefined;
+          if (!mapping || (typeof value !== "string" && typeof value !== "number")) {
+            missing.push(key);
+            continue;
+          }
+          const matches = questions.filter(({ label }) =>
+            mapping.labels.some((candidate) => normalizedQuestion(candidate) === normalizedQuestion(label)),
+          );
+          if (matches.length !== 1) {
+            missing.push(key);
+            continue;
+          }
+          answers[matches[0].label] = String(value);
+        }
+      }
+      const result = await fillWorkdayScreeningAnswers(page, answers);
+      return { filled: result.filled, missing: [...missing, ...result.unresolved], questions };
+    },
   },
 ] satisfies readonly JobSiteStep[];
 
