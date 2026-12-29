@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./Pagination.css";
 
 type PaginationProps = {
+  itemLabel?: string;
+  itemLabelPlural?: string;
   page: number;
   pageCount: number;
   start: number;
@@ -13,6 +15,8 @@ type PaginationProps = {
 };
 
 export function Pagination({
+  itemLabel = "application",
+  itemLabelPlural = "applications",
   page,
   pageCount,
   start,
@@ -27,11 +31,11 @@ export function Pagination({
       value === 1 || value === pageCount || Math.abs(value - page) <= 1,
   );
   return (
-    <nav className="pagination" aria-label="Application pages">
+    <nav className="pagination" aria-label={`${itemLabelPlural} pages`}>
       <span className="pagination-summary" aria-live="polite">
         {total === 0
-          ? "No applications to show"
-          : `Showing ${start}–${end} of ${total} ${total === 1 ? "application" : "applications"}`}
+          ? `No ${itemLabelPlural} to show`
+          : `Showing ${start}–${end} of ${total} ${total === 1 ? itemLabel : itemLabelPlural}`}
       </span>
       <label className="pagination-page-size">
         Rows per page
