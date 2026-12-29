@@ -386,20 +386,37 @@ export function openStore(
     contactId: string,
     contact: unknown,
     label?: unknown,
+    expected?: unknown,
   ): ProfileContact {
     const owner = requireProfile(profileId);
-    if (!decodeContact(selectContact.get(owner, validId(contactId))))
+    const current = decodeContact(selectContact.get(owner, validId(contactId)));
+    if (!current)
       throw new Error("Contact not found for profile.");
     const valid = validateContact(contact);
     if (!isUsableContact(valid))
       throw new Error(
         "Contact requires first name, last name, and a valid email.",
       );
-    updateContact.run(...contactValues(valid), owner, contactId);
-    if (label !== undefined)
+    const nextName = label === undefined ? current.name : name(label);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const fresh = decodeContact(selectContact.get(owner, contactId));
+      if (!fresh) throw new Error("Contact not found for profile.");
+      if (expected !== undefined && expected !== JSON.stringify({
+        name: fresh.name,
+        contact: Object.fromEntries(Object.entries(fresh).filter(
+          ([key]) => !["id", "profileId", "name", "isDefault"].includes(key),
+        )),
+      })) throw new Error("Contact changed. Reload before editing.");
+      updateContact.run(...contactValues(valid), owner, contactId);
       db.prepare(
         "UPDATE profile_contact SET name=? WHERE profile_id=? AND id=?",
-      ).run(name(label), owner, contactId);
+      ).run(nextName, owner, contactId);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
     return decodeContact(
       selectContact.get(owner, contactId),
     ) as unknown as ProfileContact;
@@ -654,13 +671,22 @@ export function openStore(
     provider: string,
     employerKey: string,
     status: "setup_required" | "ready",
+    expectedUpdatedAt?: string,
   ): EmployerAccount {
     const owner = requireProfile(profileId);
     if (!["setup_required", "ready"].includes(status))
       throw new Error("Invalid employer account status.");
     if (!getEmployerAccount.get(owner, provider, employerKey))
       throw new Error("Employer account not found.");
-    updateEmployerAccount.run(status, now(), owner, provider, employerKey);
+    if (expectedUpdatedAt !== undefined) {
+      const timestamp = new Date(Math.max(Date.now(), Date.parse(expectedUpdatedAt) + 1)).toISOString();
+      const result = db.prepare(
+        "UPDATE employer_accounts SET status=?,updated_at=? WHERE profile_id=? AND provider=? AND employer_key=? AND updated_at=?",
+      ).run(status, timestamp, owner, provider, employerKey, expectedUpdatedAt);
+      if (!result.changes) throw new Error("Employer account changed. Reload before editing.");
+    } else {
+      updateEmployerAccount.run(status, now(), owner, provider, employerKey);
+    }
     return getEmployerAccount.get(
       owner,
       provider,
