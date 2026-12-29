@@ -81,7 +81,9 @@ export async function prepareSavedApplication(
   const employerAccount = identity
     ? store.getOrCreateEmployerAccount(profileId, identity)
     : null;
+  const preference = store.getApplicationPreference(profileId, payload.jobId).preference;
   const prepared = await prepareApplication({
+    applicationPreference: preference?.jobBoard ? { jobBoard: preference.jobBoard, data: preference.data } : undefined,
     jobUrl: payload.jobUrl,
     jobId: payload.jobId,
     profileId,
