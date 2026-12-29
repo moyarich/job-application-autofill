@@ -8,7 +8,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { getQwenStatus, controlQwen } from "../../api/qwen";
+import { getLlmStatus, controlLlm } from "../../api/llm";
 import type { ResumeParserChoice } from "../../api/resumes";
 import type { ResumeImportData } from "../../types/feature-props";
 import "./ResumeParser.css";
@@ -40,7 +40,7 @@ export function ResumeParser({ controller }: { controller: ResumeImportData }) {
     setQwen({ status: "checking", busy: false });
     async function check() {
       try {
-        const status = await getQwenStatus(controller.signal);
+        const status = await getLlmStatus(controller.signal);
         if (active) setQwen(status);
       } catch {
         if (active) setQwen({ status: "offline", busy: false });
@@ -238,7 +238,7 @@ export function ResumeParser({ controller }: { controller: ResumeImportData }) {
               onClick={async () => {
                 setQwenAction(true);
                 try {
-                  setQwen(await controlQwen(qwen.status === "ready" ? "stop" : "start"));
+                  setQwen(await controlLlm(qwen.status === "ready" ? "stop" : "start"));
                 } catch (error) {
                   setMessage(error instanceof Error ? error.message : "Qwen control failed.");
                 } finally {
