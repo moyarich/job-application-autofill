@@ -41,19 +41,29 @@ export function useProfileContacts({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blocked = useRef(false);
 
+  const scopeKey = JSON.stringify([profileId, enabled]);
+  const scope = useRef(scopeKey);
+  scope.current = scopeKey;
+  const [loadedScope, setLoadedScope] = useState("");
+  const ready = hydrated && loadedScope === scopeKey;
+  const latest = useRef(contacts);
+  latest.current = contacts;
+
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     setHydrated(false);
-    readContacts(profileId)
+    setLoadedScope("");
+    queue.current.catch(() => {}).then(() => readContacts(profileId))
       .then((items) => {
-        if (cancelled) return;
+        if (cancelled || scope.current !== scopeKey) return;
         saved.current = new Map(
           items.map((item) => [item.id, signature(item)]),
         );
         setContacts(items);
         setDefaultContactId(items.find((item) => item.isDefault)?.id ?? null);
         blocked.current = false;
+        setLoadedScope(scopeKey);
         setHydrated(true);
       })
       .catch((error) => {
@@ -65,6 +75,8 @@ export function useProfileContacts({
   }, [profileId, enabled]);
 
   async function persistContacts() {
+    if (!ready || scope.current !== scopeKey) throw new Error("Selection changed before saving.");
+    const contacts = latest.current;
     if (blocked.current) throw new Error("Contact changes could not be saved.");
     for (const item of contacts) {
       const next = signature(item);
@@ -75,46 +87,49 @@ export function useProfileContacts({
         item.name,
         contactValues(item),
       );
+      if (scope.current !== scopeKey) return;
       saved.current.set(item.id, next);
     }
   }
 
   useEffect(() => {
-    if (!hydrated || blocked.current) return;
+    if (!ready || blocked.current) return;
     if (
       !contacts.some((item) => signature(item) !== saved.current.get(item.id))
     )
       return;
     const current = setTimeout(() => {
-      queue.current = queue.current.then(persistContacts).catch((error) => {
+      queue.current = queue.current.then(() => persistContacts()).catch((error) => {
+        if (scope.current !== scopeKey) return;
         blocked.current = true;
         setMessage("Could not save contacts: " + String(error));
       });
     }, 350);
     timer.current = current;
     return () => clearTimeout(current);
-  }, [contacts, hydrated, profileId]);
+  }, [contacts, ready, profileId]);
 
   async function flushContacts() {
     if (timer.current) clearTimeout(timer.current);
-    await queue.current;
-    if (blocked.current) throw new Error("Contact changes could not be saved.");
-    await persistContacts();
+    if (!ready) return;
+    const operation = queue.current.then(() => persistContacts());
+    queue.current = operation.catch(() => {});
+    await operation;
   }
 
   usePendingSave(
     () =>
-      hydrated &&
+      ready &&
       contacts.some((item) => signature(item) !== saved.current.get(item.id)),
     flushContacts,
   );
 
   return {
-    contacts,
+    contacts: ready ? contacts : [],
     setContacts,
-    defaultContactId,
+    defaultContactId: ready ? defaultContactId : null,
     setDefaultContactId,
-    contactsHydrated: hydrated,
+    contactsHydrated: ready,
     flushContacts,
   };
 }
