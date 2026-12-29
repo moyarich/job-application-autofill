@@ -15,8 +15,7 @@ import {
   X,
   Search,
   Files,
-  Link2,
-} from "lucide-react";
+  Link2, Eye } from "lucide-react";
 
 import { changeResumeContact } from "../../api/client";
 import "./ResumeManager.css";
@@ -217,24 +216,24 @@ export function ResumeManager({
                 </small>
               </div>
               <div className="resume-management-actions">
-                <button
-                  className="secondary"
+                <button aria-label="View" title="View"
+                  className="secondary management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   onClick={() => void openResume(resume.id, "view")}
                 >
-                  View
+                  <Eye size={16} aria-hidden="true" />
                 </button>
-                <button
-                  className={selected ? "secondary" : "primary"}
+                <button aria-label="Edit" title="Edit"
+                  className={selected ? "secondary management-icon-action" : "primary management-icon-action"}
                   type="button"
                   disabled={locked || pending}
                   onClick={() => void openResume(resume.id)}
                 >
-                  <FilePenLine size={14} /> Edit
+                  <FilePenLine size={16} aria-hidden="true" />
                 </button>
-                <button
-                  className="secondary"
+                <button aria-label="Change contact" title="Change contact"
+                  className="secondary management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   onClick={() => {
@@ -243,23 +242,23 @@ export function ResumeManager({
                     setAssociation({ resumeId: resume.id, contactId: resume.contactId ?? "" });
                   }}
                 >
-                  <Link2 size={14} /> Change contact
+                  <Link2 size={16} aria-hidden="true" />
                 </button>
-                <button
-                  className="secondary"
+                <button aria-label="Copy" title="Copy"
+                  className="secondary management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   onClick={() => showForm("copy", resume.id)}
                 >
-                  <Copy size={14} /> Copy
+                  <Copy size={16} aria-hidden="true" />
                 </button>
-                <button
-                  className="secondary"
+                <button aria-label="Rename" title="Rename"
+                  className="secondary management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   onClick={() => showForm("rename", resume.id)}
                 >
-                  <Pencil size={14} /> Rename
+                  <Pencil size={16} aria-hidden="true" />
                 </button>
                 <select
                   aria-label={"Export " + resume.name}
@@ -281,14 +280,14 @@ export function ResumeManager({
                     </option>
                   ))}
                 </select>
-                <button
-                  className="secondary resume-management-delete"
+                <button aria-label="Delete resume"
+                  className="secondary resume-management-delete management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   title="Delete resume"
                   onClick={() => void deleteRow(resume.id, resume.name)}
                 >
-                  <Trash2 size={14} /> Delete
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
               </div>
       {association?.resumeId === resume.id && (
