@@ -79,7 +79,7 @@ export function EmployerAccountManager({ profileId }: { profileId: string }) {
 
   return (
     <section className="panel" aria-label="Employer accounts">
-      <details>
+      <details open>
         <summary>Employer accounts ({accounts.length})</summary>
         <p>Manage saved sign-in readiness for this profile. This does not change credentials on employer websites.</p>
         {error && <p role="alert">{error}</p>}
