@@ -26,7 +26,17 @@ const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keywo
 
 
 function boardUiSchema(schema: RJSFSchema): UiSchema {
-  const ui: UiSchema = { "ui:submitButtonOptions": { norender: true } };
+  const ui: UiSchema = {
+    "ui:submitButtonOptions": { norender: true },
+    "ui:options": {
+      groups: [
+        { title: "Employment eligibility", fields: ["country", "workAuthorization", "sponsorship"] },
+        { title: "Compensation", fields: ["salaryMinimum", "salaryMaximum", "salaryCurrency", "salaryPeriod", "salaryNotes"] },
+        { title: "Availability", fields: ["availabilityType", "startDate", "noticePeriod", "noticeUnit", "availabilityNotes"] },
+        { title: "Work preferences", fields: ["workArrangement", "employmentType", "relocation", "travel"] },
+      ],
+    },
+  };
   traverse(
     schema,
     (node, _pointer, _root, parent, keyword, _parentSchema, key) => {
