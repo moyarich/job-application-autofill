@@ -1,4 +1,4 @@
-import { extractWithQwen } from "./qwen.ts";
+import { extractWithLlm } from "./llm.ts";
 import { validateResume } from "@moyarich/resume/validate";
 import { renderResumePdf } from "@moyarich/resume/create-pdf";
 
@@ -21,7 +21,7 @@ export async function parseResumeUpload(input: unknown) {
   const upload = decodeUpload(input);
   const text = await extractResumeText(upload.buffer, upload.extension);
   const extracted = validateResume(
-    parser === "qwen" ? await extractWithQwen(text) : extractProfile(text),
+    parser === "qwen" ? await extractWithLlm(text) : extractProfile(text),
   );
   const profile = validateResume({
     ...extracted,
