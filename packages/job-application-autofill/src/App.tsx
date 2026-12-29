@@ -3,7 +3,7 @@ import { PageApplicationPreferences } from "./pages/preferences/PageApplicationP
 import "./App.css";
 import { PendingSaves } from "./hooks/PendingSaves";
 import { useLocation, useParams } from "react-router";
-import { tabForPath } from "./routes";
+import { menuGroups, tabForPath } from "./routes";
 import { Sidebar } from "./components/Sidebar/Sidebar";
 import { PageApplications } from "./pages/applications/PageApplications";
 import { PageApplicationReview } from "./pages/applications/PageApplicationReview";
@@ -23,7 +23,7 @@ export function App() {
   return (
     <PendingSaves>
       <div className={applicationId ? "app application-page" : "app"}>
-        <Sidebar />
+        <Sidebar menuGroups={menuGroups} />
         <main className="main">
           {applicationId ? (
             <PageApplicationReview />
