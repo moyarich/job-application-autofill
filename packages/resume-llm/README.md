@@ -44,3 +44,14 @@ as `{"text":"..."}` to `POST http://127.0.0.1:4178/parse` by default and
 receives a schema-validated resume. Set `RESUME_LLM_URL` only if the API needs a
 different endpoint, such as the address of a service on a private container network.
 Bind the service to loopback or a private network because requests contain resume data.
+
+### Health and readiness
+
+```sh
+curl --fail http://127.0.0.1:4178/health
+```
+
+The endpoint returns HTTP 200 with `{"status":"ready","busy":false}` after
+model initialization. During extraction, `busy` is `true`; health requests do
+not wait for inference. Extraction requests remain serialized. Before startup
+completes or when the service is stopped, the endpoint is unreachable.
