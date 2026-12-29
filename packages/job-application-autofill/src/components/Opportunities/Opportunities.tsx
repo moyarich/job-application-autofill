@@ -1,3 +1,4 @@
+import { EmployerAccountManager } from "../EmployerAccountSetup/EmployerAccountManager";
 import { JobDescription } from "../JobDescription/JobDescription";
 import { applicationReviewPath } from "../../routes";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +44,7 @@ export function Opportunities({
   onCloseAddForm: () => void;
 }) {
   const {
+    activeProfileId,
     addJob,
     newJob,
     setNewJob,
@@ -81,6 +83,7 @@ export function Opportunities({
     employmentType: "",
     requisitionId: "",
     description: "",
+    postingUrl: "",
   });
   const [editError, setEditError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -95,6 +98,7 @@ export function Opportunities({
       employmentType: job.details?.employmentType ?? "",
       requisitionId: job.details?.requisitionId ?? "",
       description: job.details?.description ?? "",
+      postingUrl: job.details?.postingUrl ?? "",
     });
     setEditError("");
   }
@@ -104,6 +108,10 @@ export function Opportunities({
       url = editDraft.url.trim();
     if (!company || !role || !/^https?:\/\/\S+$/i.test(url)) {
       setEditError("Company, role, and a valid job posting URL are required.");
+      return;
+    }
+    if (editDraft.postingUrl.trim() && !/^https?:\/\/\S+$/i.test(editDraft.postingUrl.trim())) {
+      setEditError("Canonical posting URL must be a valid HTTP or HTTPS URL.");
       return;
     }
     setJobs((items) =>
@@ -121,6 +129,7 @@ export function Opportunities({
                 employmentType: editDraft.employmentType.trim() || undefined,
                 requisitionId: editDraft.requisitionId.trim() || undefined,
                 description: editDraft.description.trim() || undefined,
+                postingUrl: editDraft.postingUrl.trim() || undefined,
               },
             }
           : job,
@@ -270,6 +279,7 @@ export function Opportunities({
           )}
         </section>
       )}
+      <EmployerAccountManager key={activeProfileId} profileId={activeProfileId} />
       <section className="panel applications-panel" id="applications-list">
         <div className="panel-title applications-heading">
           <div>
@@ -559,6 +569,10 @@ export function Opportunities({
                             }))
                           }
                         />
+                      </label>
+                      <label>
+                        Canonical posting URL (optional)
+                        <input type="url" maxLength={4000} value={editDraft.postingUrl} onChange={(event) => setEditDraft((old) => ({ ...old, postingUrl: event.target.value }))} />
                       </label>
                       <label>
                         Location
