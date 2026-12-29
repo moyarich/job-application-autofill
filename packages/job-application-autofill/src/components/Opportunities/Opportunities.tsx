@@ -76,12 +76,26 @@ export function Opportunities({
     company: "",
     role: "",
     url: "",
+    location: "",
+    salary: "",
+    employmentType: "",
+    requisitionId: "",
+    description: "",
   });
   const [editError, setEditError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   function startEdit(job: (typeof jobs)[number]) {
     setEditingJobId(job.id);
-    setEditDraft({ company: job.company, role: job.role, url: job.url });
+    setEditDraft({
+      company: job.company,
+      role: job.role,
+      url: job.url,
+      location: job.details?.location ?? "",
+      salary: job.details?.salary ?? "",
+      employmentType: job.details?.employmentType ?? "",
+      requisitionId: job.details?.requisitionId ?? "",
+      description: job.details?.description ?? "",
+    });
     setEditError("");
   }
   function saveEdit(jobId: string) {
@@ -94,7 +108,22 @@ export function Opportunities({
     }
     setJobs((items) =>
       items.map((job) =>
-        job.id === jobId ? { ...job, company, role, url } : job,
+        job.id === jobId
+          ? {
+              ...job,
+              company,
+              role,
+              url,
+              details: {
+                ...job.details,
+                location: editDraft.location.trim() || undefined,
+                salary: editDraft.salary.trim() || undefined,
+                employmentType: editDraft.employmentType.trim() || undefined,
+                requisitionId: editDraft.requisitionId.trim() || undefined,
+                description: editDraft.description.trim() || undefined,
+              },
+            }
+          : job,
       ),
     );
     setEditingJobId(null);
@@ -527,6 +556,66 @@ export function Opportunities({
                             setEditDraft((old) => ({
                               ...old,
                               url: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        Location
+                        <input
+                          value={editDraft.location}
+                          onChange={(event) =>
+                            setEditDraft((old) => ({
+                              ...old,
+                              location: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        Salary
+                        <input
+                          value={editDraft.salary}
+                          onChange={(event) =>
+                            setEditDraft((old) => ({
+                              ...old,
+                              salary: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        Employment type
+                        <input
+                          value={editDraft.employmentType}
+                          onChange={(event) =>
+                            setEditDraft((old) => ({
+                              ...old,
+                              employmentType: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        Requisition ID
+                        <input
+                          value={editDraft.requisitionId}
+                          onChange={(event) =>
+                            setEditDraft((old) => ({
+                              ...old,
+                              requisitionId: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        Job description
+                        <textarea
+                          value={editDraft.description}
+                          onChange={(event) =>
+                            setEditDraft((old) => ({
+                              ...old,
+                              description: event.target.value,
                             }))
                           }
                         />
