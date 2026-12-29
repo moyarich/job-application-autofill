@@ -1,6 +1,8 @@
+const DEFAULT_QWEN_URL = "http://127.0.0.1:4178/parse";
+
 export async function getQwenStatus() {
   try {
-    const url = new URL("/health", process.env.RESUME_LLM_URL || "http://127.0.0.1:4178/parse");
+    const url = new URL("/health", process.env.RESUME_LLM_URL || DEFAULT_QWEN_URL);
     const response = await fetch(url, { signal: AbortSignal.timeout(2000), redirect: "error" });
     if (!response.ok) return { status: "offline", busy: false };
     const health = await response.json();
@@ -11,7 +13,7 @@ export async function getQwenStatus() {
 }
 
 export async function extractWithQwen(text: string): Promise<unknown> {
-  const url = process.env.RESUME_LLM_URL || "http://127.0.0.1:4178/parse";
+  const url = process.env.RESUME_LLM_URL || DEFAULT_QWEN_URL;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -36,7 +38,7 @@ export async function extractWithQwen(text: string): Promise<unknown> {
 
 export async function controlQwen(action: "start" | "stop") {
   try {
-    const url = new URL("/" + action, process.env.RESUME_LLM_URL || "http://127.0.0.1:4178/parse");
+    const url = new URL("/" + action, process.env.RESUME_LLM_URL || DEFAULT_QWEN_URL);
     const response = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(5000) });
     return response.ok;
   } catch {
