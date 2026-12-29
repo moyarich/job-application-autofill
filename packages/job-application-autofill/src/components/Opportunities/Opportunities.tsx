@@ -1,4 +1,3 @@
-import { EmployerAccountManager } from "../EmployerAccountSetup/EmployerAccountManager";
 import { JobDescription } from "../JobDescription/JobDescription";
 import { applicationReviewPath } from "../../routes";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -44,7 +43,6 @@ export function Opportunities({
   onCloseAddForm: () => void;
 }) {
   const {
-    activeProfileId,
     addJob,
     newJob,
     setNewJob,
@@ -279,7 +277,6 @@ export function Opportunities({
           )}
         </section>
       )}
-      <EmployerAccountManager key={activeProfileId} profileId={activeProfileId} />
       <section className="panel applications-panel" id="applications-list">
         <div className="panel-title applications-heading">
           <div>
