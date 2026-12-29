@@ -4,7 +4,7 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 
 from .extract import MODEL
 from .profile import ResumeExtractor
@@ -12,8 +12,23 @@ from .profile import ResumeExtractor
 MAX_BODY_BYTES = 10 * 1024 * 1024
 
 
-def serve(extractor, host, port):
+def serve(factory, host, port):
     inference_lock = Lock()
+    state_lock = Lock()
+    extractor = None
+    status = "stopped"
+
+    def load():
+        nonlocal extractor, status
+        try:
+            model = factory()
+            with state_lock:
+                extractor = model
+                status = "ready"
+        except Exception:
+            with state_lock:
+                status = "failed"
+
 
     class ParseHandler(BaseHTTPRequestHandler):
         def setup(self):
@@ -32,12 +47,24 @@ def serve(extractor, host, port):
             if self.path != "/health":
                 self.respond(404, {"error": "Unknown route."})
                 return
-            self.respond(200, {
-                "status": "ready",
-                "busy": inference_lock.locked(),
-            })
+            with state_lock:
+                self.respond(200, {"status": status, "busy": inference_lock.locked()})
 
         def do_POST(self):
+            nonlocal extractor, status
+            if self.path in ("/start", "/stop"):
+                with state_lock:
+                    if self.path == "/start" and status in ("stopped", "failed"):
+                        status = "loading"
+                        Thread(target=load, daemon=True).start()
+                    elif self.path == "/stop":
+                        if status == "loading" or inference_lock.locked():
+                            self.respond(409, {"error": "Qwen is busy."})
+                            return
+                        extractor = None
+                        status = "stopped"
+                    self.respond(200, {"status": status, "busy": inference_lock.locked()})
+                return
             if self.path != "/parse":
                 self.respond(404, {"error": "Unknown route."})
                 return
@@ -59,7 +86,12 @@ def serve(extractor, host, port):
 
             try:
                 with inference_lock:
-                    profile = extractor.extract(text)
+                    with state_lock:
+                        model = extractor
+                    if model is None:
+                        self.respond(503, {"error": "Qwen is not ready."})
+                        return
+                    profile = model.extract(text)
             except Exception:
                 self.respond(500, {"error": "Qwen could not parse the resume."})
                 return
@@ -78,11 +110,12 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=4178)
     args = parser.parse_args()
-    extractor = ResumeExtractor.from_schema_file(
-        args.schema, checkpoint=args.model, offline=args.offline
-    )
+    def factory():
+        return ResumeExtractor.from_schema_file(
+            args.schema, checkpoint=args.model, offline=args.offline
+        )
     try:
-        serve(extractor, args.host, args.port)
+        serve(factory, args.host, args.port)
     except KeyboardInterrupt:
         pass
 
