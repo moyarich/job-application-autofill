@@ -1,46 +1,70 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getLlmStatus, controlLlm } from "../../api/llm";
 import { WorkspaceHeader } from "../../components/WorkspaceHeader/WorkspaceHeader";
 
 export function PageLlmManagement() {
   const [state, setState] = useState({ status: "checking", busy: false });
+  const [checking, setChecking] = useState(false);
   const [working, setWorking] = useState(false);
+  const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => {
-    if (working) return;
-    const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function check() {
-      try {
-        const result = await getLlmStatus(abort.signal);
-        if (!abort.signal.aborted) setState(result);
-      } catch {
-        if (!abort.signal.aborted) setState({ status: "offline", busy: false });
-      } finally {
-        if (!abort.signal.aborted) timer = setTimeout(check, 3000);
+  const inFlight = useRef(false);
+
+  const check = useCallback(async (signal?: AbortSignal) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setChecking(true);
+    setError("");
+    try {
+      const result = await getLlmStatus(signal);
+      if (!signal?.aborted) {
+        setState(result);
+        setLastChecked(new Date());
       }
+    } catch {
+      if (!signal?.aborted) {
+        setError("Unable to check LLM status.");
+        setState({ status: "offline", busy: false });
+        setLastChecked(new Date());
+      }
+    } finally {
+      inFlight.current = false;
+      if (!signal?.aborted) setChecking(false);
     }
-    void check();
-    return () => { abort.abort(); clearTimeout(timer); };
-  }, [working]);
+  }, []);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    void check(abort.signal);
+    return () => abort.abort();
+  }, [check]);
+
   async function change(action: "start" | "stop") {
     setWorking(true);
     setError("");
-    try { setState(await controlLlm(action)); }
-    catch (cause) { setError(String(cause)); }
-    finally { setWorking(false); }
+    try {
+      setState(await controlLlm(action));
+      setLastChecked(new Date());
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setWorking(false);
+    }
   }
+
   return (
     <>
       <WorkspaceHeader title="LLM management" />
       <section className="panel" aria-label="Local LLM service">
         <h2>Local LLM service</h2>
         <p role="status">Status: {state.status}{state.busy ? " — processing" : ""}</p>
+        {lastChecked && <p>Last checked: {lastChecked.toLocaleString()}</p>}
         {state.status === "offline" && <p>Start the configured LLM server to connect.</p>}
         {error && <p role="alert">{error}</p>}
         <div className="actions">
-          <button className="primary" type="button" disabled={working || state.busy || !["stopped", "failed"].includes(state.status)} onClick={() => void change("start")}>Start model</button>
-          <button className="secondary" type="button" disabled={working || state.busy || state.status !== "ready"} onClick={() => void change("stop")}>Stop model</button>
+          <button className="secondary" type="button" disabled={checking || working} onClick={() => void check()}>{checking ? "Checking…" : "Check status"}</button>
+          <button className="primary" type="button" disabled={checking || working || state.busy || !["stopped", "failed"].includes(state.status)} onClick={() => void change("start")}>Start model</button>
+          <button className="secondary" type="button" disabled={checking || working || state.busy || state.status !== "ready"} onClick={() => void change("stop")}>Stop model</button>
         </div>
       </section>
     </>
