@@ -1,3 +1,5 @@
+import { LayoutDashboard, BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, SlidersHorizontal, Plug } from "lucide-react";
+
 /** Canonical frontend paths. Define route URLs here, not in components or actions. */
 export const routes = {
   home: "/",
@@ -69,3 +71,41 @@ export function resumeSwitchPath(pathname: string): string {
     ? pathname
     : routes.workspace;
 }
+
+
+/** Sidebar navigation groups using canonical route paths. */
+export const menuGroups = [
+  {
+    label: "Workspace",
+    pages: [
+      { path: routes.workspace, label: "Workspace", icon: LayoutDashboard },
+      {
+        path: routes.applications,
+        label: "Applications",
+        icon: BriefcaseBusiness,
+      },
+    ],
+  },
+  {
+    label: "Resumes",
+    pages: [
+      { path: routes.resumes, label: "Manage resumes", icon: FileText },
+      { path: routes.resumeImport, label: "Import resume", icon: FileUp },
+    ],
+  },
+  {
+    label: "Profile management",
+    pages: [
+      { path: routes.profile, label: "Profiles", icon: UserRound },
+      { path: routes.contacts, label: "Contacts", icon: ContactRound },
+
+    ],
+  },
+  {
+    label: "Configuration",
+    pages: [
+      { path: routes.applicationPreferences, label: "Application preferences", icon: SlidersHorizontal },
+      { path: routes.connections, label: "Connections", icon: Plug },
+    ],
+  },
+] as const;
