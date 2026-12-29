@@ -16,6 +16,7 @@ export const handleEmployerAccounts: RouteHandler = async ({
     if (
       typeof payload.provider !== "string" ||
       typeof payload.employerKey !== "string" ||
+      typeof payload.expectedUpdatedAt !== "string" ||
       (payload.status !== "ready" && payload.status !== "setup_required")
     )
       throw new Error("Invalid employer account update.");
@@ -26,6 +27,7 @@ export const handleEmployerAccounts: RouteHandler = async ({
         payload.provider,
         payload.employerKey,
         payload.status,
+        payload.expectedUpdatedAt,
       ),
     );
   }
