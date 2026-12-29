@@ -128,3 +128,47 @@
     padding: 15px;
   }
 }
+
+
+.contact-resume-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+}
+.contact-resume-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 9px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.contact-management-record > .association-editor {
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+}
+.association-editor p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 0 0 16px;
+}
+.association-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.association-editor .actions {
+  margin-top: 18px;
+}
+@media (max-width: 760px) {
+  .association-fields {
+    grid-template-columns: 1fr;
+  }
+}
