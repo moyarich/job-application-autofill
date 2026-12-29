@@ -2,7 +2,7 @@ import { routes } from "../../routes";
 export function navigateTo(
   nextPerson: string,
   nextResume?: string,
-  destination: string = routes.workspace,
+  destination: string = routes.profile,
 ) {
   const url = new URL(window.location.href);
   url.searchParams.set("profile", nextPerson);
