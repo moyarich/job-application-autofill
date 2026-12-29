@@ -12,7 +12,6 @@ export const routes = {
   resumeEditor: "/resumes/edit",
   resumeView: "/resumes/view",
   resumeImport: "/resumes/import",
-  workspace: "/workspace",
   connections: "/connections",
   applicationPreferences: "/application-preferences",
   notFound: "*",
@@ -26,7 +25,6 @@ export const pageRoutes = [
   routes.resumeEditor,
   routes.resumeView,
   routes.resumeImport,
-  routes.workspace,
   routes.connections,
   routes.applicationPreferences,
 ] as const;
@@ -39,7 +37,6 @@ export const tabRoutes: Record<string, string> = {
   personal: routes.profile,
   contacts: routes.contacts,
   parser: routes.resumeImport,
-  workspace: routes.workspace,
   connections: routes.connections,
   preferences: routes.applicationPreferences,
 };
@@ -69,7 +66,7 @@ export function resumeSwitchPath(pathname: string): string {
     pathname === routes.resumeView ||
     pathname === routes.resumes
     ? pathname
-    : routes.workspace;
+    : routes.resumes;
 }
 
 
