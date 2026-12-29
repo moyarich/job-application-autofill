@@ -128,3 +128,36 @@
     gap: 14px;
   }
 }
+
+/* Explicit template layout: fieldset legends are not grid items. */
+.schema-form .schema-object { display: block; }
+.schema-form .schema-object-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+  align-items: start;
+}
+.schema-form .schema-property { min-width: 0; }
+.schema-form .schema-property[hidden] { display: none; }
+.schema-form .schema-property:has(.schema-object, .field-array, .rjsf-field-array, textarea, .checkboxes, .radio-group) {
+  grid-column: 1 / -1;
+}
+.schema-form .schema-property > :is(.field, .rjsf-field) { margin: 0; }
+.schema-form .schema-object-description { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.schema-form .schema-property .schema-object { border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.schema-form .schema-object > legend { font-size: 15px; margin-bottom: 12px; }
+.schema-form .schema-property > .field > label { margin: 0; font-size: 13px; }
+.schema-form .checkboxes .checkbox, .schema-form .radio-group .radio { margin: 0; }
+.schema-form :is(.checkbox, .radio) label {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.schema-form :is(.checkbox, .radio) label:has(input:checked) { border-color: var(--accent); }
+.schema-form :is(.checkbox, .radio) label:has(input:disabled) { opacity: .65; cursor: default; }
+@container (max-width: 560px) {
+  .schema-form .schema-object-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
