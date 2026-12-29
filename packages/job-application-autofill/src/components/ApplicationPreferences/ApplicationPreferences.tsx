@@ -1,10 +1,10 @@
-import { getDefaultRegistry } from "@rjsf/core";
-import ShadcnForm from "@rjsf/shadcn";
+import Form from "@rjsf/core";
+import { Pagination } from "../Pagination/Pagination";
+import { useListPagination } from "../../hooks/useListPagination";
 import type { RJSFSchema, UiSchema } from "@rjsf/utils";
 import { customizeValidator } from "@rjsf/validator-ajv8";
 import traverse from "json-schema-traverse";
 import {
-  ChevronDown,
   Eye,
   Pencil,
   Plus,
@@ -24,8 +24,6 @@ import "./ApplicationPreferences.css";
 
 const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }] } });
 
-const { SelectWidget, CheckboxesWidget } = getDefaultRegistry().widgets;
-const boardWidgets = { SelectWidget, CheckboxesWidget };
 
 function boardUiSchema(schema: RJSFSchema): UiSchema {
   const ui: UiSchema = { "ui:submitButtonOptions": { norender: true } };
@@ -217,15 +215,14 @@ function PreferenceEditor({
           </label>
         </fieldset>
         {boardSchema ? (
-          <ShadcnForm
+          <Form
             key={jobBoard}
             id={formId}
-            className={`preference-schema-fields preference-schema-${jobBoard}`}
+            className="schema-form"
             idPrefix={`application-preferences-${jobBoard}`}
             idSeparator="__"
             schema={boardSchema}
             uiSchema={uiSchema}
-            widgets={boardWidgets}
             validator={validator}
             formData={data}
             disabled={busy}
@@ -255,8 +252,9 @@ export function ApplicationPreferences({
   const [editing, setEditing] = useState<
     ApplicationPreference | null | undefined
   >(undefined);
-  const [viewing, setViewing] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [viewing, setViewing] = useState<ApplicationPreference | null>(null);
+  const [deleting, setDeleting] = useState<ApplicationPreference | null>(null);
+  const pagination = useListPagination(preferences);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const selectionPath = `applications/${applicationId}/preference`;
@@ -305,11 +303,6 @@ export function ApplicationPreferences({
     preferences.find(
       (item) => item.isDefault && item.jobBoard === applicationBoard,
     );
-  const selected =
-    preferences.find((item) => item.id === selectedId) ?? defaultPreference;
-  const selectedSchema = schemas.find(
-    (entry) => entry.jobBoard === selected?.jobBoard,
-  );
   async function choose(id: string) {
     setBusy(true);
     setError("");
@@ -330,122 +323,65 @@ export function ApplicationPreferences({
       className="panel application-preferences"
       aria-label="Application preferences"
     >
-      <h2>Application preferences</h2>
-      {error && <p role="alert">{error}</p>}
-      <div className="preference-toolbar">
-        <label>
-          Saved preference
-          <span className="preference-select">
-            <select
-              disabled={busy}
-              value={selectedId ?? ""}
-              onChange={(event) => void choose(event.target.value)}
-            >
-              <option value="">
-                Use default
-                {defaultPreference ? " — " + defaultPreference.name : ""}
-              </option>
-              {preferences.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                  {item.jobBoard
-                    ? " · " +
-                      schemas.find((entry) => entry.jobBoard === item.jobBoard)
-                        ?.label
-                    : ""}
-                  {item.isDefault ? " (default)" : ""}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={16} aria-hidden="true" />
-          </span>
-        </label>
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => setEditing(null)}
-        >
-          <Plus size={16} aria-hidden="true" />
-          New preference
+      <div className="panel-title horizontal">
+        <h2>Application preferences</h2>
+        <button type="button" className="primary" disabled={busy || applicationBoard === null} onClick={() => setEditing(null)}>
+          <Plus size={16} aria-hidden="true" /> New preference
         </button>
-        {selected && (
-          <>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => setViewing(true)}
-            >
-              <Eye size={16} aria-hidden="true" />
-              View selected data
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy || !selectedSchema}
-              onClick={() => setEditing(selected)}
-            >
-              <Pencil size={16} aria-hidden="true" />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => setDeleting(true)}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              Delete
-            </button>
-          </>
-        )}
       </div>
-      {selected ? (
-        <>
-          <h3>
-            {selected.name}
-            {selectedSchema ? " · " + selectedSchema.label : ""}
-            {selected.isDefault ? " · Default" : ""}
-          </h3>
-          <PreferenceDetails
-            preference={selected}
-            boardSchema={selectedSchema}
-          />
-        </>
-      ) : (
-        !busy && (
-          <p>Create a preference to save reusable application details.</p>
-        )
+      {error && <p role="alert">{error}</p>}
+      {applicationId && (
+        <button type="button" className="secondary" disabled={busy || selectedId === null} onClick={() => void choose("")}>
+          Use default{defaultPreference ? " — " + defaultPreference.name : ""}
+        </button>
       )}
+      <div className="preference-list">
+        {pagination.rows.map((item) => {
+          const schema = schemas.find((entry) => entry.jobBoard === item.jobBoard);
+          const active = Boolean(applicationId && (selectedId ?? defaultPreference?.id) === item.id);
+          return (
+            <article className="preference-record" key={item.id}>
+              <div className="preference-record-details">
+                <strong>{item.name}</strong>
+                <span>{schema?.label ?? item.jobBoard ?? "Unsupported job board"}{item.isDefault ? " · Default" : ""}{active ? " · In use" : ""}</span>
+              </div>
+              <div className="preference-record-actions">
+                {applicationId && <button type="button" className="secondary" disabled={busy || active || !schema} onClick={() => void choose(item.id)}>{active ? "In use" : "Use preference"}</button>}
+                <button type="button" className="secondary management-icon-action" title="View preference" aria-label={"View " + item.name} disabled={busy} onClick={() => setViewing(item)}><Eye size={16} aria-hidden="true" /></button>
+                <button type="button" className="secondary management-icon-action" title="Edit preference" aria-label={"Edit " + item.name} disabled={busy || !schema} onClick={() => setEditing(item)}><Pencil size={16} aria-hidden="true" /></button>
+                <button type="button" className="secondary management-icon-action" title="Delete preference" aria-label={"Delete " + item.name} disabled={busy} onClick={() => setDeleting(item)}><Trash2 size={16} aria-hidden="true" /></button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {!busy && !preferences.length && <p>No saved preferences yet.</p>}
+      {preferences.length > 0 && <Pagination {...pagination.props} itemLabel="preference" itemLabelPlural="preferences" />}
       {editing !== undefined && (
         <PreferenceEditor
           profileId={profileId}
           preference={editing}
           schemas={schemas}
           applicationBoard={applicationBoard}
-          onSaved={async (saved) => {
-            await load();
-            if (!applicationId && saved.jobBoard) setSelectedId(saved.id);
-          }}
+          onSaved={async () => { await load(); }}
           onClose={() => setEditing(undefined)}
         />
       )}
-      {viewing && selected && (
-        <FloatingDialog title={selected.name} onClose={() => setViewing(false)}>
+      {viewing && (
+        <FloatingDialog title={viewing.name} onClose={() => setViewing(null)}>
           <PreferenceDetails
-            preference={selected}
-            boardSchema={selectedSchema}
+            preference={viewing}
+            boardSchema={schemas.find((entry) => entry.jobBoard === viewing.jobBoard)}
           />
         </FloatingDialog>
       )}
-      {deleting && selected && (
+      {deleting && (
         <FloatingDialog
           title="Delete application preference"
-          onClose={() => setDeleting(false)}
+          onClose={() => setDeleting(null)}
         >
           <p>
-            Delete “{selected.name}”? Applications using this preference will
+            Delete “{deleting.name}”? Applications using this preference will
             use the default. If you delete the default, another saved preference
             becomes the default.
           </p>
@@ -459,12 +395,12 @@ export function ApplicationPreferences({
               try {
                 await preferenceRequest(
                   profileId,
-                  "application-preferences/" + selected.id,
+                  "application-preferences/" + deleting.id,
                   "DELETE",
-                  { revision: selected.revision },
+                  { revision: deleting.revision },
                 );
                 await load();
-                setDeleting(false);
+                setDeleting(null);
               } catch (err) {
                 setError(String(err));
               } finally {
@@ -478,7 +414,7 @@ export function ApplicationPreferences({
             type="button"
             className="secondary"
             disabled={busy}
-            onClick={() => setDeleting(false)}
+            onClick={() => setDeleting(null)}
           >
             Cancel
           </button>
