@@ -1,4 +1,4 @@
-import { LayoutDashboard, BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, SlidersHorizontal, Plug } from "lucide-react";
+import { BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, SlidersHorizontal, Plug } from "lucide-react";
 
 /** Canonical frontend paths. Define route URLs here, not in components or actions. */
 export const routes = {
@@ -76,9 +76,9 @@ export function resumeSwitchPath(pathname: string): string {
 /** Sidebar navigation groups using canonical route paths. */
 export const menuGroups = [
   {
-    label: "Workspace",
+    label: "Job search",
     pages: [
-      { path: routes.workspace, label: "Workspace", icon: LayoutDashboard },
+
       {
         path: routes.applications,
         label: "Applications",
