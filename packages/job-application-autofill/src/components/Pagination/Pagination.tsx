@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./Pagination.css";
 
-type PaginationProps = {
+export type PaginationProps = {
   itemLabel?: string;
   itemLabelPlural?: string;
   page: number;
@@ -15,8 +15,8 @@ type PaginationProps = {
 };
 
 export function Pagination({
-  itemLabel = "application",
-  itemLabelPlural = "applications",
+  itemLabel = "item",
+  itemLabelPlural = "items",
   page,
   pageCount,
   start,
