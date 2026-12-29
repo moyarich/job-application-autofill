@@ -219,7 +219,8 @@ function PreferenceEditor({
             key={jobBoard}
             id={formId}
             className={`preference-schema-fields preference-schema-${jobBoard}`}
-            idPrefix={formId}
+            idPrefix={`application-preferences-${jobBoard}`}
+            idSeparator="__"
             schema={boardSchema}
             uiSchema={uiSchema}
             widgets={boardWidgets}
