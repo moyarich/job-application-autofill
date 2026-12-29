@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Status = "ready" | "setup_required";
 type Account = {
@@ -15,6 +15,9 @@ export function EmployerAccountManager({ profileId }: { profileId: string }) {
   const [status, setStatus] = useState<Status>("setup_required");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const scope = useRef(profileId);
+  scope.current = profileId;
+  const saving = useRef(false);
   const headers = {
     "Content-Type": "application/json",
     "X-Moya-Client": "dashboard",
@@ -22,7 +25,11 @@ export function EmployerAccountManager({ profileId }: { profileId: string }) {
   };
   useEffect(() => {
     let active = true;
-    fetch("/api/employer-accounts", { headers: {
+    const abort = new AbortController();
+    setAccounts([]);
+    setEditing(null);
+    setError("");
+    fetch("/api/employer-accounts", { cache: "no-store", signal: abort.signal, headers: {
       "X-Moya-Client": "dashboard",
       "X-Profile-Id": profileId,
     } })
@@ -34,11 +41,12 @@ export function EmployerAccountManager({ profileId }: { profileId: string }) {
       .catch((cause: unknown) => {
         if (active) setError(String(cause));
       });
-    return () => { active = false; };
+    return () => { active = false; abort.abort(); };
   }, [profileId]);
 
   async function save() {
-    if (!editing || busy) return;
+    if (!editing || saving.current || scope.current !== profileId) return;
+    saving.current = true;
     setBusy(true);
     setError("");
     try {
@@ -53,15 +61,17 @@ export function EmployerAccountManager({ profileId }: { profileId: string }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save account.");
+      if (scope.current !== profileId) return;
       setAccounts((items) => items.map((item) =>
         item.provider === editing.provider && item.employerKey === editing.employerKey
           ? data as Account : item,
       ));
       setEditing(null);
     } catch (cause) {
-      setError(String(cause));
+      if (scope.current === profileId) setError(String(cause));
     } finally {
-      setBusy(false);
+      saving.current = false;
+      if (scope.current === profileId) setBusy(false);
     }
   }
 
