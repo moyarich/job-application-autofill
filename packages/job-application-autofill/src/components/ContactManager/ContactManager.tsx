@@ -3,7 +3,7 @@ import { useListPagination } from "../../hooks/useListPagination";
 import type { Contact } from "@moyarich/resume";
 import type { ContactManagerData } from "../../types/feature-props";
 import { useState, type SubmitEvent } from "react";
-import { Check, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Link2, Pencil, Plus, Trash2, X , Star } from "lucide-react";
 
 import {
   addProfileContact,
@@ -182,17 +182,17 @@ export function ContactManager({
                   )}
                 </div>
                 <div className="contact-management-actions">
-                  <button
+                  <button aria-label="Edit" title="Edit"
                     type="button"
-                    className="secondary"
+                    className="secondary management-icon-action"
                     onClick={() => startEdit(item.id)}
                     disabled={working}
                   >
-                    <Pencil size={14} /> Edit
-                  </button>
-                  <button
+                  <Pencil size={16} aria-hidden="true" />
+                </button>
+                  <button aria-label="Manage resumes" title="Manage resumes"
                     type="button"
-                    className="secondary"
+                    className="secondary management-icon-action"
                     disabled={working || Boolean(applicationId) || !resumeVersions.length}
                     onClick={() => {
                       setEditing(null);
@@ -200,12 +200,12 @@ export function ContactManager({
                       setAssociation({ ownerId: item.id, resumeId: "", contactId: item.id });
                     }}
                   >
-                    <Link2 size={14} /> Manage resumes
-                  </button>
+                  <Link2 size={16} aria-hidden="true" />
+                </button>
                   {!item.isDefault && (
-                    <button
+                    <button aria-label="Make default" title="Make default"
                       type="button"
-                      className="secondary"
+                      className="secondary management-icon-action"
                       disabled={working}
                       onClick={() =>
                         void action(() =>
@@ -213,12 +213,12 @@ export function ContactManager({
                         )
                       }
                     >
-                      Make default
-                    </button>
+                  <Star size={16} aria-hidden="true" />
+                </button>
                   )}
-                  <button
+                  <button aria-label="Delete contact"
                     type="button"
-                    className="secondary contact-management-delete"
+                    className="secondary contact-management-delete management-icon-action"
                     disabled={working || usages > 0}
                     title={
                       usages > 0
@@ -227,8 +227,8 @@ export function ContactManager({
                     }
                     onClick={() => remove(item.id, item.name)}
                   >
-                    <Trash2 size={14} /> Delete
-                  </button>
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
                 </div>
       {association?.ownerId === item.id && (
         <form className="contact-management-form association-editor" onSubmit={(event) => {
