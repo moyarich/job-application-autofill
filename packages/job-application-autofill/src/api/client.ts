@@ -59,6 +59,7 @@ export async function updateProfileContact(
   contactId: string,
   name: string,
   contact: Resume["contact"],
+  expected?: string,
 ): Promise<ProfileContact> {
   const response = await fetch(
     "/api/profile-contacts/" + encodeURIComponent(contactId),
@@ -68,7 +69,7 @@ export async function updateProfileContact(
         "Content-Type": "application/json",
         ...profileHeaders(profileId),
       },
-      body: JSON.stringify({ name, contact }),
+      body: JSON.stringify({ name, contact, expected }),
     },
   );
   return decodeResponse<ProfileContact>(response, "Could not update contact.");
