@@ -22,7 +22,11 @@ import {
 } from "../../api/application-preferences";
 import "./ApplicationPreferences.css";
 
-const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }, { keyword: "x-ui", valid: true }] } });
+// RJSF expands form-data types recursively; keep its generic shallow while
+// retaining the recursive JSON contract at the persistence boundary.
+type PreferenceFormData = Record<string, unknown>;
+
+const validator = customizeValidator<PreferenceFormData>({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }, { keyword: "x-ui", valid: true }] } });
 
 
 type SchemaPresentation = {
@@ -107,11 +111,11 @@ function PreferenceEditor({
     [jobBoard ?? ""]: preference?.data ?? {},
   });
   const data: PreferenceData = drafts[jobBoard ?? ""] ?? {};
-  const onFormChange = (event: IChangeEvent<PreferenceData>) => {
-    setData(event.formData ?? {});
+  const onFormChange = (event: IChangeEvent<PreferenceFormData>) => {
+    setData((event.formData ?? {}) as PreferenceData);
   };
-  const onFormSubmit = (event: IChangeEvent<PreferenceData>) => {
-    void save(event.formData ?? {});
+  const onFormSubmit = (event: IChangeEvent<PreferenceFormData>) => {
+    void save((event.formData ?? {}) as PreferenceData);
   };
   function setData(value: PreferenceData) {
     setDrafts((current) => ({ ...current, [jobBoard ?? ""]: value }));
@@ -223,7 +227,7 @@ function PreferenceEditor({
           </label>
         </fieldset>
         {boardSchema ? (
-          <SchemaForm<PreferenceData>
+          <SchemaForm<PreferenceFormData>
             key={jobBoard}
             id={formId}
             idPrefix={formId}
