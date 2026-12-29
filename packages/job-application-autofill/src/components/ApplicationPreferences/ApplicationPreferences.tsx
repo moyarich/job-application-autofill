@@ -3,7 +3,6 @@ import { Pagination } from "../Pagination/Pagination";
 import { useListPagination } from "../../hooks/useListPagination";
 import type { RJSFSchema, UiSchema } from "@rjsf/utils";
 import { customizeValidator } from "@rjsf/validator-ajv8";
-import traverse from "json-schema-traverse";
 import {
   Eye,
   Pencil,
@@ -22,33 +21,25 @@ import {
 } from "../../api/application-preferences";
 import "./ApplicationPreferences.css";
 
-const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }] } });
+const validator = customizeValidator({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }, { keyword: "x-ui", valid: true }] } });
 
+
+type SchemaPresentation = {
+  groups?: { title: string; fields: string[] }[];
+  widget?: string;
+};
 
 function boardUiSchema(schema: RJSFSchema): UiSchema {
-  const ui: UiSchema = {
-    "ui:submitButtonOptions": { norender: true },
-    "ui:options": {
-      groups: [
-        { title: "Employment eligibility", fields: ["country", "workAuthorization", "sponsorship"] },
-        { title: "Compensation", fields: ["salaryMinimum", "salaryMaximum", "salaryCurrency", "salaryPeriod", "salaryNotes"] },
-        { title: "Availability", fields: ["availabilityType", "startDate", "noticePeriod", "noticeUnit", "availabilityNotes"] },
-        { title: "Work preferences", fields: ["workArrangement", "employmentType", "relocation", "travel"] },
-      ],
-    },
-  };
-  traverse(
-    schema,
-    (node, _pointer, _root, parent, keyword, _parentSchema, key) => {
-      if (parent !== "" || keyword !== "properties") return;
-      const field = node as RJSFSchema;
-      if (field.enum) ui[String(key)] = { "ui:placeholder": "Not specified" };
-      if (field.type === "array" && field.uniqueItems && field.items && !Array.isArray(field.items) && typeof field.items === "object" && field.items.enum)
-        ui[String(key)] = { "ui:widget": "checkboxes" };
-      if (field.type === "number")
-        ui[String(key)] = { "ui:options": { step: "any" } };
-    },
-  );
+  const presentation = (schema as RJSFSchema & { "x-ui"?: SchemaPresentation })["x-ui"];
+  const ui: UiSchema = { "ui:options": { groups: presentation?.groups ?? [] } };
+  if (schema.enum) ui["ui:placeholder"] = "Not specified";
+  if (schema.type === "array" && schema.uniqueItems && schema.items && !Array.isArray(schema.items) && typeof schema.items === "object" && schema.items.enum)
+    ui["ui:widget"] = "checkboxes";
+  if (schema.type === "number") ui["ui:options"] = { ...ui["ui:options"], step: "any" };
+  if (presentation?.widget) ui["ui:widget"] = presentation.widget;
+  for (const [key, field] of Object.entries(schema.properties ?? {})) {
+    if (typeof field === "object") ui[key] = boardUiSchema(field);
+  }
   return ui;
 }
 
@@ -108,7 +99,7 @@ function PreferenceEditor({
     (entry) => entry.jobBoard === jobBoard,
   )?.schema;
   const uiSchema = useMemo(
-    () => boardSchema && boardUiSchema(boardSchema),
+    () => boardSchema && { ...boardUiSchema(boardSchema), "ui:submitButtonOptions": { norender: true } },
     [boardSchema],
   );
   const [drafts, setDrafts] = useState<Record<string, PreferenceData>>({
@@ -228,7 +219,7 @@ function PreferenceEditor({
           <SchemaForm<PreferenceData>
             key={jobBoard}
             id={formId}
-            idPrefix={`application-preferences-${jobBoard}`}
+            idPrefix={formId}
             idSeparator="__"
             schema={boardSchema}
             uiSchema={uiSchema}
