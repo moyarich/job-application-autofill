@@ -117,7 +117,7 @@ export function useJobApplications({
     if (!hydrated || applicationId || blocked.current) return;
     if (JSON.stringify(jobs) === savedRef.current) return;
     const current = setTimeout(() => {
-      queue.current = queue.current.then(() => persistJobs(jobs)).catch((error) => {
+      queue.current = queue.current.then(() => persistJobs()).catch((error) => {
         if (scope.current.profileId !== profileId) return;
         blocked.current = true;
         setMessage("Could not save applications: " + String(error));
@@ -133,9 +133,6 @@ export function useJobApplications({
     const operation = queue.current.then(() => persistJobs());
     queue.current = operation.catch(() => {});
     await operation;
-    if (blocked.current)
-      throw new Error("Application updates could not be saved.");
-
   }
 
   async function removeJob(jobId: string) {
@@ -150,6 +147,7 @@ export function useJobApplications({
       savedRef.current = JSON.stringify(
         saved.filter((job) => job.id !== jobId),
       );
+      latestJobs.current = latestJobs.current.filter((job) => job.id !== jobId);
       setJobs((items) => items.filter((job) => job.id !== jobId));
     });
     queue.current = operation.catch(() => {});
