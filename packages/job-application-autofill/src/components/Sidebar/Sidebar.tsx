@@ -10,9 +10,17 @@ import {
   X,
 } from "lucide-react";
 import "./Sidebar.css";
-import { menuGroups, routes } from "../../routes";
+import { routes } from "../../routes";
+import type { LucideIcon } from "lucide-react";
 
-export function Sidebar() {
+export interface SidebarProps {
+  menuGroups: readonly {
+    label: string;
+    pages: readonly { path: string; label: string; icon: LucideIcon }[];
+  }[];
+}
+
+export function Sidebar({ menuGroups }: SidebarProps) {
   const location = useLocation();
   const resize = useSidebarResize();
   const [menuOpen, setMenuOpen] = useState(false);
