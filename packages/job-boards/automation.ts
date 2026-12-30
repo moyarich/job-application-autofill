@@ -1,3 +1,6 @@
+import { flushRegistrationCredentials, observeRegistration } from "./registration-observer.ts";
+import { employerAccountIdentity } from "./employer-account.ts";
+import { vaultEnabled } from "./credential-store.ts";
 import { captureEmployerAnswers } from "./answer-capture.ts";
 import { resumeToPlainText } from "./resume-text.ts";
 import { chromium } from "playwright";
@@ -319,6 +322,7 @@ async function continueApplicationInternal(id: string, profile?: Resume) {
     ].includes(session.state)
   )
     throw new Error("This session cannot be resumed.");
+  await flushRegistrationCredentials(session.page);
   session.pauseRequested = false;
   emitApplication(id);
   if (profile) session.profile = resumeToPlainText(profile);
@@ -357,7 +361,7 @@ async function continueApplicationInternal(id: string, profile?: Resume) {
     session.message =
       detected === "login_required"
         ? (providerError ??
-          "Complete employer sign-in, email verification, or SSO in the browser viewer; credentials are never collected by job-application-autofill.")
+          "Complete employer sign-in, email verification, or SSO in the browser viewer; registration credentials are saved only after confirmed account creation when the vault is enabled.")
         : "Complete the security challenge manually in the browser viewer.";
     return status(session);
   }
@@ -538,6 +542,10 @@ export async function prepareApplication({
         void closeApplication(session.id);
       });
 
+    const identity = employerAccountIdentity(url, company);
+    if (identity?.provider === "workday" && vaultEnabled()) {
+      await observeRegistration(page, profileId, identity);
+    }
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
     // Account sign-in/SSO may redirect to an identity provider. Do not
     // autofill anything outside the supported ATS domain.
@@ -637,6 +645,7 @@ export function getApplication(id: string) {
 export async function refreshApplicationState(id: string) {
   getApplication(id);
   const session = sessions.get(id)!;
+  await flushRegistrationCredentials(session.page);
   if (
     session.running ||
     session.pauseRequested ||
