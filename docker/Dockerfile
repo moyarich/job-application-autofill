@@ -59,3 +59,20 @@ COPY docker/XKeysymDB /etc/X11/XKeysymDB
 RUN chmod +x docker/start-review.sh
 EXPOSE 4177 6080
 CMD ["node", "packages/resume-api/dist/index.js"]
+
+# Optional local inference service; model weights are loaded only on request.
+FROM python-base AS llm
+WORKDIR /app/packages/resume-llm
+RUN python -m pip install --no-cache-dir "poetry==2.2.1" \
+    && python -m venv /opt/resume-llm
+ENV VIRTUAL_ENV=/opt/resume-llm \
+    PATH="/opt/resume-llm/bin:$PATH" \
+    POETRY_VIRTUALENVS_CREATE=false \
+    HF_HOME=/models/huggingface \
+    PYTHONUNBUFFERED=1
+COPY packages/resume-llm/pyproject.toml packages/resume-llm/poetry.lock packages/resume-llm/README.md ./
+RUN /usr/local/bin/poetry install --only main --no-root --no-interaction
+COPY packages/resume-llm/resume_llm ./resume_llm
+COPY packages/resume/src/resume-schema /app/schema
+EXPOSE 4178
+CMD ["python", "-m", "resume_llm.server", "--host", "0.0.0.0", "--port", "4178", "--schema", "/app/schema/resume.schema.json"]

@@ -3,6 +3,7 @@ import { PageLlmManagement } from "./pages/llm/PageLlmManagement";
 import { PageConnections } from "./pages/connections/PageConnections";
 import { PageApplicationPreferences } from "./pages/preferences/PageApplicationPreferences";
 import "./App.css";
+import { GlobalChat } from "./components/GlobalChat/GlobalChat";
 import { PendingSaves } from "./hooks/PendingSaves";
 import { useLocation, useParams } from "react-router";
 import { menuGroups, routes, tabForPath } from "./routes";
@@ -52,6 +53,7 @@ export function App() {
             <PageResumeEditor />
           )}
         </main>
+        <GlobalChat />
       </div>
     </PendingSaves>
   );

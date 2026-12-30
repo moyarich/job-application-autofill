@@ -7,6 +7,7 @@ afterEach(() => {
   if (originalUrl === undefined) delete process.env.RESUME_LLM_URL;
   else process.env.RESUME_LLM_URL = originalUrl;
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("LLM API base URL", () => {
@@ -41,6 +42,7 @@ describe("LLM API base URL", () => {
 
   it("uses the base path for status, control, and resume extraction", async () => {
     process.env.RESUME_LLM_URL = "https://example.test/custom/v1";
+    vi.stubEnv("RESUME_LLM_ALLOW_REMOTE_EXTRACTION", "1");
     const fetchMock = vi.fn(async (url: URL) => {
       if (url.pathname.endsWith("/health")) return new Response(JSON.stringify({ status: "ready", busy: false }), { status: 200 });
       if (url.pathname.endsWith("/parse")) return new Response(JSON.stringify({ profile: true }), { status: 200 });

@@ -5,6 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "node --experimental-strip-types docker/dev.ts",
+    "llm:start": "docker compose --profile llm up -d llm",
+    "llm:stop": "docker compose --profile llm stop llm",
+    "llm:status": "docker compose --profile llm ps -a llm",
+    "llm:logs": "docker compose --profile llm logs -f llm",
+    "docker:up:llm": "docker compose --profile llm up -d",
     "build": "npm run build:js && npm run build:python && npm run build --workspace apps/playground",
     "build:packages": "npm run build",
     "build:playground": "npm run build --workspace apps/playground",
