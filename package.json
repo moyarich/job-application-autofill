@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "node --experimental-strip-types docker/dev.ts",
+    "llm:start": "node scripts/llm-server.mjs start",
+    "llm:stop": "node scripts/llm-server.mjs stop",
+    "llm:status": "node scripts/llm-server.mjs status",
     "build": "npm run build:js && npm run build:python && npm run build --workspace apps/playground",
     "build:packages": "npm run build",
     "build:playground": "npm run build --workspace apps/playground",
