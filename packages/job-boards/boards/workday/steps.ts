@@ -18,7 +18,7 @@ import {
   fillWorkdayCertifications,
   workdayCertificationsVisible,
 } from "./certifications/certifications.ts";
-import { retryWorkdayResumeUpload } from "./resume/resume.ts";
+import { retryWorkdayResumeUpload, savedResume } from "./resume/resume.ts";
 import { resumeFields } from "./resume/selectors.ts";
 import { skillsFields } from "./skills/selectors.ts";
 // Avoid loading the board registry while it is registering Workday.
@@ -210,6 +210,17 @@ async function runResumeStep(
   if (!upload || resumeUploadUrls.includes(page.url())) return result();
 
   if (pendingResume?.buffer?.length) {
+    const saved = await savedResume(upload, pendingResume.fileName);
+    if (saved === "review") {
+      missing.push("Confirm existing résumé attachment");
+      return result();
+    }
+    if (saved === "matched") {
+      filled.push("resume");
+      pendingResume = null;
+      resumeUploadUrls = [...resumeUploadUrls, page.url()];
+      return result();
+    }
     const filename = join(context.directory, pendingResume.fileName);
     await writeFile(filename, pendingResume.buffer, { mode: 0o600 });
     resumeFile = filename;
