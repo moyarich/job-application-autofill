@@ -403,7 +403,7 @@ export async function prepareApplicationAccount(
     session.url,
     company,
     session.profile,
-    { openRegistration: true, password, submitConfigured: true },
+    { openRegistration: true, password, submitConfigured: true, profileId: session.profileId },
   );
   session.signupPrepared = result;
   emitApplication(id);
@@ -574,6 +574,7 @@ export async function prepareApplication({
                 page.url(),
               ) === "login_required"),
           submitConfigured: true,
+          profileId,
         },
       ).catch(() => ({
         state: "not_required" as const,
