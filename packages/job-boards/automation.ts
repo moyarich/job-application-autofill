@@ -1,6 +1,9 @@
-import { flushRegistrationCredentials, observeRegistration } from "./registration-observer.ts";
+import {
+  flushRegistrationCredentials,
+  observeRegistration,
+} from "./registration-observer.ts";
 import { employerAccountIdentity } from "./employer-account.ts";
-import { vaultEnabled } from "./credential-store.ts";
+import { readEmployerCredentials, vaultEnabled } from "./credential-store.ts";
 import { captureEmployerAnswers } from "./answer-capture.ts";
 import { resumeToPlainText } from "./resume-text.ts";
 import { chromium } from "playwright";
@@ -407,7 +410,12 @@ export async function prepareApplicationAccount(
     session.url,
     company,
     session.profile,
-    { openRegistration: true, password, submitConfigured: true, profileId: session.profileId },
+    {
+      openRegistration: true,
+      password,
+      submitConfigured: true,
+      profileId: session.profileId,
+    },
   );
   session.signupPrepared = result;
   emitApplication(id);
@@ -558,6 +566,14 @@ export async function prepareApplication({
     }
     if (adapter?.openApplication)
       await adapter.openApplication(page).catch(() => {});
+    const vaultSignup = identity?.provider === "workday" && vaultEnabled();
+    if (
+      vaultSignup &&
+      accountAction === "signup" &&
+      (await readEmployerCredentials(profileId, identity))
+    ) {
+      accountAction = "login";
+    }
     if (accountAction !== "signup" && adapter?.helpSignIn)
       await prepareSignIn(adapter, session).catch(() => {});
     if (
@@ -584,13 +600,16 @@ export async function prepareApplication({
           submitConfigured: true,
           profileId,
         },
-      ).catch(() => ({
-        state: "not_required" as const,
-        filled: [],
-        missing: [],
-      }));
+      ).catch((error) => {
+        if (vaultSignup) throw error;
+        return { state: "not_required" as const, filled: [], missing: [] };
+      });
     }
-    if (session.signupPrepared?.submitted && adapter?.helpSignIn) {
+    if (
+      session.signupPrepared?.submitted &&
+      !vaultSignup &&
+      adapter?.helpSignIn
+    ) {
       await prepareSignIn(adapter, session).catch(() => {});
     }
     const text = (
@@ -613,6 +632,14 @@ export async function prepareApplication({
       return status(session);
     }
 
+    try {
+      await flushRegistrationCredentials(page);
+    } catch {
+      session.state = "login_required";
+      session.message =
+        "Vault save failed. Check Bitwarden and resume autofill in this session.";
+      return status(session);
+    }
     await populateSession(session);
     session.state = "ready_for_review";
     emitApplication(id);
@@ -744,6 +771,7 @@ export async function submitApplication(id: string) {
   if (!session || session.state !== "ready_for_review")
     throw new Error("Application is not ready for submission.");
   const page = session.page;
+  await flushRegistrationCredentials(page);
   const pageText = (
     await page
       .locator("body")

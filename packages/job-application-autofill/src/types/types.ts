@@ -14,7 +14,7 @@ export type EmployerAccount = {
 };
 export type SignupPrepared = {
   submitted?: boolean;
-  credentialSource?: "configured" | "provided" | "none";
+  credentialSource?: "generated" | "configured" | "provided" | "none";
   state: "unavailable" | "not_required" | "prepared" | "manual_required";
   filled: string[];
   missing: string[];

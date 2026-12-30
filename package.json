@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "vaultwarden:unlock": "docker compose exec api sh /app/docker/unlock-vault.sh",
     "vaultwarden:start": "docker compose --profile vaultwarden up -d vaultwarden",
     "vaultwarden:stop": "docker compose --profile vaultwarden stop vaultwarden",
     "vaultwarden:status": "docker compose --profile vaultwarden ps -a vaultwarden",

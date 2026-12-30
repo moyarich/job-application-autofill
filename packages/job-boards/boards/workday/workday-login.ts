@@ -1,5 +1,9 @@
+import { pendingRegistrationLogin } from "../../registration-observer.ts";
 import type { Page, Locator } from "playwright";
-import { readEmployerCredentials } from "../../credential-store.ts";
+import {
+  readEmployerCredentials,
+  vaultEnabled,
+} from "../../credential-store.ts";
 import { employerAccountIdentity } from "../../employer-account.ts";
 import { helpWorkdaySignUp } from "./workday-sign-up.ts";
 /** Return a provider-specific explanation only for recognized Workday login failures. */
@@ -25,6 +29,7 @@ export function workdayCredentials(
     /^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/i.test(destination.hostname);
   if (
     destination.protocol !== "https:" ||
+    destination.port ||
     !authorized ||
     !destination.hostname.endsWith(".myworkdayjobs.com") ||
     destination.username ||
@@ -60,17 +65,47 @@ export async function openWorkdayApplication(page: Page) {
 }
 
 export async function helpWorkdaySignIn(
-  session: { page: Page; loginAttempted?: boolean; url?: string; profileId?: string },
+  session: {
+    page: Page;
+    loginAttempted?: boolean;
+    url?: string;
+    profileId?: string;
+  },
   env: NodeJS.ProcessEnv = process.env,
 ) {
   if (session.loginAttempted) return;
   const page = session.page;
   const employerHost = new URL(session.url ?? page.url()).hostname;
-  const identity = employerAccountIdentity(session.url ?? page.url(), employerHost);
-  const override = session.profileId && identity
-    ? await readEmployerCredentials(session.profileId, identity)
-    : null;
-  const effectiveEnv = override ? { ...env, WORKDAY_USERNAME: override.email, WORKDAY_PASSWORD: override.password } : env;
+  const identity = employerAccountIdentity(
+    session.url ?? page.url(),
+    employerHost,
+  );
+  const pending =
+    session.profileId && vaultEnabled()
+      ? pendingRegistrationLogin(page, session.profileId, employerHost)
+      : undefined;
+  if (
+    pending &&
+    !(await page
+      .getByRole("heading", { name: /^sign in$/i })
+      .first()
+      .isVisible()
+      .catch(() => false))
+  )
+    return;
+  const override =
+    pending ??
+    (session.profileId && identity
+      ? await readEmployerCredentials(session.profileId, identity)
+      : null);
+  if (session.profileId && vaultEnabled() && !override) return;
+  const effectiveEnv = override
+    ? {
+        ...env,
+        WORKDAY_USERNAME: override.email,
+        WORKDAY_PASSWORD: override.password,
+      }
+    : env;
   const credentialsForPage = () =>
     workdayCredentials(page.url(), effectiveEnv, { employerHost });
   if (

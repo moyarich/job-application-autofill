@@ -275,3 +275,12 @@ Run `npm run build:js` to build them in dependency order without provisioning
 the Python runtime. TypeScript emits declarations for the packages.
 The API runs compiled output: `npm run start --workspace packages/resume-api`.
 After building dependencies, `npm run dev:server` rebuilds and starts the API.
+
+## Workday accounts with local Vaultwarden
+
+1. Start the local service with `npm run vaultwarden:start`. You need an existing [Vaultwarden account](http://localhost:8222). New vault registrations are disabled by default.
+2. Set `EMPLOYER_CREDENTIAL_STORE=bitwarden` in your private `.env`. Leave `BW_SESSION` unset for interactive unlock. Run `npm run dev -- --build` to replace older API images that lack the Bitwarden CLI.
+3. In another terminal run `npm run vaultwarden:unlock`. Follow the CLI prompts for login and unlock. The session key stays in container memory until the API container stops. Repeat after restarting it.
+4. Add the Workday posting with an employer name and select signup. The app uses your profile email and generates a password when no saved login exists. Existing logins are matched by profile and employer host. Complete verification in the employer browser and keep the session open through the signed-in application step. Use **Resume autofill** to retry a failed save. Review answers before submitting.
+
+The CLI connects to the Compose service over the private Docker network using HTTP. Use this setup only on a trusted local machine. Closing the browser before successful verification and saving can lose the generated password and require an employer password reset.
