@@ -25,7 +25,7 @@ function managed(pid) {
   if (process.platform !== "linux") return true;
   try {
     const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ");
-    return cmd.includes("resume_llm.server") && cmd.includes(schema);
+    return (cmd.includes("resume_llm.server") && cmd.includes(schema)) || (cmd.includes("poetry") && cmd.includes("run"));
   } catch { return false; }
 }
 
@@ -64,7 +64,7 @@ function start() {
     ? ["-m", "resume_llm.server", "--schema", schema]
     : ["run", "python", "-m", "resume_llm.server", "--schema", schema];
   const args = process.env.RESUME_LLM_OFFLINE === "1" ? [...pythonArgs, "--offline"] : pythonArgs;
-  const probe = spawnSync(python, process.env.RESUME_LLM_PYTHON ? ["--version"] : ["--version"], {
+  const probe = spawnSync(python, ["--version"], {
     cwd: pythonDir, stdio: "ignore",
   });
   if (probe.error || probe.status !== 0) {
