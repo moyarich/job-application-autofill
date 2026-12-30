@@ -18,7 +18,7 @@ export function providerConfig() {
 }
 
 /** A custom local-provider URL can still send data off the machine. */
-export function requireDataTransferConsent(config: ReturnType<typeof providerConfig>, purpose: "CHAT" | "RESUME"): void {
+export function requireDataTransferConsent(config: ReturnType<typeof providerConfig>, purpose: "CHAT" | "EXTRACTION"): void {
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(config.base.hostname);
   if ((config.provider !== "local" || !loopback) && process.env[`RESUME_LLM_ALLOW_REMOTE_${purpose}`] !== "1") {
     throw new Error("External LLM data transfer is disabled.");

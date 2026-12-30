@@ -70,7 +70,7 @@ describe("private chatbot", () => {
     vi.stubEnv("RESUME_LLM_PROVIDER", "local");
     vi.stubEnv("RESUME_LLM_URL", "https://llm.example.org/v1");
     vi.stubEnv("RESUME_LLM_ALLOW_REMOTE_CHAT", "0");
-    vi.stubEnv("RESUME_LLM_ALLOW_REMOTE_RESUME", "0");
+    vi.stubEnv("RESUME_LLM_ALLOW_REMOTE_EXTRACTION", "0");
     const mock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ reply: "Hello" }), { status: 200 }));
     vi.stubGlobal("fetch", mock);
     const messages = [{ role: "user" as const, content: "Hello" }];
