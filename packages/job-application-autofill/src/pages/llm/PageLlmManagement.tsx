@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getLlmStatus, controlLlm } from "../../api/llm";
+import { getLlmStatus, controlLlm, type LlmStatus } from "../../api/llm";
 import { WorkspaceHeader } from "../../components/WorkspaceHeader/WorkspaceHeader";
 
 export function PageLlmManagement() {
-  const [state, setState] = useState({ status: "checking", busy: false });
+  const [state, setState] = useState<LlmStatus>({ status: "checking", busy: false });
   const [checking, setChecking] = useState(false);
   const [working, setWorking] = useState(false);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
@@ -58,6 +58,8 @@ export function PageLlmManagement() {
       <section className="panel" aria-label="Local LLM service">
         <h2>Local LLM service</h2>
         <p role="status">Status: {state.status}{state.busy ? " — processing" : ""}</p>
+        <p>Configured model: {state.configuredModel ?? "Unknown"}</p>
+        <p>Loaded model: {state.loadedModel ?? (state.loadedModel === null ? "Not loaded" : "Unknown")}</p>
         {lastChecked && <p>Last checked: {lastChecked.toLocaleString()}</p>}
         {state.status === "offline" && <p>Start the configured LLM server to connect.</p>}
         {error && <p role="alert">{error}</p>}
