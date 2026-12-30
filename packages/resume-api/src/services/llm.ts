@@ -23,7 +23,7 @@ export async function getLlmStatus() {
     const response = await fetch(llmEndpoint("health"), { signal: AbortSignal.timeout(2000), redirect: "error" });
     if (!response.ok) return { status: "offline", busy: false };
     const health = await response.json();
-    return { status: ["ready", "loading", "stopped", "failed"].includes(health.status) ? health.status : "offline", busy: health.busy === true };
+    return { status: ["ready", "loading", "stopped", "failed"].includes(health.status) ? health.status : "offline", busy: health.busy === true, ...(typeof health.configuredModel === "string" ? { configuredModel: health.configuredModel } : {}), ...(typeof health.loadedModel === "string" || health.loadedModel === null ? { loadedModel: health.loadedModel } : {}) };
   } catch {
     return { status: "offline", busy: false };
   }
