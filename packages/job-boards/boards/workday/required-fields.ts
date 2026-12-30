@@ -149,6 +149,30 @@ export async function missingWorkdayRequiredFields(
         if (control.tagName === "BUTTON" && !selectRequired.test(name))
           continue;
 
+        // Workday retains a blank search input alongside a selected value.
+        if (control.tagName === "INPUT") {
+          const field = control.closest(
+            '[data-automation-id^="formField-"],[data-automation-id="multiSelectContainer"]',
+          );
+          if (
+            field &&
+            Array.from(
+              field.querySelectorAll<HTMLElement>(
+                '[data-automation-id="selectedItem"],[data-automation-id="selectedItemList"] li',
+              ),
+            ).some((el) => isVisible(el) && el.innerText.trim())
+          )
+            continue;
+          if (
+            /country\s*\/\s*territory phone code/i.test(name) &&
+            /\(\+\d{1,4}\)/.test(
+              field?.textContent ??
+                control.parentElement?.parentElement?.textContent ??
+                "",
+            )
+          )
+            continue;
+        }
         if (isEmpty(control, name)) {
           missing.add(
             name

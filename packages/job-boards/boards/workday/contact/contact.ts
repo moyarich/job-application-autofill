@@ -85,6 +85,15 @@ export async function fillWorkdayContact(
   ) as (keyof typeof workdayContactFields)[]) {
     const value = profile.contact[key]?.trim();
     if (!value) continue;
+    if (key === "phoneCountryCode" && /^\+\d{1,4}$/.test(value)) {
+      const code = page
+        .getByText(new RegExp("\\(\\+" + value.slice(1) + "\\)$"))
+        .first();
+      if (await code.isVisible().catch(() => false)) {
+        filled.push(key);
+        continue;
+      }
+    }
     let target = await findMappedField(page, workdayContactFields, key);
     // Workday's country/state/phone selectors are often labelled buttons, not inputs.
     if (
@@ -93,8 +102,8 @@ export async function fillWorkdayContact(
     ) {
       const prefix = {
         state: /^state(?:\s|$)/i,
-        country: /^country \/ territory(?:\s|$)/i,
-        phoneCountryCode: /^country \/ territory phone code(?:\s|$)/i,
+        country: /^country\s*\/\s*territory(?!\s+phone)(?:\s|$)/i,
+        phoneCountryCode: /^country\s*\/\s*territory phone code(?:\s|$)/i,
         phoneType: /^phone device type(?:\s|$)/i,
       }[key as "state" | "country" | "phoneCountryCode" | "phoneType"];
       for (const label of [prefix]) {
@@ -107,6 +116,18 @@ export async function fillWorkdayContact(
           break;
         }
       }
+    }
+    if (
+      !target &&
+      key === "email" &&
+      (await page
+        .getByText(value, { exact: true })
+        .first()
+        .isVisible()
+        .catch(() => false))
+    ) {
+      filled.push(key);
+      continue;
     }
     if (!target) {
       missing.push(key);

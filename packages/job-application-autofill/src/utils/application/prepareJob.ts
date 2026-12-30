@@ -89,9 +89,11 @@ export function createPrepareJob(context: ApplicationReviewActionsContext) {
       setReviewed(false);
       changeJob(
         job.id,
-        result.state === "ready_for_review"
-          ? "ready_for_review"
-          : "in_progress",
+        result.state === "submitted"
+          ? "submitted"
+          : result.state === "ready_for_review"
+            ? "ready_for_review"
+            : "in_progress",
       );
       setMessage(result.message);
     } catch (error) {

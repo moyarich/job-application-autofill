@@ -7,6 +7,7 @@ import type { EmployerAccountIdentity } from "./employer-account.ts";
 
 type Observer = {
   check: () => Promise<void>;
+  state: () => "pending" | "saved" | "failed" | undefined;
   pendingLogin: (
     profile: string,
     host: string,
@@ -23,6 +24,7 @@ export async function observeRegistration(
   if (observers.has(page)) return;
   const origin = "https://" + identity.host;
   let pending: AccountCredentials | undefined;
+  let saved = false;
   let saving = false;
   let closed = false;
   let failure = false;
@@ -35,21 +37,25 @@ export async function observeRegistration(
   };
   const check = async () => {
     if (closed || saving || !pending || !safe()) return;
-    const visible = (name: RegExp) =>
-      page
-        .getByRole("button", { name })
+    const account = pending;
+    const identityVisible = await page
+      .locator("header, [role=banner]")
+      .getByText(account.email, { exact: true })
+      .first()
+      .isVisible();
+    const signedIn =
+      identityVisible &&
+      (await page
+        .getByText("Candidate Home", { exact: true })
         .first()
-        .isVisible()
-        .catch(() => false);
+        .isVisible());
+    const signOut = page
+      .getByRole("button", { name: /^sign out$/i })
+      .or(page.getByRole("link", { name: /^sign out$/i }))
+      .or(page.getByRole("menuitem", { name: /^sign out$/i }));
     if (
-      !(
-        (await visible(/^sign out$/i)) ||
-        (await page
-          .getByRole("link", { name: /^sign out$/i })
-          .first()
-          .isVisible()
-          .catch(() => false))
-      ) ||
+      (!signedIn && !(await signOut.first().isVisible())) ||
+      pending !== account ||
       (!(await page
         .getByRole("heading", {
           name: /^(autofill with resume|my information|my experience)$/i,
@@ -71,6 +77,7 @@ export async function observeRegistration(
     saving = true;
     try {
       await saveEmployerCredentials(profileId, identity, pending);
+      saved = true;
       pending = undefined;
       failure = false;
     } catch {
@@ -85,6 +92,8 @@ export async function observeRegistration(
       checking = undefined;
     }));
   observers.set(page, {
+    state: () =>
+      failure ? "failed" : pending ? "pending" : saved ? "saved" : undefined,
     pendingLogin: (profile, host) =>
       !closed && profile === profileId && host === identity.host && safe()
         ? pending
@@ -218,4 +227,8 @@ export function pendingRegistrationLogin(
   host: string,
 ) {
   return observers.get(page)?.pendingLogin(profile, host);
+}
+
+export function registrationVaultState(page: Page) {
+  return observers.get(page)?.state();
 }

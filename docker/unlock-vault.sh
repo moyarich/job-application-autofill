@@ -3,7 +3,7 @@ set -eu
 umask 077
 command -v bw >/dev/null || { echo "Rebuild the API with npm run dev -- --build first." >&2; exit 1; }
 test "${EMPLOYER_CREDENTIAL_STORE:-}" = bitwarden || { echo "Set EMPLOYER_CREDENTIAL_STORE=bitwarden and recreate the API first." >&2; exit 1; }
-server=http://vaultwarden
+server=${MOYA_VAULT_SERVER:-http://vaultwarden}
 status=$(bw status)
 state=$(printf '%s' "$status" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).status')
 if [ "$state" = unauthenticated ]; then

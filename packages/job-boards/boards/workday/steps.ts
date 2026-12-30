@@ -1,3 +1,4 @@
+import { fillAccentureHistory, fillReferralSource } from "./automatic.ts";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright";
@@ -232,7 +233,11 @@ export const workdaySteps = [
       inspectWorkdayFields(page.getByLabel(PERSONAL_INFO_LABELS)),
     matches: ({ page }) =>
       isVisible(page.getByLabel(/^first name\s*\*?$/i).first()),
-    run: ({ page, profile }) => fillWorkdayContact(page, profile),
+    run: async ({ page, profile, applicationPreference }) => {
+      await fillAccentureHistory(page, applicationPreference);
+      await fillReferralSource(page, applicationPreference);
+      return fillWorkdayContact(page, profile);
+    },
   },
   {
     id: "workday.work-experience",

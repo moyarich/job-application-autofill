@@ -63,6 +63,7 @@ export async function openWorkdayRegistrationGateway(page: Page) {
   await emailGateway.click({ timeout: 5000 });
   await page
     .getByRole("link", { name: /^create (?:an? )?account$/i })
+    .or(page.getByRole("button", { name: /^create (?:an? )?account$/i }))
     .first()
     .waitFor({ state: "visible", timeout: 5000 })
     .catch(() => {});

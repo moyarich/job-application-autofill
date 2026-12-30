@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "vaultwarden:save-workday": "docker compose exec api sh docker/save-workday-login.sh",
     "vaultwarden:unlock": "docker compose exec api sh /app/docker/unlock-vault.sh",
     "vaultwarden:start": "docker compose --profile vaultwarden up -d vaultwarden",
     "vaultwarden:stop": "docker compose --profile vaultwarden stop vaultwarden",

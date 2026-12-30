@@ -284,3 +284,11 @@ After building dependencies, `npm run dev:server` rebuilds and starts the API.
 4. Add the Workday posting with an employer name and select signup. The app uses your profile email and generates a password when no saved login exists. Existing logins are matched by profile and employer host. Complete verification in the employer browser and keep the session open through the signed-in application step. Use **Resume autofill** to retry a failed save. Review answers before submitting.
 
 The CLI connects to the Compose service over the private Docker network using HTTP. Use this setup only on a trusted local machine. Closing the browser before successful verification and saving can lose the generated password and require an employer password reset.
+
+### Workday preferences and existing accounts
+
+In **Application preferences**, create a Workday preference and select it for the saved job. Set the exact employer hostname. Cookie acceptance and the Accenture communications checkbox are separate opt-ins. Enter the referral source exactly as it appears in Workday. Contact information comes from the contact linked to the assigned résumé.
+
+For automatic submission, enter the matching Workday requisition ID in **Automatically apply and submit for this requisition only**. Starting or resuming that job may submit it when the Review step is reached. Leave the field empty for manual submission. The runner pauses for missing answers, verification, or an unrecognized step. After a submission attempt, check Candidate Home before retrying. The runner writes a duplicate-submission marker next to the SQLite database.
+
+To import an existing login, use `npm run vaultwarden:save-workday -- PROFILE_ID JOB_ID` in an interactive terminal. The command uses the email linked to the job’s assigned résumé and prompts for the Workday password with input hidden. Never put the vault master password in `.env`. For an HTTPS Compose override, set `MOYA_COMPOSE_OVERRIDE` to its path for the dev launcher and configure `MOYA_VAULT_SERVER` and `NODE_EXTRA_CA_CERTS` inside the API service.

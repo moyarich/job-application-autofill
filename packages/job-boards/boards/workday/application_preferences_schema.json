@@ -1,7 +1,89 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
-  "description": "No verified provider-owned preference fields are currently supported. Employer-specific questions are handled separately.",
   "additionalProperties": false,
-  "properties": {}
+  "properties": {
+    "employerHost": {
+      "type": "string",
+      "title": "Workday employer hostname",
+      "pattern": "^[a-z0-9-]+\\.wd[0-9]+\\.myworkdayjobs\\.com$"
+    },
+    "acceptCookies": {
+      "type": "boolean",
+      "title": "Accept cookies automatically on this employer’s site"
+    },
+    "accentureCommunications": {
+      "type": "boolean",
+      "title": "Accenture only — I agree to receive information, feedback surveys and job opportunities"
+    },
+    "accentureFormerEmployee": {
+      "type": "string",
+      "title": "Have you worked for Accenture or its affiliates?",
+      "enum": ["Yes", "No"]
+    },
+    "automaticRequisition": {
+      "type": "string",
+      "title": "Automatically apply and submit for this requisition only",
+      "description": "Enter an exact ID such as R00363415. Leave blank to review and submit manually.",
+      "pattern": "^R[0-9]+$"
+    },
+    "country": {
+      "type": "string",
+      "title": "Country"
+    },
+    "currency": {
+      "type": "string",
+      "title": "Currency"
+    },
+    "workArrangement": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Work arrangement"
+    },
+    "employmentType": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Employment type"
+    },
+    "availabilityType": {
+      "type": "string",
+      "title": "Availability"
+    },
+    "referralSource": {
+      "title": "How did you hear about us?",
+      "description": "Enter the exact source listed by the employer. Leave blank if unknown.",
+      "type": "string",
+      "maxLength": 120
+    }
+  },
+  "x-ui": {
+    "groups": [
+      {
+        "title": "Employer and automation",
+        "fields": ["employerHost", "automaticRequisition", "acceptCookies"]
+      },
+      {
+        "title": "Application answers",
+        "fields": [
+          "referralSource",
+          "accentureFormerEmployee",
+          "accentureCommunications"
+        ]
+      },
+      {
+        "title": "Job preferences",
+        "fields": [
+          "country",
+          "workArrangement",
+          "employmentType",
+          "currency",
+          "availabilityType"
+        ]
+      }
+    ]
+  }
 }

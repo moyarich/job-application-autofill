@@ -34,9 +34,11 @@ export function createContinueAfterChallenge(
       setReviewed(false);
       changeJob(
         updated.jobId,
-        updated.state === "ready_for_review"
-          ? "ready_for_review"
-          : "in_progress",
+        updated.state === "submitted"
+          ? "submitted"
+          : updated.state === "ready_for_review"
+            ? "ready_for_review"
+            : "in_progress",
       );
       setMessage(updated.message);
     } catch (error) {

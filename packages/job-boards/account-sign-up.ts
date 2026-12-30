@@ -1,3 +1,4 @@
+import { checkAccentureConsent } from "./boards/workday/automatic.ts";
 import { randomBytes } from "node:crypto";
 import type { Page, Locator } from "playwright";
 import type { Resume } from "@moyarich/resume";
@@ -28,11 +29,13 @@ export async function prepareEmployerSignUp(
     openRegistration = true,
     password,
     submitConfigured = false,
+    communications = false,
     profileId,
   }: {
     openRegistration?: boolean;
     password?: string;
     submitConfigured?: boolean;
+    communications?: boolean;
     profileId?: string;
   } = {},
 ): Promise<AccountSetupResult> {
@@ -210,6 +213,15 @@ export async function prepareEmployerSignUp(
     ) {
       await createAccountConsent.check({ timeout: 3000 });
     }
+    if (
+      identity.provider === "workday" &&
+      identity.host === "accenture.wd103.myworkdayjobs.com"
+    ) {
+      if (!safe() || !(await checkAccentureConsent(page, communications))) {
+        missing.push("Accenture communications consent");
+        return { state: "manual_required", filled, missing, credentialSource };
+      }
+    }
     const consent = page
       .locator(
         'input[type="checkbox"][required], [role="checkbox"][aria-required="true"]',
@@ -237,19 +249,23 @@ export async function prepareEmployerSignUp(
       ) {
         if (!safe()) return unavailable;
         await submit.click({ timeout: 5000 });
-        await page
+        const advanced = await page
           .getByRole("heading", {
             name: /^(?:create (?:an? |your )?account|sign up|register(?: an account)?)$/i,
           })
           .first()
           .waitFor({ state: "hidden", timeout: 10000 })
-          .catch(() => {});
+          .then(
+            () => true,
+            () => false,
+          );
+        if (!advanced) missing.push("registration validation or verification");
         return {
           state: "manual_required",
           filled,
           missing,
           credentialSource,
-          submitted: true,
+          submitted: advanced,
         };
       }
     }

@@ -8,6 +8,8 @@ import { employerAccountIdentity } from "../../employer-account.ts";
 import { helpWorkdaySignUp } from "./workday-sign-up.ts";
 /** Return a provider-specific explanation only for recognized Workday login failures. */
 export function workdayLoginFailureMessage(text: string): string | null {
+  if (/verify your account before|resend account verification/i.test(text))
+    return "Verify your Workday account by email, then resume autofill.";
   return /wrong email address or password|account (?:may|might) be locked/i.test(
     text,
   )
@@ -73,8 +75,8 @@ export async function helpWorkdaySignIn(
   },
   env: NodeJS.ProcessEnv = process.env,
 ) {
-  if (session.loginAttempted) return;
   const page = session.page;
+  if (session.loginAttempted) return;
   const employerHost = new URL(session.url ?? page.url()).hostname;
   const identity = employerAccountIdentity(
     session.url ?? page.url(),
@@ -185,7 +187,12 @@ export async function helpWorkdaySignIn(
     const workdaySubmit = page
       .locator('[data-automation-id="signInSubmitButton"]')
       .last();
-    if (await visible(workdaySubmit)) submit = workdaySubmit;
+    // Accenture places a clickable sibling above the aria-hidden native button.
+    const overlay = page.locator(
+      '[data-automation-id="click_filter"][role="button"]:has(+ [data-automation-id="signInSubmitButton"])',
+    );
+    if (await visible(overlay)) submit = overlay;
+    else if (await visible(workdaySubmit)) submit = workdaySubmit;
     else if (await form.count())
       submit = form.getByRole("button", { name: /^sign in$/i }).first();
     else submit = page.getByRole("button", { name: /^sign in$/i }).last();
@@ -198,6 +205,7 @@ export async function helpWorkdaySignIn(
     return;
   session.loginAttempted = true;
   await email.fill(credentials.email);
+  if (!credentialsForPage()) return;
   await password.fill(credentials.password);
   // Fail closed if the employer form modifies the credential as it is entered.
   // Never log or return any portion of the password.
@@ -211,6 +219,15 @@ export async function helpWorkdaySignIn(
   }
   // Recheck the tenant immediately before submitting existing-account credentials.
   if (!credentialsForPage()) return;
-  await submit.click();
+  await submit.click({ timeout: 5000 });
   await password.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
+  if (
+    pending &&
+    credentialsForPage() &&
+    (await visible(password)) &&
+    /verify your account before/i.test(await page.locator("body").innerText())
+  ) {
+    // Only a user-initiated resume can retry after email verification.
+    session.loginAttempted = false;
+  }
 }

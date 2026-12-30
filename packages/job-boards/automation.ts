@@ -1,6 +1,12 @@
 import {
+  workdayOptions,
+  acceptWorkdayCookies,
+  advanceWorkday,
+} from "./boards/workday/automatic.ts";
+import {
   flushRegistrationCredentials,
   observeRegistration,
+  registrationVaultState,
 } from "./registration-observer.ts";
 import { employerAccountIdentity } from "./employer-account.ts";
 import { readEmployerCredentials, vaultEnabled } from "./credential-store.ts";
@@ -128,6 +134,7 @@ function status(session: ApplicationSession) {
     ats: session.ats,
     questions: session.questions || [],
     signupPrepared: session.signupPrepared ?? null,
+    vaultState: registrationVaultState(session.page),
     paused: Boolean(session.pauseRequested),
     running: Boolean(session.running),
     currentAction: session.currentAction ?? null,
@@ -289,8 +296,64 @@ async function runApplicationMenuItemInternal(id: string, itemId: string) {
   return status(session);
 }
 
-export async function continueApplication(id: string, profile?: Resume) {
-  return withRunningSession(id, () => continueApplicationInternal(id, profile));
+async function automaticSteps(session: ApplicationSession) {
+  if (
+    session.ats !== "workday" ||
+    !workdayOptions(session.applicationPreference, session.url).apply
+  )
+    return false;
+  const page = session.page;
+  try {
+    await flushRegistrationCredentials(page);
+    if (registrationVaultState(page) === "pending") {
+      session.state = "login_required";
+      session.message =
+        "Waiting for confirmation of the signed-in Workday account before saving to the vault.";
+      return true;
+    }
+    const result = await advanceWorkday(
+      session,
+      () => populateSession(session),
+      () => flushRegistrationCredentials(page),
+    );
+    if (result !== "attempted") return false;
+    const text = await page
+      .locator("body")
+      .innerText()
+      .catch(() => "");
+    session.state =
+      new URL(page.url()).origin === new URL(session.url).origin &&
+      isSubmissionConfirmed(text)
+        ? "submitted"
+        : "submission_unverified";
+    session.message =
+      session.state === "submitted"
+        ? "Workday confirmed the application."
+        : "Verify submission in Candidate Home before retrying.";
+  } catch (error) {
+    session.state =
+      (error as NodeJS.ErrnoException).code === "EEXIST"
+        ? "submission_unverified"
+        : "paused";
+    session.message =
+      session.state === "paused"
+        ? "Workday automation paused. Check the form and vault, then resume."
+        : "Submission was already attempted. Check Candidate Home.";
+  }
+  emitApplication(session.id);
+  return true;
+}
+
+export async function continueApplication(
+  id: string,
+  profile?: Resume,
+  preference?: ApplicationSession["applicationPreference"] | null,
+) {
+  return withRunningSession(id, () => {
+    if (preference !== undefined)
+      sessions.get(id)!.applicationPreference = preference ?? undefined;
+    return continueApplicationInternal(id, profile);
+  });
 }
 
 async function withRunningSession(
@@ -368,7 +431,9 @@ async function continueApplicationInternal(id: string, profile?: Resume) {
         : "Complete the security challenge manually in the browser viewer.";
     return status(session);
   }
+  await flushRegistrationCredentials(session.page);
   await populateSession(session);
+  if (await automaticSteps(session)) return status(session);
   if (adapter?.missingRequiredFields) {
     const required = await adapter.missingRequiredFields(session.page);
     session.missing = [
@@ -411,6 +476,8 @@ export async function prepareApplicationAccount(
     company,
     session.profile,
     {
+      communications: workdayOptions(session.applicationPreference, session.url)
+        .communications,
       openRegistration: true,
       password,
       submitConfigured: true,
@@ -564,6 +631,11 @@ export async function prepareApplication({
         "Sign in manually in the viewer and return to the supported employer application; never provide passwords to the dashboard.";
       return status(session);
     }
+    if (
+      identity?.provider === "workday" &&
+      workdayOptions(applicationPreference, url).acceptCookies
+    )
+      await acceptWorkdayCookies(page, url);
     if (adapter?.openApplication)
       await adapter.openApplication(page).catch(() => {});
     const vaultSignup = identity?.provider === "workday" && vaultEnabled();
@@ -574,8 +646,20 @@ export async function prepareApplication({
     ) {
       accountAction = "login";
     }
-    if (accountAction !== "signup" && adapter?.helpSignIn)
-      await prepareSignIn(adapter, session).catch(() => {});
+    if (accountAction !== "signup" && adapter?.helpSignIn) {
+      try {
+        await prepareSignIn(adapter, session);
+      } catch (error) {
+        if (vaultSignup) {
+          session.state = "login_required";
+          session.message =
+            error instanceof Error && error.message.includes("vault")
+              ? "Unlock Bitwarden and resume autofill."
+              : "Workday sign-in did not finish. Check the employer browser before retrying.";
+          return status(session);
+        }
+      }
+    }
     if (
       (accountAction === "signup" ||
         (!accountAction && accountSetupRequired)) &&
@@ -597,6 +681,8 @@ export async function prepareApplication({
                   .catch(() => ""),
                 page.url(),
               ) === "login_required"),
+          communications: workdayOptions(applicationPreference, url)
+            .communications,
           submitConfigured: true,
           profileId,
         },
@@ -605,11 +691,7 @@ export async function prepareApplication({
         return { state: "not_required" as const, filled: [], missing: [] };
       });
     }
-    if (
-      session.signupPrepared?.submitted &&
-      !vaultSignup &&
-      adapter?.helpSignIn
-    ) {
+    if (session.signupPrepared?.submitted && adapter?.helpSignIn) {
       await prepareSignIn(adapter, session).catch(() => {});
     }
     const text = (
@@ -641,6 +723,7 @@ export async function prepareApplication({
       return status(session);
     }
     await populateSession(session);
+    if (await automaticSteps(session)) return status(session);
     session.state = "ready_for_review";
     emitApplication(id);
     session.message =

@@ -22,11 +22,11 @@ export const workdayContactFields = {
   state: { labels: [/^(?:state|state or province|province)\s*\*?$/i] },
   postalCode: { labels: [/^(?:postal code|zip(?: code)?)\s*\*?$/i] },
   country: {
-    labels: [/^(?:country(?: \/ territory)?|country of residence)\s*\*?$/i],
+    labels: [/^(?:country(?:\s*\/\s*territory)?|country of residence)\s*\*?$/i],
   },
   phoneCountryCode: {
     labels: [
-      /^(?:country(?: \/ territory)? phone code|phone country code)\s*\*?$/i,
+      /^(?:country(?:\s*\/\s*territory)? phone code|phone country code)\s*\*?$/i,
     ],
   },
   phoneType: { labels: [/^(?:phone device type|phone type)\s*\*?$/i] },
