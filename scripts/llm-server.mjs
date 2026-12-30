@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnvFile } from "node:process";
 import { spawn, spawnSync } from "node:child_process";
 import {
   closeSync, constants, existsSync, mkdirSync, openSync, readFileSync,
@@ -8,6 +9,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+if (existsSync(join(root, ".env"))) loadEnvFile(join(root, ".env"));
 const runtime = join(root, ".local", "resume-llm");
 const pidFile = join(runtime, "server.pid");
 const logFile = join(runtime, "server.log");
@@ -68,6 +70,8 @@ function start() {
     python = poetry.stdout.trim();
   }
   const pythonArgs = ["-m", "resume_llm.server", "--schema", schema];
+  const checkpoint = process.env.RESUME_LLM_MODEL?.trim();
+  if (checkpoint) pythonArgs.push("--model", checkpoint);
   const args = process.env.RESUME_LLM_OFFLINE === "1" ? [...pythonArgs, "--offline"] : pythonArgs;
   const probe = spawnSync(python, ["--version"], { cwd: pythonDir, stdio: "ignore" });
   if (probe.error || probe.status !== 0) {
