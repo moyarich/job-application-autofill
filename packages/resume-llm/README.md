@@ -41,8 +41,9 @@ npm run llm:stop
 
 The server uses a private PID file and logs under `.local/resume-llm/`. The stop command targets the managed server process, not arbitrary processes sharing its port. Set `RESUME_LLM_OFFLINE=1` to load only cached model files; `RESUME_LLM_PYTHON` can select an already configured Python interpreter instead of Poetry. To run the server in the foreground, use `poetry run python -m resume_llm.server --schema ../../packages/resume/src/resume-schema/resume.schema.json` from `packages/resume-llm`.
 
-Add `--offline` to use a cached model. The service loads Qwen at startup and
-reuses it to handle requests serially. The Node API sends extracted resume text
+Set `RESUME_LLM_MODEL` in the repository root `.env` to a compatible Hugging Face instruction checkpoint or local model directory. The npm launcher reads `.env` (shell environment values take precedence). Restart the server after changing the checkpoint, then select Start model in LLM management. The Python CLI also accepts `--model`, which overrides the environment. Use an absolute path for local checkpoints. Alternative models must support the existing causal language model and chat template interfaces; extraction quality is not guaranteed.
+
+Add `--offline` to use a cached model. The service starts unloaded and loads the configured model on `POST /start`, then reuses it to handle requests serially. The Node API sends extracted resume text
 as `{"text":"..."}` to `POST http://127.0.0.1:4178/parse` by default and
 receives a schema-validated resume. Set `RESUME_LLM_URL` to the service **base URL** (default
 `http://127.0.0.1:4178`), such as the address of a service on a private container
@@ -58,7 +59,5 @@ Bind the service to loopback or a private network because requests contain resum
 curl --fail http://127.0.0.1:4178/health
 ```
 
-The endpoint returns HTTP 200 with `{"status":"ready","busy":false}` after
-model initialization. During extraction, `busy` is `true`; health requests do
-not wait for inference. Extraction requests remain serialized. Before startup
-completes or when the service is stopped, the endpoint is unreachable.
+The endpoint returns HTTP 200 with status, busy, configuredModel and loadedModel (null until loaded). During extraction, `busy` is `true`; health requests do
+not wait for inference. Extraction requests remain serialized. While the HTTP server is running, health remains reachable even when the model is stopped or loading.
