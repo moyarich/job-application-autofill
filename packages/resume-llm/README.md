@@ -31,15 +31,20 @@ Omit the input file to extract a single employment header from standard input. T
 
 ## Local HTTP service
 
-From the repository root, start the service in the Python environment where
-`resume-llm` is installed.
+From the repository root, manage the optional Docker Compose LLM service with:
 
 ```sh
-python -m resume_llm.server --schema packages/resume/src/resume-schema/resume.schema.json
+npm run llm:start
+npm run llm:status
+npm run llm:stop
+npm run llm:logs
 ```
 
-Add `--offline` to use a cached model. The service loads Qwen at startup and
-reuses it to handle requests serially. The Node API sends extracted resume text
+The container starts with the model unloaded. Model weights persist in the `llm-models` Docker volume. Set `RESUME_LLM_OFFLINE=1` to load only cached model files. Use `npm run docker:up:llm` to start the application and LLM together.
+
+Set `RESUME_LLM_MODEL` in the repository root `.env` to a compatible Hugging Face instruction checkpoint or local model directory. Docker Compose reads `.env` (shell environment values take precedence). Restart the server after changing the checkpoint, then select Start model in LLM management. The Python CLI also accepts `--model`, which overrides the environment. Local checkpoint directories must be mounted into the container and configured using their container path. Alternative models must support the existing causal language model and chat template interfaces; extraction quality is not guaranteed.
+
+Add `--offline` to use a cached model. The service starts unloaded and loads the configured model on `POST /start`, then reuses it to handle requests serially. The Node API sends extracted resume text
 as `{"text":"..."}` to `POST http://127.0.0.1:4178/parse` by default and
 receives a schema-validated resume. Set `RESUME_LLM_URL` to the service **base URL** (default
 `http://127.0.0.1:4178`), such as the address of a service on a private container
@@ -55,7 +60,9 @@ Bind the service to loopback or a private network because requests contain resum
 curl --fail http://127.0.0.1:4178/health
 ```
 
-The endpoint returns HTTP 200 with `{"status":"ready","busy":false}` after
-model initialization. During extraction, `busy` is `true`; health requests do
-not wait for inference. Extraction requests remain serialized. Before startup
-completes or when the service is stopped, the endpoint is unreachable.
+The endpoint returns HTTP 200 with status, busy, configuredModel and loadedModel (null until loaded). During extraction, `busy` is `true`; health requests do
+not wait for inference. Extraction requests remain serialized. While the HTTP server is running, health remains reachable even when the model is stopped or loading.
+
+## External providers
+
+Set `RESUME_LLM_PROVIDER` to `openai`, `anthropic`, or `openai-compatible`, set `RESUME_LLM_MODEL` to the provider model ID, and supply `RESUME_LLM_API_KEY` in the private server environment. OpenAI and Anthropic use their official API origins by default; remove any local `RESUME_LLM_URL` override. Compatible servers require an explicit base URL (for example `http://127.0.0.1:11434/v1` for Ollama). Set `RESUME_LLM_ALLOW_REMOTE_CHAT=1` to enable external chat. PII filtering is best effort, not a guarantee. Resume extraction is disabled by default for external providers; `RESUME_LLM_ALLOW_REMOTE_EXTRACTION=1` explicitly permits sending raw resume text. External providers do not support local start/stop controls. Status checks use the models endpoint, not inference. Never expose API keys through VITE variables.
