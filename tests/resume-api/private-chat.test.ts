@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sanitizeChatText, validateChatMessages, completeChat, ChatValidationError } from "../../packages/resume-api/src/services/chat.ts";
+import { extractWithLlm } from "../../packages/resume-api/src/services/llm.ts";
 import { handleChat } from "../../packages/resume-api/src/api/chat.ts";
 import type { RouteContext } from "../../packages/resume-api/src/types/types.ts";
 
@@ -9,6 +10,7 @@ const profileId = "00000000-0000-4000-8000-000000000001";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   delete process.env.RESUME_LLM_URL;
 });
 
@@ -62,6 +64,23 @@ describe("private chatbot", () => {
     const response = await handleChat({ req, url: req.url, store: unusedStore, profileId });
     expect(response?.status).toBe(422);
     expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("requires separate consent for chat and resume transfers to a non-loopback local URL", async () => {
+    vi.stubEnv("RESUME_LLM_PROVIDER", "local");
+    vi.stubEnv("RESUME_LLM_URL", "https://llm.example.org/v1");
+    vi.stubEnv("RESUME_LLM_ALLOW_REMOTE_CHAT", "0");
+    vi.stubEnv("RESUME_LLM_ALLOW_REMOTE_RESUME", "0");
+    const mock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ reply: "Hello" }), { status: 200 }));
+    vi.stubGlobal("fetch", mock);
+    const messages = [{ role: "user" as const, content: "Hello" }];
+    await expect(completeChat(messages)).rejects.toThrow("External LLM data transfer is disabled.");
+    await expect(extractWithLlm("Private resume")).rejects.toThrow("External LLM data transfer is disabled.");
+    expect(mock).not.toHaveBeenCalled();
+    vi.stubEnv("RESUME_LLM_ALLOW_REMOTE_CHAT", "1");
+    await expect(completeChat(messages)).resolves.toBe("Hello");
+    await expect(extractWithLlm("Private resume")).rejects.toThrow("External LLM data transfer is disabled.");
+    expect(mock).toHaveBeenCalledOnce();
   });
 
   it("keeps benign job-advice prompts intact", () => {
