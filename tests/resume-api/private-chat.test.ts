@@ -3,6 +3,10 @@ import { sanitizeChatText, validateChatMessages, completeChat, ChatValidationErr
 import { handleChat } from "../../packages/resume-api/src/api/chat.ts";
 import type { RouteContext } from "../../packages/resume-api/src/types/types.ts";
 
+// Chat routes do not access the store, but the router always supplies it.
+const unusedStore = {} as RouteContext["store"];
+const profileId = "00000000-0000-4000-8000-000000000001";
+
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.RESUME_LLM_URL;
@@ -11,7 +15,7 @@ afterEach(() => {
 describe("private chatbot", () => {
   it("redacts contact details and profile links before any upstream request", async () => {
     process.env.RESUME_LLM_URL = "http://localhost:4178/v1";
-    const mock = vi.fn(async () => new Response(JSON.stringify({ reply: "Email me at assistant@example.org or call 312-555-0100." }), { status: 200 }));
+    const mock = vi.fn(async (_input: URL | RequestInfo, _init?: RequestInit) => new Response(JSON.stringify({ reply: "Email me at assistant@example.org or call 312-555-0100." }), { status: 200 }));
     vi.stubGlobal("fetch", mock);
     const sanitized = validateChatMessages({
       messages: [{ role: "user", content: "Write to person@example.com, call (312) 555-0123, or see https://linkedin.com/in/privateperson at 123 West Main Street." }],
@@ -23,8 +27,10 @@ describe("private chatbot", () => {
     const reply = await completeChat(sanitized);
     expect(reply).not.toContain("assistant@example.org");
     expect(reply).not.toContain("312-555-0100");
-    expect(mock.mock.calls[0][0].href).toBe("http://localhost:4178/v1/chat");
-    const outgoing = String((mock.mock.calls[0][1] as RequestInit).body);
+    expect(mock).toHaveBeenCalledOnce();
+    const [input, init] = mock.mock.calls[0]!;
+    expect(String(input)).toBe("http://localhost:4178/v1/chat");
+    const outgoing = String(init?.body);
     expect(outgoing).not.toContain("person@example.com");
     expect(outgoing).not.toContain("555-0123");
   });
@@ -39,7 +45,7 @@ describe("private chatbot", () => {
   it("never reflects upstream errors, raw PII or sensitive model output to callers", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("secret upstream body", { status: 500 })));
     const req = { method: "POST", url: new URL("http://localhost/api/llm/chat"), headers: { "x-moya-client": "dashboard" }, readJson: async () => ({ messages: [{ role: "user", content: "Hi" }] }) };
-    const context = { req, url: req.url, profileId: "00000000-0000-4000-8000-000000000001" } as RouteContext;
+    const context: RouteContext = { req, url: req.url, store: unusedStore, profileId };
     const response = await handleChat(context);
     expect(response?.status).toBe(503);
     expect(JSON.stringify(response?.body)).not.toContain("secret upstream body");
@@ -53,7 +59,7 @@ describe("private chatbot", () => {
     const mock = vi.fn();
     vi.stubGlobal("fetch", mock);
     const req = { method: "POST", url: new URL("http://localhost/api/llm/chat"), headers: { "x-moya-client": "dashboard" }, readJson: async () => ({ messages: [{ role: "user", content: "Hello" }], context: "private resume" }) };
-    const response = await handleChat({ req, url: req.url } as RouteContext);
+    const response = await handleChat({ req, url: req.url, store: unusedStore, profileId });
     expect(response?.status).toBe(422);
     expect(mock).not.toHaveBeenCalled();
   });
