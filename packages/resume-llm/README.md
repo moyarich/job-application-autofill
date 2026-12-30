@@ -61,3 +61,7 @@ curl --fail http://127.0.0.1:4178/health
 
 The endpoint returns HTTP 200 with status, busy, configuredModel and loadedModel (null until loaded). During extraction, `busy` is `true`; health requests do
 not wait for inference. Extraction requests remain serialized. While the HTTP server is running, health remains reachable even when the model is stopped or loading.
+
+## External providers
+
+Set `RESUME_LLM_PROVIDER` to `openai`, `anthropic`, or `openai-compatible`, set `RESUME_LLM_MODEL` to the provider model ID, and supply `RESUME_LLM_API_KEY` in the private server environment. OpenAI and Anthropic use their official API origins by default; remove any local `RESUME_LLM_URL` override. Compatible servers require an explicit base URL (for example `http://127.0.0.1:11434/v1` for Ollama). Set `RESUME_LLM_ALLOW_REMOTE_CHAT=1` to enable external chat. PII filtering is best effort, not a guarantee. Resume extraction is disabled by default for external providers; `RESUME_LLM_ALLOW_REMOTE_RESUME=1` explicitly permits sending raw resume text. External providers do not support local start/stop controls. Status checks use the models endpoint, not inference. Never expose API keys through VITE variables.
