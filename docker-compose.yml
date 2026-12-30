@@ -23,7 +23,13 @@ services:
       WORKDAY_PASSWORD: "${WORKDAY_PASSWORD:-}"
       RESUME_SITE_PASSWORD: "${RESUME_SITE_PASSWORD:-}"
       RESUME_SITE_EMAIL: "${RESUME_SITE_EMAIL:-}"
-      RESUME_LLM_URL: "${RESUME_LLM_URL:-http://host.docker.internal:4178/parse}"
+      RESUME_LLM_URL: "${RESUME_LLM_URL:-}"
+      RESUME_LLM_PROVIDER: "${RESUME_LLM_PROVIDER:-local}"
+      RESUME_LLM_MODEL: "${RESUME_LLM_MODEL:-}"
+      RESUME_LLM_API_KEY: "${RESUME_LLM_API_KEY:-}"
+      RESUME_LLM_ALLOW_REMOTE_CHAT: "${RESUME_LLM_ALLOW_REMOTE_CHAT:-0}"
+      RESUME_LLM_ALLOW_REMOTE_EXTRACTION: "${RESUME_LLM_ALLOW_REMOTE_EXTRACTION:-0}"
+      RESUME_LLM_COMPOSE: "1"
       CONTAINER_MODE: "true"
       MOYA_MCP_OAUTH_CONFIG: "${MOYA_MCP_OAUTH_CONFIG:-[]}"
       MOYA_MCP_ENDPOINTS: "${MOYA_MCP_ENDPOINTS:-}"
@@ -68,5 +74,24 @@ services:
         condition: service_healthy
     init: true
 
+  llm:
+    profiles: ["llm"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: llm
+    image: job-application-autofill-llm:local
+    restart: unless-stopped
+    init: true
+    environment:
+      RESUME_LLM_MODEL: "${RESUME_LLM_MODEL:-}"
+      RESUME_LLM_OFFLINE: "${RESUME_LLM_OFFLINE:-0}"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    expose:
+      - "4178"
+    volumes:
+      - llm-models:/models
+
 volumes:
   screenshots:
+  llm-models:
