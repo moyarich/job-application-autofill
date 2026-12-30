@@ -9,7 +9,7 @@ export const handleChat: RouteHandler = async ({ req, url }) => {
     const messages = validateChatMessages(await req.readJson());
     return reply(200, { reply: await completeChat(messages) });
   } catch (error) {
-    if (error instanceof ChatValidationError) return reply(422, { error: error.message });
+    if (error instanceof ChatValidationError) return reply(422, { error: "The message contains private information or is invalid. Remove sensitive details and try again." });
     return reply(503, { error: "The LLM could not complete this message." });
   }
 };
