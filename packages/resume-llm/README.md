@@ -31,12 +31,15 @@ Omit the input file to extract a single employment header from standard input. T
 
 ## Local HTTP service
 
-From the repository root, start the service in the Python environment where
-`resume-llm` is installed.
+From the repository root, install the Python service dependencies in `packages/resume-llm` with `poetry install`, then manage the server with:
 
 ```sh
-python -m resume_llm.server --schema packages/resume/src/resume-schema/resume.schema.json
+npm run llm:start
+npm run llm:status
+npm run llm:stop
 ```
+
+The server uses a private PID file and logs under `.local/resume-llm/`. The stop command targets the managed server process, not arbitrary processes sharing its port. Set `RESUME_LLM_OFFLINE=1` to load only cached model files; `RESUME_LLM_PYTHON` can select an already configured Python interpreter instead of Poetry. To run the server in the foreground, use `poetry run python -m resume_llm.server --schema ../../packages/resume/src/resume-schema/resume.schema.json` from `packages/resume-llm`.
 
 Add `--offline` to use a cached model. The service loads Qwen at startup and
 reuses it to handle requests serially. The Node API sends extracted resume text
