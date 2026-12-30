@@ -15,7 +15,7 @@ afterEach(() => {
 describe("private chatbot", () => {
   it("redacts contact details and profile links before any upstream request", async () => {
     process.env.RESUME_LLM_URL = "http://localhost:4178/v1";
-    const mock = vi.fn(async (_input: URL | RequestInfo, _init?: RequestInit) => new Response(JSON.stringify({ reply: "Email me at assistant@example.org or call 312-555-0100." }), { status: 200 }));
+    const mock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ reply: "Email me at assistant@example.org or call 312-555-0100." }), { status: 200 }));
     vi.stubGlobal("fetch", mock);
     const sanitized = validateChatMessages({
       messages: [{ role: "user", content: "Write to person@example.com, call (312) 555-0123, or see https://linkedin.com/in/privateperson at 123 West Main Street." }],
