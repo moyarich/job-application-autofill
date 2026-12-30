@@ -1,6 +1,7 @@
 import type { Page, Locator } from "playwright";
 import type { Resume } from "@moyarich/resume";
 import { adapterForUrl } from "./index.ts";
+import { readEmployerCredentials, saveEmployerCredentials } from "./credential-store.ts";
 import { employerAccountIdentity } from "./employer-account.ts";
 
 export type AccountSetupResult = {
@@ -25,10 +26,12 @@ export async function prepareEmployerSignUp(
     openRegistration = true,
     password,
     submitConfigured = false,
+    profileId,
   }: {
     openRegistration?: boolean;
     password?: string;
     submitConfigured?: boolean;
+    profileId?: string;
   } = {},
 ): Promise<AccountSetupResult> {
   const identity = employerAccountIdentity(jobUrl, company);
@@ -53,7 +56,8 @@ export async function prepareEmployerSignUp(
   };
   if (!safe()) return unavailable;
   const adapter = adapterForUrl(jobUrl);
-  const configured = adapter?.accountCredentials?.(page.url(), identity.host);
+  const override = profileId ? await readEmployerCredentials(profileId, identity) : null;
+  const configured = override ?? adapter?.accountCredentials?.(page.url(), identity.host);
   const signupPassword = password ?? configured?.password;
   const credentialSource = password
     ? ("provided" as const)
@@ -163,6 +167,7 @@ export async function prepareEmployerSignUp(
     submitConfigured &&
     configured &&
     !password &&
+    !override &&
     safe() &&
     filled.includes("password") &&
     filled.includes("confirmPassword") &&
@@ -213,6 +218,13 @@ export async function prepareEmployerSignUp(
           .first()
           .waitFor({ state: "hidden", timeout: 10000 })
           .catch(() => {});
+        // Require positive evidence of an authenticated Workday application, not merely a hidden registration heading.
+        if (profileId && identity.provider === "workday" && safe() &&
+          await visible(page.getByRole("button", { name: /^sign out$/i }).first()) &&
+          await visible(page.getByLabel(/^first name\s*\*?$/i).first()) &&
+          safe()) {
+          await saveEmployerCredentials(profileId, identity, configured);
+        }
         return {
           state: "manual_required",
           filled,
