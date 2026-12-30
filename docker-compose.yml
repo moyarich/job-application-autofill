@@ -68,5 +68,18 @@ services:
         condition: service_healthy
     init: true
 
+  vaultwarden:
+    image: "${VAULTWARDEN_IMAGE:-vaultwarden/server:1.35.2}"
+    profiles: ["vaultwarden"]
+    restart: unless-stopped
+    environment:
+      DOMAIN: "${VAULTWARDEN_URL:-http://localhost:8222}"
+      SIGNUPS_ALLOWED: "${VAULTWARDEN_SIGNUPS_ALLOWED:-false}"
+    ports:
+      - "127.0.0.1:${VAULTWARDEN_PORT:-8222}:80"
+    volumes:
+      - vaultwarden-data:/data
+
 volumes:
   screenshots:
+  vaultwarden-data:
