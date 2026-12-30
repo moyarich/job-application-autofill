@@ -8,11 +8,11 @@ export function PageLlmManagement() {
   const [working, setWorking] = useState(false);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [error, setError] = useState("");
-  const inFlight = useRef(false);
+  const inFlight = useRef<AbortSignal | null | undefined>(null);
 
   const check = useCallback(async (signal?: AbortSignal) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (inFlight.current !== null && !inFlight.current?.aborted) return;
+    inFlight.current = signal;
     setChecking(true);
     setError("");
     try {
@@ -28,8 +28,10 @@ export function PageLlmManagement() {
         setLastChecked(new Date());
       }
     } finally {
-      inFlight.current = false;
-      if (!signal?.aborted) setChecking(false);
+      if (inFlight.current === signal) {
+        inFlight.current = null;
+        if (!signal?.aborted) setChecking(false);
+      }
     }
   }, []);
 
