@@ -8,7 +8,7 @@ export function providerConfig() {
   }
   const model = process.env.RESUME_LLM_MODEL?.trim();
   const key = process.env.RESUME_LLM_API_KEY;
-  const defaultUrl = provider === "openai" ? "https://api.openai.com/v1" : provider === "anthropic" ? "https://api.anthropic.com/v1" : "http://127.0.0.1:4178";
+  const defaultUrl = provider === "openai" ? "https://api.openai.com/v1" : provider === "anthropic" ? "https://api.anthropic.com/v1" : process.env.RESUME_LLM_COMPOSE === "1" ? "http://llm:4178" : "http://127.0.0.1:4178";
   const base = new URL(process.env.RESUME_LLM_URL || defaultUrl);
   if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("Invalid LLM base URL.");
   if (key && base.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)) throw new Error("LLM credentials require HTTPS.");
@@ -20,7 +20,8 @@ export function providerConfig() {
 /** A custom local-provider URL can still send data off the machine. */
 export function requireDataTransferConsent(config: ReturnType<typeof providerConfig>, purpose: "CHAT" | "EXTRACTION"): void {
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(config.base.hostname);
-  if ((config.provider !== "local" || !loopback) && process.env[`RESUME_LLM_ALLOW_REMOTE_${purpose}`] !== "1") {
+  const composeLocal = process.env.RESUME_LLM_COMPOSE === "1" && config.base.href === "http://llm:4178/";
+  if ((config.provider !== "local" || (!loopback && !composeLocal)) && process.env[`RESUME_LLM_ALLOW_REMOTE_${purpose}`] !== "1") {
     throw new Error("External LLM data transfer is disabled.");
   }
 }
