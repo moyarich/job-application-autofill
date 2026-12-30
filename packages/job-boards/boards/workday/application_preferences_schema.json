@@ -58,6 +58,63 @@
       "description": "Enter the exact source listed by the employer. Leave blank if unknown.",
       "type": "string",
       "maxLength": 120
+    },
+    "age18": {
+      "type": "string",
+      "title": "Are you at least 18 years of age?",
+      "enum": ["Yes", "No"]
+    },
+    "usWorkAuthorization": {
+      "type": "string",
+      "title": "Are you legally authorized to work in the United States?",
+      "enum": ["Yes", "No"]
+    },
+    "visaSponsorship": {
+      "type": "string",
+      "title": "Will you now or in the future require sponsorship or support for employment visa status?",
+      "enum": ["Yes", "No"]
+    },
+    "employmentAgreements": {
+      "type": "string",
+      "title": "Have you entered into any non-disclosure, non-solicit or non-compete agreement or understanding?",
+      "enum": ["Yes", "No"]
+    },
+    "accentureProject": {
+      "type": "string",
+      "title": "At your current employer, are you working on an Accenture project or have you worked on one in the past 24 months?",
+      "enum": ["Yes", "No"]
+    },
+    "accentureContractor": {
+      "type": "string",
+      "title": "Are you a current or former contractor for Accenture?",
+      "enum": ["Yes", "No"]
+    },
+    "governmentEmployment": {
+      "type": "string",
+      "title": "In the past five years, have you been employed by or interned with a state-owned entity, government or military?",
+      "enum": ["Yes", "No"]
+    },
+    "accentureRestrictions": {
+      "type": "string",
+      "title": "Do you have notification, recusal, approval or other restrictions on employment discussions with Accenture?",
+      "enum": ["Yes", "No"]
+    },
+    "onsiteRequirements": {
+      "type": "string",
+      "title": "Can you meet the on-site, hybrid and travel requirements for this job on an ongoing basis?",
+      "enum": ["Yes", "No"],
+      "description": "Used only for the requisition specified above."
+    },
+    "interviewAccommodation": {
+      "type": "string",
+      "title": "Do you require reasonable accommodations to participate in the interview process?",
+      "enum": ["Yes", "No"]
+    },
+    "accentureAiScreening": {
+      "type": "string",
+      "title": "How should Accenture process your application?",
+      "enum": ["Continue with AI screening", "Continue without AI screening"],
+      "description": "Accenture may use AI to assess your match and move your application forward. The hiring team makes the final decision. You can opt out."
     }
   },
   "x-ui": {
@@ -72,6 +129,22 @@
           "referralSource",
           "accentureFormerEmployee",
           "accentureCommunications"
+        ]
+      },
+      {
+        "title": "Accenture application questions",
+        "fields": [
+          "age18",
+          "usWorkAuthorization",
+          "visaSponsorship",
+          "employmentAgreements",
+          "accentureProject",
+          "accentureContractor",
+          "governmentEmployment",
+          "accentureRestrictions",
+          "onsiteRequirements",
+          "interviewAccommodation",
+          "accentureAiScreening"
         ]
       },
       {

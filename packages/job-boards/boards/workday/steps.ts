@@ -1,3 +1,4 @@
+import { fillScreeningPreferences } from "./screening/preferences.ts";
 import { fillAccentureHistory, fillReferralSource } from "./automatic.ts";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -121,6 +122,17 @@ async function educationIsOpen(page: Page): Promise<boolean> {
 
 async function screeningIsOpen(page: Page): Promise<boolean> {
   if (await hasEditableField(page, SCREENING_SECTIONS)) return true;
+  if (
+    (await page
+      .getByRole("heading", { name: /^Application Questions$/i })
+      .isVisible()) &&
+    (await page
+      .locator(
+        'button[aria-haspopup="listbox"]:visible,button:visible:text-is("Select One")',
+      )
+      .count())
+  )
+    return true;
 
   const headings = await all(
     page.getByRole("heading", { name: SCREENING_HEADING }),
@@ -326,9 +338,8 @@ export const workdaySteps = [
   {
     id: "workday.screening",
     matches: ({ page }) => screeningIsOpen(page),
-    run: async ({ page }) => ({
-      filled: [],
-      missing: [],
+    run: async ({ page, applicationPreference }) => ({
+      ...(await fillScreeningPreferences(page, applicationPreference)),
       questions: await discoverQuestions(page),
     }),
   },
