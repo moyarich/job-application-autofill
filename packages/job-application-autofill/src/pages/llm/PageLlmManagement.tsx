@@ -58,7 +58,8 @@ export function PageLlmManagement() {
     <>
       <WorkspaceHeader title="LLM management" />
       <section className="panel" aria-label="Local LLM service">
-        <h2>Local LLM service</h2>
+        <h2>LLM service</h2>
+        <p>Provider: {state.provider ?? "local"}</p>
         <p role="status">Status: {state.status}{state.busy ? " — processing" : ""}</p>
         <p>Configured model: {state.configuredModel ?? "Unknown"}</p>
         <p>Loaded model: {state.loadedModel ?? (state.loadedModel === null ? "Not loaded" : "Unknown")}</p>
@@ -67,8 +68,8 @@ export function PageLlmManagement() {
         {error && <p role="alert">{error}</p>}
         <div className="actions">
           <button className="secondary" type="button" disabled={checking || working} onClick={() => void check()}>{checking ? "Checking…" : "Check status"}</button>
-          <button className="primary" type="button" disabled={checking || working || state.busy || !["stopped", "failed"].includes(state.status)} onClick={() => void change("start")}>Start model</button>
-          <button className="secondary" type="button" disabled={checking || working || state.busy || state.status !== "ready"} onClick={() => void change("stop")}>Stop model</button>
+          {state.lifecycle !== false && <button className="primary" type="button" disabled={checking || working || state.busy || !["stopped", "failed"].includes(state.status)} onClick={() => void change("start")}>Start model</button>}
+          {state.lifecycle !== false && <button className="secondary" type="button" disabled={checking || working || state.busy || state.status !== "ready"} onClick={() => void change("stop")}>Stop model</button>}
         </div>
       </section>
     </>
