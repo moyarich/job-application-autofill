@@ -25,7 +25,7 @@ function managed(pid) {
   if (process.platform !== "linux") return true;
   try {
     const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ");
-    return (cmd.includes("resume_llm.server") && cmd.includes(schema)) || (cmd.includes("poetry") && cmd.includes("run"));
+    return cmd.includes("resume_llm.server") && cmd.includes(schema);
   } catch { return false; }
 }
 
@@ -59,16 +59,19 @@ function start() {
   }
   if (existsSync(pidFile)) rmSync(pidFile, { force: true });
   mkdirSync(runtime, { recursive: true, mode: 0o700 });
-  const python = process.env.RESUME_LLM_PYTHON || "poetry";
-  const pythonArgs = process.env.RESUME_LLM_PYTHON
-    ? ["-m", "resume_llm.server", "--schema", schema]
-    : ["run", "python", "-m", "resume_llm.server", "--schema", schema];
+  let python = process.env.RESUME_LLM_PYTHON;
+  if (!python) {
+    const poetry = spawnSync("poetry", ["env", "info", "--executable"], { cwd: pythonDir, encoding: "utf8" });
+    if (poetry.error || poetry.status !== 0 || !poetry.stdout.trim()) {
+      throw new Error("Poetry environment missing. Run poetry install in packages/resume-llm or set RESUME_LLM_PYTHON.");
+    }
+    python = poetry.stdout.trim();
+  }
+  const pythonArgs = ["-m", "resume_llm.server", "--schema", schema];
   const args = process.env.RESUME_LLM_OFFLINE === "1" ? [...pythonArgs, "--offline"] : pythonArgs;
-  const probe = spawnSync(python, ["--version"], {
-    cwd: pythonDir, stdio: "ignore",
-  });
+  const probe = spawnSync(python, ["--version"], { cwd: pythonDir, stdio: "ignore" });
   if (probe.error || probe.status !== 0) {
-    throw new Error(`Missing ${python}. Install the LLM Python environment or set RESUME_LLM_PYTHON.`);
+    throw new Error("Configured LLM Python interpreter is unavailable.");
   }
   const log = openSync(logFile, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND, 0o600);
   const child = spawn(python, args, {
