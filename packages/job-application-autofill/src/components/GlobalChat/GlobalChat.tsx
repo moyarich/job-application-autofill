@@ -12,6 +12,7 @@ export function GlobalChat() {
   const [draft, setDraft] = useState("");
   const [threads, setThreads] = useState<Record<string, ChatMessage[]>>({});
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
   const [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null);
   const profileId = new URLSearchParams(location.search).get("profile") || window.localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY) || DEFAULT_PROFILE_ID;
@@ -20,16 +21,17 @@ export function GlobalChat() {
 
   useEffect(() => { threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight }); }, [messages, open]);
   useEffect(() => () => abort.current?.abort(), []);
-  useEffect(() => { abort.current?.abort(); abort.current = null; setPending(false); setError(""); }, [profileId]);
+  useEffect(() => { abort.current?.abort(); abort.current = null; inFlight.current = false; setPending(false); setError(""); }, [profileId]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || pending) return;
+    if (!content || inFlight.current) return;
     const next: ChatMessage[] = [...messages, { role: "user", content }];
     setThreads((prev) => ({ ...prev, [profileId]: next }));
     setDraft("");
     setError("");
+    inFlight.current = true;
     setPending(true);
     const controller = new AbortController();
     abort.current = controller;
@@ -41,7 +43,7 @@ export function GlobalChat() {
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "The assistant is unavailable.");
     } finally {
-      if (abort.current === controller) { abort.current = null; setPending(false); }
+      if (abort.current === controller) { abort.current = null; inFlight.current = false; setPending(false); }
     }
   }
 
@@ -68,7 +70,7 @@ export function GlobalChat() {
           <form onSubmit={(event) => void submit(event)} className="global-chat-form">
             <label htmlFor="global-chat-input" className="global-chat-label">Message the assistant</label>
             <textarea id="global-chat-input" value={draft} maxLength={4000} rows={2} placeholder="Ask a question…" onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-            {pending ? <button type="button" onClick={() => { abort.current?.abort(); abort.current = null; setPending(false); }} title="Cancel request" aria-label="Cancel reply"><Square size={18}/></button> : <button type="submit" disabled={!draft.trim()} title="Send" aria-label="Send message"><Send size={18}/></button>}
+            {pending ? <button type="button" onClick={() => { abort.current?.abort(); abort.current = null; inFlight.current = false; setPending(false); }} title="Cancel request" aria-label="Cancel reply"><Square size={18}/></button> : <button type="submit" disabled={!draft.trim()} title="Send" aria-label="Send message"><Send size={18}/></button>}
           </form>
         </div>
       )}
