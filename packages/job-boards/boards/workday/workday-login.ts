@@ -1,4 +1,6 @@
 import type { Page, Locator } from "playwright";
+import { readEmployerCredentials } from "../../credential-store.ts";
+import { employerAccountIdentity } from "../../employer-account.ts";
 import { helpWorkdaySignUp } from "./workday-sign-up.ts";
 /** Return a provider-specific explanation only for recognized Workday login failures. */
 export function workdayLoginFailureMessage(text: string): string | null {
@@ -58,16 +60,19 @@ export async function openWorkdayApplication(page: Page) {
 }
 
 export async function helpWorkdaySignIn(
-  session: { page: Page; loginAttempted?: boolean; url?: string },
+  session: { page: Page; loginAttempted?: boolean; url?: string; profileId?: string },
   env: NodeJS.ProcessEnv = process.env,
 ) {
   if (session.loginAttempted) return;
   const page = session.page;
   const employerHost = new URL(session.url ?? page.url()).hostname;
+  const identity = employerAccountIdentity(session.url ?? page.url(), employerHost);
+  const override = session.profileId && identity
+    ? await readEmployerCredentials(session.profileId, identity)
+    : null;
+  const effectiveEnv = override ? { ...env, WORKDAY_USERNAME: override.email, WORKDAY_PASSWORD: override.password } : env;
   const credentialsForPage = () =>
-    workdayCredentials(page.url(), env, {
-      employerHost,
-    });
+    workdayCredentials(page.url(), effectiveEnv, { employerHost });
   if (
     credentialsForPage() &&
     (await page
@@ -92,7 +97,7 @@ export async function helpWorkdaySignIn(
     }
   }
   if (
-    (await helpWorkdaySignUp(page, env, { employerHost })).state ===
+    (await helpWorkdaySignUp(page, effectiveEnv, { employerHost })).state ===
     "manual_required"
   )
     return;

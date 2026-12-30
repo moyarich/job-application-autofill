@@ -40,6 +40,8 @@ CMD ["npm", "run", "dev", "--workspace", "packages/job-application-autofill"]
 
 # Only the API needs headed/headless Chromium and the X11/noVNC viewer.
 FROM build AS api
+ARG BITWARDEN_CLI_VERSION=2025.12.0
+RUN npm install --global --no-audit --no-fund @bitwarden/cli@${BITWARDEN_CLI_VERSION}
 ENV DEBIAN_FRONTEND=noninteractive \
     XKEYSYMDB=/etc/X11/XKeysymDB \
     PYTHON_EXECUTABLE=/opt/resume-ocr/bin/python

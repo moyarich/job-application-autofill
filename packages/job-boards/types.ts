@@ -3,7 +3,7 @@ import type { Resume } from "@moyarich/resume";
 import type { ApplicationQuestion } from "./index.ts";
 
 export type AutofillResult = { filled: string[]; missing: string[] };
-export type BrowserSignInSession = { page: Page; loginAttempted?: boolean };
+export type BrowserSignInSession = { page: Page; loginAttempted?: boolean; url?: string; profileId?: string };
 export type PageKind =
   "application" | "registration" | "sign_in" | "challenge" | "external";
 export type PageDetection = { kind: PageKind; url: string };

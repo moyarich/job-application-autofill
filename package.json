@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "vaultwarden:start": "docker compose --profile vaultwarden up -d vaultwarden",
+    "vaultwarden:stop": "docker compose --profile vaultwarden stop vaultwarden",
+    "vaultwarden:status": "docker compose --profile vaultwarden ps -a vaultwarden",
+    "vaultwarden:logs": "docker compose --profile vaultwarden logs -f vaultwarden",
     "dev": "node --experimental-strip-types docker/dev.ts",
     "llm:start": "docker compose --profile llm up -d llm",
     "llm:stop": "docker compose --profile llm stop llm",
