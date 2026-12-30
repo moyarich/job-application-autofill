@@ -1,4 +1,4 @@
-export type LlmStatus = { status: string; busy: boolean; configuredModel?: string; loadedModel?: string | null };
+export type LlmStatus = { status: string; busy: boolean; provider?: string; lifecycle?: boolean; configuredModel?: string; loadedModel?: string | null };
 
 export async function getLlmStatus(signal?: AbortSignal): Promise<LlmStatus> {
   const response = await fetch("/api/llm/status", { signal, headers: { "x-moya-client": "dashboard" } });
