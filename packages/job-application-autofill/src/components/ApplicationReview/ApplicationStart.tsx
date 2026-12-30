@@ -32,10 +32,9 @@ export function ApplicationStart({
   return (
     <section className="panel application-start">
       <div className="application-start-heading">
-        <span className="application-step">1</span>
         <div>
           <h2>
-            {resumable ? "Continue your application" : "Choose your resume"}
+            {resumable ? "Continue your application" : "Start application"}
           </h2>
           <p>
             Confirm the version to share with {job?.company || "this employer"}.
@@ -76,12 +75,7 @@ export function ApplicationStart({
       </div>
 
       <p className="application-start-note">
-        {job?.accountAction === "login" ? "Log in" : "Sign up"} using configured
-        account details.
-      </p>
-      <p className="application-start-note">
-        Your application opens in an interactive browser. Review the filled
-        details before submitting.
+        Review the employer form before submitting.
       </p>
     </section>
   );

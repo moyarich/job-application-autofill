@@ -1,9 +1,11 @@
+import { PageEmployerAccounts } from "./pages/accounts/PageEmployerAccounts";
+import { PageLlmManagement } from "./pages/llm/PageLlmManagement";
 import { PageConnections } from "./pages/connections/PageConnections";
 import { PageApplicationPreferences } from "./pages/preferences/PageApplicationPreferences";
 import "./App.css";
 import { PendingSaves } from "./hooks/PendingSaves";
 import { useLocation, useParams } from "react-router";
-import { tabForPath } from "./routes";
+import { menuGroups, routes, tabForPath } from "./routes";
 import { Sidebar } from "./components/Sidebar/Sidebar";
 import { PageApplications } from "./pages/applications/PageApplications";
 import { PageApplicationReview } from "./pages/applications/PageApplicationReview";
@@ -13,7 +15,6 @@ import { PageResumeView } from "./pages/resumes/PageResumeView";
 import { PageResumeImport } from "./pages/resumes/PageResumeImport";
 import { PageProfile } from "./pages/profile/PageProfile";
 import { PageContacts } from "./pages/contacts/PageContacts";
-import { PageWorkspace } from "./pages/workspace/PageWorkspace";
 
 export function App() {
   const location = useLocation();
@@ -23,10 +24,14 @@ export function App() {
   return (
     <PendingSaves>
       <div className={applicationId ? "app application-page" : "app"}>
-        <Sidebar />
+        <Sidebar menuGroups={menuGroups} routes={routes} />
         <main className="main">
           {applicationId ? (
             <PageApplicationReview />
+          ) : tab === "employerAccounts" ? (
+            <PageEmployerAccounts />
+          ) : tab === "llmManagement" ? (
+            <PageLlmManagement />
           ) : tab === "connections" ? (
             <PageConnections />
           ) : tab === "preferences" ? (
@@ -43,8 +48,6 @@ export function App() {
             <PageProfile />
           ) : tab === "contacts" ? (
             <PageContacts />
-          ) : tab === "workspace" ? (
-            <PageWorkspace />
           ) : (
             <PageResumeEditor />
           )}

@@ -1,3 +1,5 @@
+import { Pagination } from "../Pagination/Pagination";
+import { useListPagination } from "../../hooks/useListPagination";
 import { mutateApplicationAnswer } from "../../api/answers";
 import { useMemo, useState } from "react";
 import { filterAnswerLibrary, type LibraryFilters } from "./suggestions";
@@ -12,7 +14,7 @@ export type AnswerLibraryProps = {
   onChanged: () => Promise<void>;
 };
 
-/** The historical library is read-only. Adapting only updates the current draft. */
+/** Edit saved question/answer records or adapt them into the current draft. */
 export function AnswerLibrary({
   examples,
   questions,
@@ -32,6 +34,7 @@ export function AnswerLibrary({
   const [newQuestion, setNewQuestion] = useState("");
   const [newAnswer, setNewAnswer] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [editQuestion, setEditQuestion] = useState("");
   const [editValue, setEditValue] = useState("");
   const [working, setWorking] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -86,6 +89,11 @@ export function AnswerLibrary({
     () => filterAnswerLibrary(examples, filters),
     [examples, filters],
   );
+  const pagination = useListPagination(found);
+  function updateFilters(update: (old: LibraryFilters) => LibraryFilters) {
+    setFilters(update);
+    pagination.reset();
+  }
   return (
     <section
       className="answer-library"
@@ -114,7 +122,7 @@ export function AnswerLibrary({
                 value={filters.search}
                 placeholder="Search keywords, employer or answer"
                 onChange={(event) =>
-                  setFilters((old) => ({ ...old, search: event.target.value }))
+                  updateFilters((old) => ({ ...old, search: event.target.value }))
                 }
               />
             </label>
@@ -123,7 +131,7 @@ export function AnswerLibrary({
               <select
                 value={filters.company}
                 onChange={(event) =>
-                  setFilters((old) => ({
+                  updateFilters((old) => ({
                     ...old,
                     company: event.target.value,
                     role: "",
@@ -143,7 +151,7 @@ export function AnswerLibrary({
               <select
                 value={filters.role}
                 onChange={(event) =>
-                  setFilters((old) => ({ ...old, role: event.target.value }))
+                  updateFilters((old) => ({ ...old, role: event.target.value }))
                 }
               >
                 <option value="">All job titles</option>
@@ -159,7 +167,7 @@ export function AnswerLibrary({
               <select
                 value={filters.sort}
                 onChange={(event) =>
-                  setFilters((old) => ({
+                  updateFilters((old) => ({
                     ...old,
                     sort: event.target.value as LibraryFilters["sort"],
                   }))
@@ -227,7 +235,7 @@ export function AnswerLibrary({
           {found.length === 0 && (
             <p>No matching saved answers. Try different filters.</p>
           )}
-          {found.slice(0, 40).map((item) => (
+          {pagination.rows.map((item) => (
             <article
               className="screening-dock-example"
               key={item.applicationId + ":" + item.question}
@@ -237,15 +245,26 @@ export function AnswerLibrary({
               </small>
               <strong>{item.question}</strong>
               {editing === keyFor(item) ? (
-                <label className="answer-library-editor">
-                  Edit saved answer
+                <>
+                  <label className="answer-library-editor">
+                    Edit saved question
+                    <input
+                      maxLength={300}
+                      value={editQuestion}
+                      disabled={working}
+                      onChange={(event) => setEditQuestion(event.target.value)}
+                    />
+                  </label>
+                  <label className="answer-library-editor">
+                    Edit saved answer
                   <textarea
                     rows={4}
                     maxLength={4000}
                     value={editValue}
                     onChange={(event) => setEditValue(event.target.value)}
                   />
-                </label>
+                  </label>
+                </>
               ) : (
                 <p>{item.answer}</p>
               )}
@@ -263,13 +282,14 @@ export function AnswerLibrary({
                     <button
                       type="button"
                       className="secondary"
-                      disabled={working || !editValue.trim()}
+                      disabled={working || !editQuestion.trim() || !editValue.trim()}
                       onClick={() =>
                         void mutate("PATCH", {
                           applicationId: item.applicationId,
                           question: item.question,
                           expectedAnswer: item.answer,
                           expectedUpdatedAt: item.updatedAt,
+                          newQuestion: editQuestion,
                           answer: editValue,
                         })
                       }
@@ -291,6 +311,7 @@ export function AnswerLibrary({
                     disabled={working}
                     onClick={() => {
                       setEditing(keyFor(item));
+                      setEditQuestion(item.question);
                       setEditValue(item.answer);
                     }}
                   >
@@ -320,8 +341,8 @@ export function AnswerLibrary({
               </div>
             </article>
           ))}
-          {found.length > 40 && (
-            <p>Showing the first 40 results. Narrow your search to see more.</p>
+          {found.length > 0 && (
+            <Pagination {...pagination.props} itemLabel="answer" itemLabelPlural="answers" />
           )}
         </div>
       )}

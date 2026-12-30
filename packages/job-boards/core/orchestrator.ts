@@ -64,6 +64,7 @@ export async function automateCurrentStep(
     const current: JobSiteStepContext = {
       page: context.page,
       profile: context.profile,
+      applicationPreference: context.applicationPreference,
       directory: context.directory,
       pendingResume: outcome.pendingResume,
       resumeFile: outcome.resumeFile,

@@ -16,6 +16,16 @@ checkout is mounted at `/app`; dependencies and workspace build outputs stay in
 container-managed volumes. Startup refreshes npm workspace links offline before
 building the JavaScript packages. Vite watches the API and frontend source.
 
+## Live frontend updates
+
+Keep `npm run dev` running and run `git pull` in the same checkout from another
+terminal. React, TypeScript and CSS changes in the frontend source are detected
+by Vite through the bind mount, using 300 ms filesystem polling in Docker.
+Vite applies hot module replacement or reloads the browser when necessary.
+No image rebuild or container restart is needed for ordinary frontend edits.
+Dependency changes and changes to prebuilt workspace packages may require a
+restart. The image-based Compose configuration does not provide live updates.
+
 The API image includes Node 22, Playwright Chromium, Xvfb/noVNC, Python 3.14.10,
 and the installed `resume-ocr` package. `packages/resume-api/requirements.txt` pins
 its version. A separate build stage creates a wheel, installs locked dependencies,

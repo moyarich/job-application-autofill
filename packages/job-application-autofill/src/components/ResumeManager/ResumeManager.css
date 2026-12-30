@@ -227,3 +227,24 @@
   color: #42516a;
   font-weight: 650;
 }
+
+
+.resume-management-row > .association-editor {
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+}
+.resume-management-row > .association-editor label {
+  max-width: 500px;
+}
+
+.resume-management button.management-icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+}

@@ -70,6 +70,7 @@ export const handleApplications: RouteHandler = async ({
       expectedAnswer,
       expectedUpdatedAt,
       answer,
+      newQuestion,
     } = payload;
     if (
       typeof applicationId !== "string" ||
@@ -92,6 +93,8 @@ export const handleApplications: RouteHandler = async ({
         ),
       );
     if (typeof answer !== "string") throw new Error("Answer is required.");
+    if (newQuestion !== undefined && typeof newQuestion !== "string")
+      throw new Error("Invalid question.");
     return reply(
       200,
       store.updateApplicationAnswer(
@@ -101,6 +104,7 @@ export const handleApplications: RouteHandler = async ({
         expectedAnswer,
         expectedUpdatedAt,
         answer,
+        newQuestion,
       ),
     );
   }

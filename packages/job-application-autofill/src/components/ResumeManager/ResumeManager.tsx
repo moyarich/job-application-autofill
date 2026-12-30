@@ -1,3 +1,5 @@
+import { Pagination } from "../Pagination/Pagination";
+import { useListPagination } from "../../hooks/useListPagination";
 import type { ResumeLibraryData } from "../../types/feature-props";
 import {
   resumeExportFormats,
@@ -13,9 +15,9 @@ import {
   X,
   Search,
   Files,
-  Link2,
-} from "lucide-react";
+  Link2, Eye } from "lucide-react";
 
+import { changeResumeContact } from "../../api/client";
 import "./ResumeManager.css";
 
 type FormMode = { action: "new" | "copy" | "rename"; resumeId?: string };
@@ -27,6 +29,8 @@ export function ResumeManager({
 }) {
   const {
     resumeVersions,
+    activeProfileId,
+    flushPending,
     contacts,
     activeResumeId,
     createResume,
@@ -37,10 +41,26 @@ export function ResumeManager({
     applicationId,
   } = controller;
   const locked = Boolean(applicationId);
+  const [association, setAssociation] = useState<{ resumeId: string; contactId: string } | null>(null);
+  async function saveAssociation(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!association || locked) return;
+    setPending(true);
+    setError("");
+    try {
+      await flushPending();
+      await changeResumeContact(activeProfileId, association.resumeId, association.contactId || null);
+      window.location.reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not change contact.");
+      setPending(false);
+    }
+  }
   const [search, setSearch] = useState("");
   const visibleResumes = resumeVersions.filter((resume) =>
     resume.name.toLowerCase().includes(search.toLowerCase()),
   );
+  const pagination = useListPagination(visibleResumes);
   const [form, setForm] = useState<FormMode | null>(null);
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
@@ -48,6 +68,7 @@ export function ResumeManager({
 
   function showForm(action: FormMode["action"], resumeId?: string) {
     const source = resumeVersions.find((item) => item.id === resumeId);
+    setAssociation(null);
     setForm({ action, resumeId });
     setName(
       action === "new"
@@ -149,7 +170,10 @@ export function ResumeManager({
             aria-label="Search resumes"
             placeholder="Search your resumes…"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              pagination.reset();
+            }}
           />
         </label>
         <span>
@@ -158,7 +182,7 @@ export function ResumeManager({
         </span>
       </div>
       <div className="resume-management-list">
-        {visibleResumes.map((resume) => {
+        {pagination.rows.map((resume) => {
           const linked = contacts.find(
             (contact) => contact.id === resume.contactId,
           );
@@ -192,37 +216,49 @@ export function ResumeManager({
                 </small>
               </div>
               <div className="resume-management-actions">
-                <button
-                  className="secondary"
+                <button aria-label="View" title="View"
+                  className="secondary management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   onClick={() => void openResume(resume.id, "view")}
                 >
-                  View
+                  <Eye size={16} aria-hidden="true" />
                 </button>
-                <button
-                  className={selected ? "secondary" : "primary"}
+                <button aria-label="Edit" title="Edit"
+                  className={selected ? "secondary management-icon-action" : "primary management-icon-action"}
                   type="button"
                   disabled={locked || pending}
                   onClick={() => void openResume(resume.id)}
                 >
-                  <FilePenLine size={14} /> Edit
+                  <FilePenLine size={16} aria-hidden="true" />
                 </button>
-                <button
-                  className="secondary"
+                <button aria-label="Change contact" title="Change contact"
+                  className="secondary management-icon-action"
+                  type="button"
+                  disabled={locked || pending}
+                  onClick={() => {
+                    setForm(null);
+                    setError("");
+                    setAssociation({ resumeId: resume.id, contactId: resume.contactId ?? "" });
+                  }}
+                >
+                  <Link2 size={16} aria-hidden="true" />
+                </button>
+                <button aria-label="Copy" title="Copy"
+                  className="secondary management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   onClick={() => showForm("copy", resume.id)}
                 >
-                  <Copy size={14} /> Copy
+                  <Copy size={16} aria-hidden="true" />
                 </button>
-                <button
-                  className="secondary"
+                <button aria-label="Rename" title="Rename"
+                  className="secondary management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   onClick={() => showForm("rename", resume.id)}
                 >
-                  <Pencil size={14} /> Rename
+                  <Pencil size={16} aria-hidden="true" />
                 </button>
                 <select
                   aria-label={"Export " + resume.name}
@@ -244,20 +280,43 @@ export function ResumeManager({
                     </option>
                   ))}
                 </select>
-                <button
-                  className="secondary resume-management-delete"
+                <button aria-label="Delete resume"
+                  className="secondary resume-management-delete management-icon-action"
                   type="button"
                   disabled={locked || pending}
                   title="Delete resume"
                   onClick={() => void deleteRow(resume.id, resume.name)}
                 >
-                  <Trash2 size={14} /> Delete
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
               </div>
+      {association?.resumeId === resume.id && (
+        <form className="resume-management-form association-editor" onSubmit={saveAssociation}>
+          <div className="resume-management-form-heading">
+            <h3>Change contact · {resume.name}</h3>
+            <button type="button" className="secondary" aria-label="Cancel association changes" disabled={pending} onClick={() => setAssociation(null)}><X size={16} /></button>
+          </div>
+          <p>Current contact: {linked?.name ?? "No saved contact"}. Choose a new contact or unlink this resume.</p>
+          <label>
+            Associated contact
+            <select value={association.contactId} disabled={pending} onChange={(event) => setAssociation({ ...association, contactId: event.target.value })}>
+              <option value="">Draft — no saved contact</option>
+              {contacts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={pending}>{pending ? "Saving…" : "Save association"}</button>
+            <button type="button" className="secondary" disabled={pending} onClick={() => setAssociation(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
             </article>
           );
         })}
       </div>
+      {visibleResumes.length > 0 && (
+        <Pagination {...pagination.props} itemLabel="resume" itemLabelPlural="resumes" />
+      )}
       {!visibleResumes.length && (
         <div className="resume-library-empty">
           <Search size={25} />

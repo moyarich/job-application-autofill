@@ -1,146 +1,50 @@
-import { getDefaultRegistry } from "@rjsf/core";
-import ShadcnForm from "@rjsf/shadcn";
-import type {
-  ObjectFieldTemplateProps,
-  RJSFSchema,
-  UiSchema,
-} from "@rjsf/utils";
-import validator from "@rjsf/validator-ajv8";
-import traverse from "json-schema-traverse";
+import { SchemaForm } from "../SchemaForm/SchemaForm";
+import { Pagination } from "../Pagination/Pagination";
+import { useListPagination } from "../../hooks/useListPagination";
+import type { RJSFSchema, UiSchema } from "@rjsf/utils";
+import type { IChangeEvent } from "@rjsf/core";
+import { customizeValidator } from "@rjsf/validator-ajv8";
 import {
-  Banknote,
-  BriefcaseBusiness,
-  CalendarDays,
-  ChevronDown,
   Eye,
-  Globe,
   Pencil,
   Plus,
   Save,
   Trash2,
 } from "lucide-react";
-import { PreferenceInputs } from "./PreferenceInputs";
 import { useEffect, useId, useMemo, useState } from "react";
 import { FloatingDialog } from "../FloatingDialog/FloatingDialog";
 import {
-  preferenceFields,
   preferenceRequest,
   type ApplicationPreference,
   type BoardPreferenceSchema,
-  type GeneralPreferenceData,
   type PreferenceData,
   type PreferenceSelection,
 } from "../../api/application-preferences";
 import "./ApplicationPreferences.css";
 
-const { SelectWidget, CheckboxesWidget } = getDefaultRegistry().widgets;
-const boardWidgets = { SelectWidget, CheckboxesWidget };
+// RJSF expands form-data types recursively; keep its generic shallow while
+// retaining the recursive JSON contract at the persistence boundary.
+type PreferenceFormData = Record<string, unknown>;
 
-const preferenceSections = [
-  {
-    title: "Employment eligibility",
-    icon: Globe,
-    fields: ["country", "workAuthorization", "sponsorship"],
-  },
-  {
-    title: "Salary expectations",
-    icon: Banknote,
-    fields: [
-      "salaryMinimum",
-      "salaryMaximum",
-      "currency",
-      "salaryPeriod",
-      "salary",
-    ],
-  },
-  {
-    title: "Availability",
-    icon: CalendarDays,
-    fields: [
-      "availabilityType",
-      "startDate",
-      "noticePeriod",
-      "noticeUnit",
-      "availability",
-    ],
-  },
-  {
-    title: "Work preferences",
-    icon: BriefcaseBusiness,
-    fields: ["workArrangement", "employmentType", "relocation", "travel"],
-  },
-];
+const validator = customizeValidator<PreferenceFormData>({ ajvOptionsOverrides: { keywords: [{ keyword: "x-autofill", valid: true }, { keyword: "x-ui", valid: true }] } });
 
-const groupedFields = new Set(
-  preferenceSections.flatMap(({ fields }) => fields),
-);
 
-function PreferenceSections({ properties }: ObjectFieldTemplateProps) {
-  function renderField({
-    name,
-    content,
-    hidden,
-  }: ObjectFieldTemplateProps["properties"][number]) {
-    return (
-      <div
-        className="preference-schema-field"
-        data-field={name}
-        key={name}
-        hidden={hidden}
-      >
-        {content}
-      </div>
-    );
-  }
-  return (
-    <div className="preference-schema-sections">
-      {preferenceSections.map(({ title, icon: Icon, fields }) => {
-        const section = fields.flatMap((name) =>
-          properties.filter((property) => property.name === name),
-        );
-        return (
-          section.length > 0 && (
-            <fieldset className="preference-schema-section" key={title}>
-              <legend>
-                <Icon size={17} aria-hidden="true" />
-                {title}
-              </legend>
-              <div className="preference-schema-grid">
-                {section.map(renderField)}
-              </div>
-            </fieldset>
-          )
-        );
-      })}
-      {properties
-        .filter(({ name }) => !groupedFields.has(name))
-        .map(renderField)}
-    </div>
-  );
-}
-
-const boardTemplates = { ObjectFieldTemplate: PreferenceSections };
+type SchemaPresentation = {
+  groups?: { title: string; fields: string[] }[];
+  widget?: string;
+};
 
 function boardUiSchema(schema: RJSFSchema): UiSchema {
-  const ui: UiSchema = { "ui:submitButtonOptions": { norender: true } };
-  traverse(
-    schema,
-    (node, _pointer, _root, parent, keyword, _parentSchema, key) => {
-      if (parent !== "" || keyword !== "properties") return;
-      const field = node as RJSFSchema;
-      if (field.enum) ui[String(key)] = { "ui:placeholder": "Not specified" };
-      if (field.type === "array" && field.uniqueItems)
-        ui[String(key)] = { "ui:widget": "checkboxes" };
-      if (key === "salary" || key === "availability")
-        ui[String(key)] = {
-          "ui:widget": "textarea",
-          "ui:options": { rows: 2 },
-        };
-      if (key === "currency") ui.currency = { "ui:placeholder": "USD" };
-      if (field.type === "number")
-        ui[String(key)] = { "ui:options": { step: "any" } };
-    },
-  );
+  const presentation = (schema as RJSFSchema & { "x-ui"?: SchemaPresentation })["x-ui"];
+  const ui: UiSchema = { "ui:options": { groups: presentation?.groups ?? [] } };
+  if (schema.enum) ui["ui:placeholder"] = "Not specified";
+  if (schema.type === "array" && schema.uniqueItems && schema.items && !Array.isArray(schema.items) && typeof schema.items === "object" && schema.items.enum)
+    ui["ui:widget"] = "checkboxes";
+  if (schema.type === "number") ui["ui:options"] = { ...ui["ui:options"], step: "any" };
+  if (presentation?.widget) ui["ui:widget"] = presentation.widget;
+  for (const [key, field] of Object.entries(schema.properties ?? {})) {
+    if (typeof field === "object") ui[key] = boardUiSchema(field);
+  }
   return ui;
 }
 
@@ -158,7 +62,7 @@ function PreferenceDetails({
           typeof field === "object" ? (field.title ?? key) : key,
         ],
       )
-    : Object.entries(preferenceFields);
+    : Object.keys(preference.data).map((key) => [key, key]);
   return (
     <dl className="preference-details">
       {labels.map(([key, label]) => {
@@ -167,10 +71,7 @@ function PreferenceDetails({
           <div key={key}>
             <dt>{label}</dt>
             <dd>
-              {value === 0
-                ? 0
-                : (Array.isArray(value) ? value.join(", ") : value) ||
-                  "Not specified"}
+              {value === undefined || value === null ? "Not specified" : typeof value === "object" ? JSON.stringify(value) : String(value)}
             </dd>
           </div>
         );
@@ -203,13 +104,19 @@ function PreferenceEditor({
     (entry) => entry.jobBoard === jobBoard,
   )?.schema;
   const uiSchema = useMemo(
-    () => boardSchema && boardUiSchema(boardSchema),
+    () => boardSchema && { ...boardUiSchema(boardSchema), "ui:submitButtonOptions": { norender: true } },
     [boardSchema],
   );
   const [drafts, setDrafts] = useState<Record<string, PreferenceData>>({
     [jobBoard ?? ""]: preference?.data ?? {},
   });
-  const data = drafts[jobBoard ?? ""] ?? {};
+  const data: PreferenceData = drafts[jobBoard ?? ""] ?? {};
+  const onFormChange = (event: IChangeEvent<PreferenceFormData>) => {
+    setData((event.formData ?? {}) as PreferenceData);
+  };
+  const onFormSubmit = (event: IChangeEvent<PreferenceFormData>) => {
+    void save((event.formData ?? {}) as PreferenceData);
+  };
   function setData(value: PreferenceData) {
     setDrafts((current) => ({ ...current, [jobBoard ?? ""]: value }));
   }
@@ -263,7 +170,7 @@ function PreferenceEditor({
             type="submit"
             form={formId}
             className="primary"
-            disabled={busy}
+            disabled={busy || !boardSchema}
           >
             <Save size={16} aria-hidden="true" />
             {busy ? "Saving…" : "Save preference"}
@@ -294,7 +201,7 @@ function PreferenceEditor({
                   setJobBoard(event.target.value || null);
                 }}
               >
-                <option value="">All job boards</option>
+                <option value="">Choose a job board</option>
                 {schemas
                   .filter(
                     (entry) =>
@@ -320,36 +227,21 @@ function PreferenceEditor({
           </label>
         </fieldset>
         {boardSchema ? (
-          <ShadcnForm
+          <SchemaForm<PreferenceFormData>
             key={jobBoard}
             id={formId}
-            className={`preference-schema-fields preference-schema-${jobBoard}`}
             idPrefix={formId}
+            idSeparator="__"
             schema={boardSchema}
             uiSchema={uiSchema}
-            widgets={boardWidgets}
-            templates={boardTemplates}
             validator={validator}
             formData={data}
             disabled={busy}
-            onChange={({ formData }) => setData(formData ?? {})}
-            onSubmit={({ formData }) => void save(formData ?? {})}
+            onChange={onFormChange}
+            onSubmit={onFormSubmit}
           />
         ) : (
-          <form
-            id={formId}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save(data);
-            }}
-          >
-            <fieldset disabled={busy}>
-              <PreferenceInputs
-                data={data as GeneralPreferenceData}
-                onChange={setData}
-              />
-            </fieldset>
-          </form>
+          <p role="status">Choose a supported job board to load its preference schema.</p>
         )}
         {error && <p role="alert">{error}</p>}
       </div>
@@ -371,8 +263,9 @@ export function ApplicationPreferences({
   const [editing, setEditing] = useState<
     ApplicationPreference | null | undefined
   >(undefined);
-  const [viewing, setViewing] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [viewing, setViewing] = useState<ApplicationPreference | null>(null);
+  const [deleting, setDeleting] = useState<ApplicationPreference | null>(null);
+  const pagination = useListPagination(preferences);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const selectionPath = `applications/${applicationId}/preference`;
@@ -393,7 +286,7 @@ export function ApplicationPreferences({
     setPreferences(
       selection
         ? list.preferences.filter(
-            (item) => !item.jobBoard || item.jobBoard === selection.jobBoard,
+            (item) => item.jobBoard !== null && item.jobBoard === selection.jobBoard,
           )
         : list.preferences,
     );
@@ -420,12 +313,7 @@ export function ApplicationPreferences({
   const defaultPreference =
     preferences.find(
       (item) => item.isDefault && item.jobBoard === applicationBoard,
-    ) ?? preferences.find((item) => item.isDefault && !item.jobBoard);
-  const selected =
-    preferences.find((item) => item.id === selectedId) ?? defaultPreference;
-  const selectedSchema = schemas.find(
-    (entry) => entry.jobBoard === selected?.jobBoard,
-  );
+    );
   async function choose(id: string) {
     setBusy(true);
     setError("");
@@ -446,122 +334,65 @@ export function ApplicationPreferences({
       className="panel application-preferences"
       aria-label="Application preferences"
     >
-      <h2>Application preferences</h2>
-      {error && <p role="alert">{error}</p>}
-      <div className="preference-toolbar">
-        <label>
-          Saved preference
-          <span className="preference-select">
-            <select
-              disabled={busy}
-              value={selectedId ?? ""}
-              onChange={(event) => void choose(event.target.value)}
-            >
-              <option value="">
-                Use default
-                {defaultPreference ? " — " + defaultPreference.name : ""}
-              </option>
-              {preferences.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                  {item.jobBoard
-                    ? " · " +
-                      schemas.find((entry) => entry.jobBoard === item.jobBoard)
-                        ?.label
-                    : ""}
-                  {item.isDefault ? " (default)" : ""}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={16} aria-hidden="true" />
-          </span>
-        </label>
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => setEditing(null)}
-        >
-          <Plus size={16} aria-hidden="true" />
-          New preference
+      <div className="panel-title horizontal">
+        <h2>Application preferences</h2>
+        <button type="button" className="primary" disabled={busy || applicationBoard === null} onClick={() => setEditing(null)}>
+          <Plus size={16} aria-hidden="true" /> New preference
         </button>
-        {selected && (
-          <>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => setViewing(true)}
-            >
-              <Eye size={16} aria-hidden="true" />
-              View selected data
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => setEditing(selected)}
-            >
-              <Pencil size={16} aria-hidden="true" />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => setDeleting(true)}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              Delete
-            </button>
-          </>
-        )}
       </div>
-      {selected ? (
-        <>
-          <h3>
-            {selected.name}
-            {selectedSchema ? " · " + selectedSchema.label : ""}
-            {selected.isDefault ? " · Default" : ""}
-          </h3>
-          <PreferenceDetails
-            preference={selected}
-            boardSchema={selectedSchema}
-          />
-        </>
-      ) : (
-        !busy && (
-          <p>Create a preference to save reusable application details.</p>
-        )
+      {error && <p role="alert">{error}</p>}
+      {applicationId && (
+        <button type="button" className="secondary" disabled={busy || selectedId === null} onClick={() => void choose("")}>
+          Use default{defaultPreference ? " — " + defaultPreference.name : ""}
+        </button>
       )}
+      <div className="preference-list">
+        {pagination.rows.map((item) => {
+          const schema = schemas.find((entry) => entry.jobBoard === item.jobBoard);
+          const active = Boolean(applicationId && (selectedId ?? defaultPreference?.id) === item.id);
+          return (
+            <article className="preference-record" key={item.id}>
+              <div className="preference-record-details">
+                <strong>{item.name}</strong>
+                <span>{schema?.label ?? item.jobBoard ?? "Unsupported job board"}{item.isDefault ? " · Default" : ""}{active ? " · In use" : ""}</span>
+              </div>
+              <div className="preference-record-actions">
+                {applicationId && <button type="button" className="secondary" disabled={busy || active || !schema} onClick={() => void choose(item.id)}>{active ? "In use" : "Use preference"}</button>}
+                <button type="button" className="secondary management-icon-action" title="View preference" aria-label={"View " + item.name} disabled={busy} onClick={() => setViewing(item)}><Eye size={16} aria-hidden="true" /></button>
+                <button type="button" className="secondary management-icon-action" title="Edit preference" aria-label={"Edit " + item.name} disabled={busy || !schema} onClick={() => setEditing(item)}><Pencil size={16} aria-hidden="true" /></button>
+                <button type="button" className="secondary management-icon-action" title="Delete preference" aria-label={"Delete " + item.name} disabled={busy} onClick={() => setDeleting(item)}><Trash2 size={16} aria-hidden="true" /></button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {!busy && !preferences.length && <p>No saved preferences yet.</p>}
+      {preferences.length > 0 && <Pagination {...pagination.props} itemLabel="preference" itemLabelPlural="preferences" />}
       {editing !== undefined && (
         <PreferenceEditor
           profileId={profileId}
           preference={editing}
           schemas={schemas}
           applicationBoard={applicationBoard}
-          onSaved={async (saved) => {
-            await load();
-            if (!applicationId && saved.jobBoard) setSelectedId(saved.id);
-          }}
+          onSaved={async () => { await load(); }}
           onClose={() => setEditing(undefined)}
         />
       )}
-      {viewing && selected && (
-        <FloatingDialog title={selected.name} onClose={() => setViewing(false)}>
+      {viewing && (
+        <FloatingDialog title={viewing.name} onClose={() => setViewing(null)}>
           <PreferenceDetails
-            preference={selected}
-            boardSchema={selectedSchema}
+            preference={viewing}
+            boardSchema={schemas.find((entry) => entry.jobBoard === viewing.jobBoard)}
           />
         </FloatingDialog>
       )}
-      {deleting && selected && (
+      {deleting && (
         <FloatingDialog
           title="Delete application preference"
-          onClose={() => setDeleting(false)}
+          onClose={() => setDeleting(null)}
         >
           <p>
-            Delete “{selected.name}”? Applications using this preference will
+            Delete “{deleting.name}”? Applications using this preference will
             use the default. If you delete the default, another saved preference
             becomes the default.
           </p>
@@ -575,12 +406,12 @@ export function ApplicationPreferences({
               try {
                 await preferenceRequest(
                   profileId,
-                  "application-preferences/" + selected.id,
+                  "application-preferences/" + deleting.id,
                   "DELETE",
-                  { revision: selected.revision },
+                  { revision: deleting.revision },
                 );
                 await load();
-                setDeleting(false);
+                setDeleting(null);
               } catch (err) {
                 setError(String(err));
               } finally {
@@ -594,7 +425,7 @@ export function ApplicationPreferences({
             type="button"
             className="secondary"
             disabled={busy}
-            onClick={() => setDeleting(false)}
+            onClick={() => setDeleting(null)}
           >
             Cancel
           </button>

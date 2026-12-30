@@ -38,6 +38,7 @@ type ApplicationSession = {
   filled: string[];
   missing: string[];
   profile: Resume;
+  applicationPreference?: import("./types.ts").JobSiteStepContext["applicationPreference"];
   pendingResume: ResumeAttachment | null;
   resumeFile?: string;
   resumeUploadUrls?: string[];
@@ -55,6 +56,7 @@ type ApplicationPreparation = {
   jobId: string;
   profileId?: string;
   profile: Resume;
+  applicationPreference?: import("./types.ts").JobSiteStepContext["applicationPreference"];
   resume?: ResumeAttachment;
   launchBrowser?: () => Promise<Browser>;
   accountSetupRequired?: boolean;
@@ -157,6 +159,7 @@ async function populateSession(session: ApplicationSession) {
     {
       page: session.page,
       profile: session.profile,
+      applicationPreference: session.applicationPreference,
       expectedHost: new URL(session.url).hostname,
       directory: session.directory,
       pendingResume: session.pendingResume,
@@ -213,6 +216,7 @@ export async function getApplicationMenu(id: string) {
     {
       page: session.page,
       profile: session.profile,
+      applicationPreference: session.applicationPreference,
       expectedHost: new URL(session.url).hostname,
       directory: session.directory,
       pendingResume: session.pendingResume,
@@ -250,6 +254,7 @@ async function runApplicationMenuItemInternal(id: string, itemId: string) {
     {
       page: session.page,
       profile: session.profile,
+      applicationPreference: session.applicationPreference,
       expectedHost: new URL(session.url).hostname,
       directory: session.directory,
       pendingResume: session.pendingResume,
@@ -462,6 +467,7 @@ export async function prepareApplication({
   jobId,
   profileId = "00000000-0000-4000-8000-000000000001",
   profile,
+  applicationPreference,
   resume,
   launchBrowser = () =>
     chromium.launch({ headless: process.env.HEADLESS === "true" }),
@@ -510,6 +516,7 @@ export async function prepareApplication({
       filled: [],
       missing: [],
       profile: resumeToPlainText(profile),
+      applicationPreference,
       pendingResume: resume ?? null,
       ats: adapter?.id || "unknown",
       questions: [],

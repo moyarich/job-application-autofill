@@ -4,9 +4,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   BriefcaseBusiness,
-  FileText,
   LoaderCircle,
-  MapPin,
 } from "lucide-react";
 
 import { type ApplicationBrowserHandle } from "./ApplicationBrowser";
@@ -17,7 +15,6 @@ import { useApplicationAnswers } from "../../hooks/useApplicationAnswers";
 import { SavedAnswers } from "./SavedAnswers";
 import { ActiveSessionView, withQuery } from "./ActiveSessionView";
 import { routes } from "../../routes";
-import { ResumeVersion } from "../../types/api-types";
 import { ApplicationStart } from "./ApplicationStart";
 import { JobApplication } from "../../types/job-application";
 /* -------------------------------------------------------------------------
@@ -50,14 +47,11 @@ function getEmployerHost(...urls: Array<string | undefined>): string {
 
 function ApplicationHeading({
   job,
-  resume,
   backHref,
 }: {
   job?: JobApplication;
-  resume?: ResumeVersion;
   backHref: string;
 }) {
-  const details = job?.details;
 
   return (
     <header className="application-page-heading">
@@ -78,22 +72,6 @@ function ApplicationHeading({
       </div>
 
       <div className="application-context">
-        {details?.location && (
-          <span>
-            <MapPin size={14} aria-hidden="true" />
-            {details.location}
-          </span>
-        )}
-        {details?.requisitionId && <span>{details.requisitionId}</span>}
-        {details?.salary && (
-          <span className="job-salary">{details.salary}</span>
-        )}
-        {resume && (
-          <span>
-            <FileText size={14} aria-hidden="true" />
-            {resume.name}
-          </span>
-        )}
         {job?.url && (
           <a href={job.url} target="_blank" rel="noopener noreferrer">
             View job posting <ArrowUpRight size={14} />
@@ -152,9 +130,6 @@ export function ApplicationReview({
   }, [session?.id, session?.state, session?.running, applyBusy]);
 
   const job = jobs.find((item) => item.id === applicationId);
-  const selectedResume = resumeVersions.find(
-    (item) => item.id === job?.resumeId,
-  );
   const employerHost = getEmployerHost(session?.url, job?.url);
   const applicationsHref = withQuery(routes.applications, {
     profile: activeProfileId,
@@ -166,31 +141,7 @@ export function ApplicationReview({
       {applicationId && (
         <ApplicationHeading
           job={job}
-          resume={selectedResume}
           backHref={applicationsHref}
-        />
-      )}
-
-      {applicationId && job && (
-        <ApplicationPreferences
-          key={activeProfileId + applicationId}
-          profileId={activeProfileId}
-          applicationId={applicationId}
-        />
-      )}
-
-      {job?.details?.description && (
-        <details className="application-job-description">
-          <summary>About this role</summary>
-          <JobDescription content={job.details.description} />
-        </details>
-      )}
-
-      {!session && (
-        <SavedAnswers
-          answers={answers.savedAnswers}
-          label="Saved screening responses"
-          className="panel saved-application-answers"
         />
       )}
 
@@ -222,6 +173,28 @@ export function ApplicationReview({
             )}
           </section>
         </div>
+      )}
+      {applicationId && job && (
+        <details className="application-support">
+          <summary>Application settings and preferences</summary>
+          <ApplicationPreferences
+            key={activeProfileId + applicationId}
+            profileId={activeProfileId}
+            applicationId={applicationId}
+          />
+        </details>
+      )}
+      {job?.details?.description && (
+        <details className="application-support">
+          <summary>Job description</summary>
+          <JobDescription content={job.details.description} />
+        </details>
+      )}
+      {!session && answers.savedAnswers && (
+        <details className="application-support">
+          <summary>Saved screening responses</summary>
+          <SavedAnswers answers={answers.savedAnswers} label="Saved screening responses" className="saved-application-answers" />
+        </details>
       )}
     </>
   );

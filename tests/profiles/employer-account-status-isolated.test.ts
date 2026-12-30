@@ -39,3 +39,27 @@ test("employer account setup status is isolated across people and tenant keys", 
     db.close();
   }
 });
+
+test("stale employer account edits cannot overwrite a newer status", () => {
+  const db = openStore(":memory:");
+  try {
+    const person = db.createProfile("Alice");
+    const identity = {
+      provider: "workday",
+      employerKey: "acme.example.com",
+      employerName: "Acme",
+      host: "acme.example.com",
+    };
+    const original = db.getOrCreateEmployerAccount(person.id, identity);
+    const updated = db.setEmployerAccountStatus(
+      person.id, identity.provider, identity.employerKey, "ready", original.updatedAt,
+    );
+    expect(updated.updatedAt).not.toBe(original.updatedAt);
+    expect(() => db.setEmployerAccountStatus(
+      person.id, identity.provider, identity.employerKey, "setup_required", original.updatedAt,
+    )).toThrow(/changed/i);
+    expect(db.listAccounts(person.id)[0].status).toBe("ready");
+  } finally {
+    db.close();
+  }
+});

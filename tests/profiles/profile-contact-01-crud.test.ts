@@ -171,3 +171,25 @@ test("contacts with only some address fields still produce valid resume snapshot
     db.close();
   }
 });
+
+test("stale contact edits and invalid names leave persisted details unchanged", () => {
+  const db = openStore(":memory:");
+  try {
+    const original = db.createContact(DEFAULT_PROFILE_ID, sample.contact, "Personal");
+    const { id, profileId, name, isDefault, ...contact } = original;
+    const expected = JSON.stringify({ name, contact });
+    const updated = db.updateContactRecord(
+      profileId, id, { ...contact, email: "new@example.com" }, "Work", expected,
+    );
+    expect(() => db.updateContactRecord(
+      profileId, id, contact, "Old", expected,
+    )).toThrow(/changed/i);
+    expect(() => db.updateContactRecord(
+      profileId, id, contact, "",
+    )).toThrow(/name/i);
+    expect(db.listContacts(profileId)[0]).toEqual(updated);
+    expect(isDefault).toBeTruthy();
+  } finally {
+    db.close();
+  }
+});

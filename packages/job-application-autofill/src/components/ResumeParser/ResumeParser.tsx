@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -8,6 +8,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { getLlmStatus, controlLlm } from "../../api/llm";
 import type { ResumeParserChoice } from "../../api/resumes";
 import type { ResumeImportData } from "../../types/feature-props";
 import "./ResumeParser.css";
@@ -29,6 +30,31 @@ export function ResumeParser({ controller }: { controller: ResumeImportData }) {
     pendingImport,
   } = controller;
   const [parser, setParser] = useState<ResumeParserChoice>("standard");
+  const [qwenAction, setQwenAction] = useState(false);
+  const [qwen, setQwen] = useState<{ status: string; busy: boolean }>({ status: "checking", busy: false });
+  useEffect(() => {
+    if (parser !== "qwen") return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const controller = new AbortController();
+    setQwen({ status: "checking", busy: false });
+    async function check() {
+      try {
+        const status = await getLlmStatus(controller.signal);
+        if (active) setQwen(status);
+      } catch {
+        if (active) setQwen({ status: "offline", busy: false });
+      } finally {
+        if (active) timer = setTimeout(check, 3000);
+      }
+    }
+    void check();
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [parser]);
   const [dragging, setDragging] = useState(false);
   const selected = controller.resumeVersions.find(
     (item) => item.id === controller.activeResumeId,
@@ -196,11 +222,37 @@ export function ResumeParser({ controller }: { controller: ResumeImportData }) {
               <option value="qwen">Local AI (Qwen)</option>
             </select>
           </label>
+          {parser === "qwen" && (
+            <p className="import-helper" role="status">
+              {qwen.status === "ready"
+                ? qwen.busy ? "Qwen is processing a request." : "Qwen is ready."
+                : qwen.status === "checking" ? "Checking Qwen availability…"
+                : qwen.status === "loading" ? "Qwen is loading the model…"
+                : qwen.status === "stopped" ? "Qwen is stopped."
+                : qwen.status === "failed" ? "Qwen failed to load. Retry or check the service logs."
+                : "Qwen service is unavailable."}
+            </p>
+          )}
+          {parser === "qwen" && ["stopped", "failed", "ready"].includes(qwen.status) && (
+            <button type="button" className="secondary" disabled={qwenAction || qwen.busy || parseBusy}
+              onClick={async () => {
+                setQwenAction(true);
+                try {
+                  setQwen(await controlLlm(qwen.status === "ready" ? "stop" : "start"));
+                } catch (error) {
+                  setMessage(error instanceof Error ? error.message : "Qwen control failed.");
+                } finally {
+                  setQwenAction(false);
+                }
+              }}>
+              {qwen.status === "ready" ? "Stop Qwen" : "Start Qwen"}
+            </button>
+          )}
           {!pendingImport && (
             <button
               className="primary parser-button"
               type="button"
-              disabled={parseBusy || !resume}
+              disabled={parseBusy || !resume || (parser === "qwen" && (qwen.status !== "ready" || qwen.busy))}
               onClick={() => parseResume(parser)}
             >
               {parseBusy ? (

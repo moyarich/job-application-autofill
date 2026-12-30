@@ -11,6 +11,26 @@ export const handleEmployerAccounts: RouteHandler = async ({
 }) => {
   if (req.method === "GET" && url.pathname === "/api/employer-accounts")
     return reply(200, { accounts: store.listAccounts(profileId) });
+  if (req.method === "PATCH" && url.pathname === "/api/employer-accounts") {
+    const payload = record(await req.readJson());
+    if (
+      typeof payload.provider !== "string" ||
+      typeof payload.employerKey !== "string" ||
+      typeof payload.expectedUpdatedAt !== "string" ||
+      (payload.status !== "ready" && payload.status !== "setup_required")
+    )
+      throw new Error("Invalid employer account update.");
+    return reply(
+      200,
+      store.setEmployerAccountStatus(
+        profileId,
+        payload.provider,
+        payload.employerKey,
+        payload.status,
+        payload.expectedUpdatedAt,
+      ),
+    );
+  }
   if (
     req.method === "POST" &&
     url.pathname === "/api/employer-accounts/status"

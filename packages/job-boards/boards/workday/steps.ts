@@ -293,7 +293,7 @@ export const workdaySteps = [
     run: async ({ page }) => ({
       filled: [],
       missing: [],
-      questions: await discoverQuestions(page).catch(() => []),
+      questions: await discoverQuestions(page),
     }),
   },
 ] satisfies readonly JobSiteStep[];

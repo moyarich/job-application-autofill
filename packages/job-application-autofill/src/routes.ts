@@ -1,3 +1,5 @@
+import { Building2, Cpu, BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, SlidersHorizontal, Plug } from "lucide-react";
+
 /** Canonical frontend paths. Define route URLs here, not in components or actions. */
 export const routes = {
   home: "/",
@@ -10,8 +12,9 @@ export const routes = {
   resumeEditor: "/resumes/edit",
   resumeView: "/resumes/view",
   resumeImport: "/resumes/import",
-  workspace: "/workspace",
   connections: "/connections",
+  employerAccounts: "/employer-accounts",
+  llmManagement: "/llm",
   applicationPreferences: "/application-preferences",
   notFound: "*",
 } as const;
@@ -24,8 +27,9 @@ export const pageRoutes = [
   routes.resumeEditor,
   routes.resumeView,
   routes.resumeImport,
-  routes.workspace,
   routes.connections,
+  routes.employerAccounts,
+  routes.llmManagement,
   routes.applicationPreferences,
 ] as const;
 
@@ -37,8 +41,9 @@ export const tabRoutes: Record<string, string> = {
   personal: routes.profile,
   contacts: routes.contacts,
   parser: routes.resumeImport,
-  workspace: routes.workspace,
   connections: routes.connections,
+  employerAccounts: routes.employerAccounts,
+  llmManagement: routes.llmManagement,
   preferences: routes.applicationPreferences,
 };
 
@@ -67,5 +72,45 @@ export function resumeSwitchPath(pathname: string): string {
     pathname === routes.resumeView ||
     pathname === routes.resumes
     ? pathname
-    : routes.workspace;
+    : routes.resumes;
 }
+
+
+/** Sidebar navigation groups using canonical route paths. */
+export const menuGroups = [
+  {
+    label: "Job search",
+    pages: [
+
+      {
+        path: routes.applications,
+        label: "Applications",
+        icon: BriefcaseBusiness,
+      },
+    ],
+  },
+  {
+    label: "Resumes",
+    pages: [
+      { path: routes.resumes, label: "Manage resumes", icon: FileText },
+      { path: routes.resumeImport, label: "Import resume", icon: FileUp },
+    ],
+  },
+  {
+    label: "Profile management",
+    pages: [
+      { path: routes.profile, label: "Profiles", icon: UserRound },
+      { path: routes.contacts, label: "Contacts", icon: ContactRound },
+
+    ],
+  },
+  {
+    label: "Configuration",
+    pages: [
+      { path: routes.applicationPreferences, label: "Application preferences", icon: SlidersHorizontal },
+      { path: routes.connections, label: "Connections", icon: Plug },
+      { path: routes.employerAccounts, label: "Employer accounts", icon: Building2 },
+      { path: routes.llmManagement, label: "LLM management", icon: Cpu },
+    ],
+  },
+] as const;

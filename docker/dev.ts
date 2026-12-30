@@ -131,8 +131,30 @@ function preflight(cmd: string, args: string[], name: string) {
     );
   }
 }
+/** Parse launcher options before performing any Docker or filesystem operations. */
+export function parseDevArgs(args: string[]) {
+  let rebuild = false;
+  let port: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--build") {
+      rebuild = true;
+    } else if (arg === "--port" || arg.startsWith("--port=")) {
+      if (port !== undefined) throw new Error("--port may only be specified once.");
+      const value = arg === "--port" ? args[++i] : arg.slice(7);
+      if (!value || !/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 65535)
+        throw new Error("--port must be an integer between 1 and 65535.");
+      port = String(Number(value));
+    } else {
+      throw new Error("Unknown argument: " + arg + ". Supported options: --build, --port <number>.");
+    }
+  }
+  return { rebuild, port };
+}
+
 export function main() {
   try {
+    const { rebuild, port } = parseDevArgs(process.argv.slice(2));
     preflight("docker", ["compose", "version"], "Docker Compose");
     preflight(
       "docker",
@@ -142,6 +164,7 @@ export function main() {
     mkdirSync(resolve(root, "sqlite-data"), { recursive: true, mode: 0o700 });
     const { generated } = setupEnv();
     const composeEnv = credentialEnvironment();
+    if (port !== undefined) composeEnv.MOYA_WEB_PORT = port;
     if (generated) {
       console.log("Created .env with a random viewer password (private file).");
     }
@@ -149,17 +172,9 @@ export function main() {
       "Starting job-application-autofill: React, API, SQLite, Chromium and noVNC via Docker Compose.",
     );
     console.log(
-      "Dashboard: http://localhost:" + (process.env.MOYA_WEB_PORT || "5173"),
+      "Dashboard: http://localhost:" + (composeEnv.MOYA_WEB_PORT || "5173"),
     );
     console.log("Browser viewer: open an application in the dashboard.");
-    const rebuild = process.argv.slice(2).includes("--build");
-    const unknown = process.argv.slice(2).filter((arg) => arg !== "--build");
-    if (unknown.length)
-      throw new Error(
-        "Unknown argument: " +
-          unknown.join(", ") +
-          ". Use npm run dev -- --build to rebuild dependencies.",
-      );
     const compose = [
       "compose",
       "-f",

@@ -14,38 +14,41 @@ it("keeps preferences reusable, defaults unique, and application choices scoped 
         id: jobId,
         company: "Render",
         role: "Engineer",
-        url: "https://example.com",
+        url: "https://jobs.ashbyhq.com/example",
         status: "saved",
         createdAt: "2026-11-18",
         notes: "",
       },
     });
     const first = store.saveApplicationPreference(owner, null, {
-      name: "US remote",
+      name: "First",
+      jobBoard: "ashby",
       isDefault: false,
-      data: { country: "US", salary: "140000" },
+      data: {},
     });
     const second = store.saveApplicationPreference(owner, null, {
-      name: "Canada",
+      name: "Second",
+      jobBoard: "ashby",
       isDefault: false,
-      data: { country: "Canada", currency: "CAD" },
+      data: {},
     });
     expect(first.isDefault).toBe(true);
     expect(store.getApplicationPreference(owner, jobId).preference?.id).toBe(
       first.id,
     );
     store.selectApplicationPreference(owner, jobId, second.id);
-    expect(
-      store.getApplicationPreference(owner, jobId).preference?.data.country,
-    ).toBe("Canada");
+    expect(store.getApplicationPreference(owner, jobId).preference?.id).toBe(
+      second.id,
+    );
     expect(
       store.listApplicationPreferences(owner).find((p) => p.id === first.id)
-        ?.data.salary,
-    ).toBe("140000");
+        ?.data,
+    ).toEqual({});
     const updated = store.saveApplicationPreference(owner, second.id, {
       ...second,
       isDefault: true,
-      data: { country: "Canada", currency: "CAD", availability: "Two weeks" },
+      name: "Updated second",
+      data: {},
     });
     expect(
       store.listApplicationPreferences(owner).filter((p) => p.isDefault),
@@ -84,27 +87,29 @@ it("validates board data and applies only the corresponding board's default", ()
     expect(
       store.listApplicationPreferenceSchemas().map(({ jobBoard }) => jobBoard),
     ).toEqual(["ashby", "greenhouse", "lever", "smart-recruiters", "workday"]);
-    const general = store.saveApplicationPreference(owner, null, {
-      name: "General",
-      isDefault: true,
-      data: { country: "USA" },
-    });
+    expect(() =>
+      store.saveApplicationPreference(owner, null, {
+        name: "General",
+        isDefault: true,
+        data: {},
+      }),
+    ).toThrow(/Choose a supported job board/);
     const ashby = store.saveApplicationPreference(owner, null, {
       name: "Ashby",
       jobBoard: "ashby",
       isDefault: false,
-      data: { salaryMinimum: 140000.5, workArrangement: ["Remote"] },
+      data: {},
     });
     const greenhouse = store.saveApplicationPreference(owner, null, {
       name: "Greenhouse",
       jobBoard: "greenhouse",
       isDefault: false,
-      data: { startDate: "2027-01-01" },
+      data: {},
     });
     expect(ashby).toMatchObject({
       jobBoard: "ashby",
       isDefault: true,
-      data: { salaryMinimum: 140000.5, workArrangement: ["Remote"] },
+      data: {},
     });
     expect(() =>
       store.saveApplicationPreference(owner, null, {
@@ -118,7 +123,7 @@ it("validates board data and applies only the corresponding board's default", ()
       name: "Workday",
       jobBoard: "workday",
       isDefault: true,
-      data: { noticePeriod: 2, noticeUnit: "Weeks" },
+      data: {},
     });
     const jobId = "e8796d4c-828e-4634-aa60-ab39bc95e241";
     store.updateJobRecord({
@@ -160,13 +165,11 @@ it("validates board data and applies only the corresponding board's default", ()
       jobBoard: "workday",
       preference: {
         id: workday.id,
-        data: { noticePeriod: 2, noticeUnit: "Weeks" },
+        data: {},
       },
     });
     store.deleteApplicationPreference(owner, ashby.id, ashby.revision);
-    expect(store.getApplicationPreference(owner, jobId).preference?.id).toBe(
-      general.id,
-    );
+    expect(store.getApplicationPreference(owner, jobId).preference).toBeNull();
     expect(
       store
         .listApplicationPreferences(owner)

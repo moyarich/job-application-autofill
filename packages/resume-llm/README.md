@@ -41,6 +41,21 @@ python -m resume_llm.server --schema packages/resume/src/resume-schema/resume.sc
 Add `--offline` to use a cached model. The service loads Qwen at startup and
 reuses it to handle requests serially. The Node API sends extracted resume text
 as `{"text":"..."}` to `POST http://127.0.0.1:4178/parse` by default and
-receives a schema-validated resume. Set `RESUME_LLM_URL` only if the API needs a
-different endpoint, such as the address of a service on a private container network.
+receives a schema-validated resume. Set `RESUME_LLM_URL` to the service **base URL** (default
+`http://127.0.0.1:4178`), such as the address of a service on a private container
+network. The Node client resolves `parse`, `health`, `start`, and `stop` beneath
+the configured base path; for example, `https://example.test/v1` resolves
+`parse` to `https://example.test/v1/parse`. New endpoints can use the same
+base URL without changing configuration.
 Bind the service to loopback or a private network because requests contain resume data.
+
+### Health and readiness
+
+```sh
+curl --fail http://127.0.0.1:4178/health
+```
+
+The endpoint returns HTTP 200 with `{"status":"ready","busy":false}` after
+model initialization. During extraction, `busy` is `true`; health requests do
+not wait for inference. Extraction requests remain serialized. Before startup
+completes or when the service is stopped, the endpoint is unreachable.

@@ -12,6 +12,7 @@ export type PageDetection = { kind: PageKind; url: string };
 export interface JobSiteStepContext {
   page: Page;
   profile: Resume;
+  applicationPreference?: { jobBoard: string; data: Record<string, unknown> };
   directory: string;
   pendingResume: { fileName: string; buffer: Buffer } | null;
   resumeFile?: string;

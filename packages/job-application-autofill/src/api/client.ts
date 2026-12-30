@@ -59,6 +59,7 @@ export async function updateProfileContact(
   contactId: string,
   name: string,
   contact: Resume["contact"],
+  expected?: string,
 ): Promise<ProfileContact> {
   const response = await fetch(
     "/api/profile-contacts/" + encodeURIComponent(contactId),
@@ -68,7 +69,7 @@ export async function updateProfileContact(
         "Content-Type": "application/json",
         ...profileHeaders(profileId),
       },
-      body: JSON.stringify({ name, contact }),
+      body: JSON.stringify({ name, contact, expected }),
     },
   );
   return decodeResponse<ProfileContact>(response, "Could not update contact.");
@@ -221,7 +222,7 @@ export async function saveResumeContent(
   resumeId: string,
   content: {
     revision: number;
-    profile: Resume;
+    profile: Resume | null;
     contactId: string | null;
   },
 ): Promise<{ revision: number }> {
@@ -236,6 +237,21 @@ export async function saveResumeContent(
     }),
     "Could not save resume content.",
   );
+}
+
+/** Change only the contact association, retaining the current resume document. */
+export async function changeResumeContact(
+  profileId: string,
+  resumeId: string,
+  contactId: string | null,
+): Promise<void> {
+  const current = await readResumeContent(profileId, resumeId);
+  if (current.contactId === contactId) return;
+  await saveResumeContent(profileId, resumeId, {
+    revision: current.revision,
+    profile: current.profile,
+    contactId,
+  });
 }
 
 export async function readJobs(profileId: string): Promise<JobList> {

@@ -1,3 +1,4 @@
+import { handleLlm } from "./llm.ts";
 import { handleConnections } from "./connections.ts";
 import { handleApplicationPreferences } from "./application-preferences.ts";
 import { handleProfiles } from "./profiles.ts";
@@ -16,6 +17,7 @@ export const routes: readonly RouteHandler[] = [
   handleContacts,
   handleResumes,
   handleJobs,
+  handleLlm,
   handleResumeProcessing,
   handleApplications,
 ];

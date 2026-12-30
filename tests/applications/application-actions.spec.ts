@@ -80,6 +80,27 @@ test("application controls are grouped and secondary actions appear in one menu"
     menu.getByRole("button", { name: /Remove Senior Engineer/ }),
   ).toBeVisible();
 
+  await menu.getByRole("button", { name: "Edit application" }).click();
+  const editForm = row.getByRole("form", { name: "Edit Senior Engineer application" });
+  await expect(editForm).toBeVisible();
+  await expect(editForm.getByRole("textbox", { name: "Company" })).toHaveValue(
+    "Cardinal Health",
+  );
+  await expect(editForm.getByRole("textbox", { name: "Role" })).toHaveValue(
+    "Senior Engineer",
+  );
+  await expect(editForm.getByRole("textbox", { name: "Job posting URL" })).toHaveValue(
+    "https://example.com/job",
+  );
+  const editBounds = await editForm.boundingBox();
+  const rowBounds = await row.boundingBox();
+  expect(editBounds).not.toBeNull();
+  expect(rowBounds).not.toBeNull();
+  expect(editBounds!.width).toBeGreaterThan(rowBounds!.width / 2);
+  await editForm.getByRole("button", { name: "Cancel" }).click();
+  await expect(editForm).toHaveCount(0);
+
+  await row.locator("summary").click();
   await menu.getByRole("button", { name: "Job description" }).click();
   await expect(row.locator(".job-description-expanded")).toContainText(
     "Build software.",

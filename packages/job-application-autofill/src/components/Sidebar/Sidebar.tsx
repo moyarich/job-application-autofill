@@ -1,57 +1,30 @@
 import { useState } from "react";
+import { useSidebarResize, MIN_WIDTH, MAX_WIDTH } from "./useSidebarResize";
 import { NavLink, useLocation } from "react-router";
 import {
   BriefcaseBusiness,
-  ContactRound,
-  FileText,
-  FileUp,
+  ChevronDown,
   Menu,
-  Plug,
-  UserRound,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from "lucide-react";
 import "./Sidebar.css";
-import { routes } from "../../routes";
+import type { LucideIcon } from "lucide-react";
 
-const menuGroups = [
-  {
-    label: "Job search",
-    pages: [
-      {
-        path: routes.applications,
-        label: "Applications",
-        icon: BriefcaseBusiness,
-      },
-    ],
-  },
-  {
-    label: "Resumes",
-    pages: [
-      { path: routes.resumes, label: "Resumes", icon: FileText },
-      { path: routes.resumeImport, label: "Import resume", icon: FileUp },
-    ],
-  },
-  {
-    label: "Profile",
-    pages: [
-      { path: routes.profile, label: "Profiles", icon: UserRound },
-      { path: routes.contacts, label: "Contacts", icon: ContactRound },
-      {
-        path: routes.applicationPreferences,
-        label: "Application preferences",
-        icon: BriefcaseBusiness,
-      },
-    ],
-  },
-  {
-    label: "Integrations",
-    pages: [{ path: routes.connections, label: "Connections", icon: Plug }],
-  },
-] as const;
+export interface SidebarProps {
+  routes: { resumes: string; resumeImport: string; resumeEditor: string; resumeView: string };
+  menuGroups: readonly {
+    label: string;
+    pages: readonly { path: string; label: string; icon: LucideIcon }[];
+  }[];
+}
 
-export function Sidebar() {
+export function Sidebar({ menuGroups, routes }: SidebarProps) {
   const location = useLocation();
+  const resize = useSidebarResize();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
   // Only profile/resume selection belongs across the application and resume pages.
   // Don't propagate unrelated route parameters to other pages.
   const currentParams = new URLSearchParams(location.search);
@@ -62,7 +35,7 @@ export function Sidebar() {
   }
   const pageSearch = pageParams.toString();
   return (
-    <aside className={menuOpen ? "sidebar sidebar-open" : "sidebar"}>
+    <aside className={`sidebar${menuOpen ? " sidebar-open" : ""}${resize.collapsed ? " sidebar-collapsed" : ""}`} style={{ width: resize.collapsed ? 56 : resize.width }}>
       <div className="sidebar-header">
         <div className="brand" aria-label="job-application-autofill">
           <span className="brand-symbol" aria-hidden="true">
@@ -72,6 +45,17 @@ export function Sidebar() {
             Job Application<span className="brand-light"> Autofill</span>
           </span>
         </div>
+        <button
+          className="sidebar-collapse"
+          type="button"
+          title={resize.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={resize.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!resize.collapsed}
+          aria-controls="sidebar-content"
+          onClick={resize.toggle}
+        >
+          {resize.collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+        </button>
         <button
           className="sidebar-toggle"
           type="button"
@@ -85,17 +69,25 @@ export function Sidebar() {
       </div>
       <div id="sidebar-content" className="sidebar-content">
         <nav className="sidebar-navigation" aria-label="Main navigation">
-          {menuGroups.map((group) => (
+          {menuGroups.map((group, index) => {
+            const active = group.pages.some(page => page.path === location.pathname || (page.path === routes.resumes && [routes.resumeEditor, routes.resumeView].some(path => path === location.pathname)));
+            const closed = closedGroups.includes(group.label) && !active;
+            return (
             <div
               className="sidebar-menu-group"
               key={group.label}
               role="group"
               aria-label={group.label}
             >
-              <span className="nav-label">{group.label}</span>
+              <button type="button" className="nav-label sidebar-group-toggle" aria-expanded={!closed} aria-controls={`sidebar-group-${index}`} onClick={() => setClosedGroups(previous => previous.includes(group.label) ? previous.filter(label => label !== group.label) : [...previous, group.label])} disabled={active}>
+                {group.label}<ChevronDown size={14} aria-hidden="true" />
+              </button>
+              <ul id={`sidebar-group-${index}`} className={`sidebar-menu-list${closed ? " sidebar-group-closed" : ""}`}>
               {group.pages.map(({ path, label, icon: Icon }) => (
+                <li key={path}>
                 <NavLink
-                  key={path}
+                  title={label}
+                  aria-label={label}
                   to={{
                     pathname: path,
                     search:
@@ -118,15 +110,30 @@ export function Sidebar() {
                   <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
                   <span>{label}</span>
                 </NavLink>
+                </li>
               ))}
+              </ul>
             </div>
-          ))}
+          );})}
         </nav>
         <div className="sidebar-bottom">
           <span className="sidebar-privacy-dot" aria-hidden="true" />
-          Your workspace is saved on this device
+          <span>Your workspace is saved on this device</span>
         </div>
       </div>
+      <div
+        className="sidebar-resize-handle"
+        role="separator"
+        aria-label="Resize sidebar"
+        aria-orientation="vertical"
+        aria-valuemin={MIN_WIDTH}
+        aria-valuemax={MAX_WIDTH}
+        aria-valuenow={resize.width}
+        tabIndex={0}
+        onPointerDown={resize.onPointerDown}
+        onPointerMove={resize.onPointerMove}
+        onKeyDown={resize.onKeyDown}
+      />
     </aside>
   );
 }

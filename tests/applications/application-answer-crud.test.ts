@@ -62,14 +62,37 @@ test("answer library supports CRUD without overwriting duplicates, stale edits o
         "Stale overwrite",
       ),
     ).toThrow(/changed|deleted/i);
+    const duplicate = store.createApplicationAnswer(
+      DEFAULT_PROFILE_ID, first, "Another question", "Another answer",
+    );
+    expect(() => store.updateApplicationAnswer(
+      DEFAULT_PROFILE_ID, first, original.question, updated.answer,
+      updated.updatedAt, "Changed", duplicate.question,
+    )).toThrow(/already exists/i);
+    expect(() => store.updateApplicationAnswer(
+      DEFAULT_PROFILE_ID, first, original.question, updated.answer,
+      updated.updatedAt, "Yes", "I agree to arbitration",
+    )).toThrow(/invalid|restricted/i);
+    const renamed = store.updateApplicationAnswer(
+      DEFAULT_PROFILE_ID, first, original.question, updated.answer,
+      updated.updatedAt, "Built on AWS and Azure.", "Describe cloud experience",
+    );
+    expect(renamed.question).toBe("Describe cloud experience");
+    expect(store.listApplicationAnswers(DEFAULT_PROFILE_ID, first)).toEqual({
+      [renamed.question]: renamed.answer,
+      [duplicate.question]: duplicate.answer,
+    });
+    store.deleteApplicationAnswer(
+      DEFAULT_PROFILE_ID, first, duplicate.question, duplicate.answer, duplicate.updatedAt,
+    );
     const another = store.createProfile("Another person");
     expect(() =>
       store.deleteApplicationAnswer(
         another.id,
         first,
-        original.question,
-        updated.answer,
-        updated.updatedAt,
+        renamed.question,
+        renamed.answer,
+        renamed.updatedAt,
       ),
     ).toThrow(/not found/i);
     expect(() =>
@@ -84,9 +107,9 @@ test("answer library supports CRUD without overwriting duplicates, stale edits o
       store.deleteApplicationAnswer(
         DEFAULT_PROFILE_ID,
         first,
-        original.question,
-        updated.answer,
-        updated.updatedAt,
+        renamed.question,
+        renamed.answer,
+        renamed.updatedAt,
       ),
     ).toEqual({ deleted: true });
     expect(

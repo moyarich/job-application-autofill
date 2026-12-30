@@ -4,26 +4,6 @@ import addFormats from "ajv-formats";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-const FIELDS = [
-  "country",
-  "workAuthorization",
-  "sponsorship",
-  "salary",
-  "currency",
-  "relocation",
-  "workArrangement",
-  "availability",
-  "travel",
-  "employmentType",
-  "salaryMinimum",
-  "salaryMaximum",
-  "salaryPeriod",
-  "availabilityType",
-  "startDate",
-  "noticePeriod",
-  "noticeUnit",
-] as const;
-
 type PreferenceRow = {
   id: string;
   name: string;
@@ -42,6 +22,8 @@ export function createApplicationPreferences(
     job_board AS jobBoard,revision,updated_at AS updatedAt FROM application_preferences WHERE profile_id=?`;
   const ajv = new Ajv({ allErrors: true });
   addFormats(ajv);
+  ajv.addKeyword({ keyword: "x-autofill", valid: true });
+  ajv.addKeyword({ keyword: "x-ui", valid: true });
   const schemas = db
     .prepare(
       "SELECT job_board AS jobBoard,label,schema_json AS schemaJson FROM application_preference_schemas ORDER BY label",
@@ -65,7 +47,7 @@ export function createApplicationPreferences(
     return rows.map(({ dataJson, isDefault, ...row }) => ({
       ...row,
       isDefault: Boolean(isDefault),
-      data: JSON.parse(dataJson) as Record<string, string | number | string[]>,
+      data: JSON.parse(dataJson) as Record<string, unknown>,
     }));
   }
   function transaction<T>(action: () => T): T {
@@ -98,44 +80,12 @@ export function createApplicationPreferences(
       Array.isArray(value.data)
     )
       throw new Error("Enter a name and valid preference data.");
-    const jobBoard = value.jobBoard ?? null;
-    if (
-      jobBoard !== null &&
-      (typeof jobBoard !== "string" || !validators.has(jobBoard))
-    )
+    const jobBoard = value.jobBoard;
+    if (typeof jobBoard !== "string" || !validators.has(jobBoard))
       throw new Error("Choose a supported job board.");
     const data = value.data as Record<string, unknown>;
-    if (jobBoard !== null && !validators.get(jobBoard)!(data))
+    if (!validators.get(jobBoard)!(data))
       throw new Error("Invalid preference data for this job board.");
-    if (
-      jobBoard === null &&
-      Object.entries(data).some(
-        ([key, field]) =>
-          !FIELDS.includes(key as (typeof FIELDS)[number]) ||
-          typeof field !== "string" ||
-          field.length > 1000,
-      )
-    )
-      throw new Error("Invalid preference field.");
-    for (const key of ["salaryMinimum", "salaryMaximum", "noticePeriod"]) {
-      const field = data[key];
-      if (
-        typeof field === "string" &&
-        field !== "" &&
-        (!/^\d+(?:\.\d{1,2})?$/.test(field) ||
-          !Number.isFinite(Number(field)) ||
-          (key === "noticePeriod" && !Number.isInteger(Number(field))))
-      )
-        throw new Error(
-          "Enter valid nonnegative salary and notice period values.",
-        );
-    }
-    if (
-      data.salaryMinimum &&
-      data.salaryMaximum &&
-      Number(data.salaryMinimum) > Number(data.salaryMaximum)
-    )
-      throw new Error("Maximum salary must be at least the minimum salary.");
     const name = value.name.trim();
     return transaction(() => {
       const current = id
@@ -219,7 +169,7 @@ export function createApplicationPreferences(
       .get(owner, applicationId) as { id: string } | undefined;
     const preferences = listApplicationPreferences(owner).filter(
       (preference) =>
-        preference.jobBoard === null || preference.jobBoard === jobBoard,
+        jobBoard !== null && preference.jobBoard === jobBoard,
     );
     const selected = preferences.find(
       (preference) => preference.id === selection?.id,
@@ -249,7 +199,7 @@ export function createApplicationPreferences(
         if (
           !db
             .prepare(
-              select + " AND id=? AND (job_board IS NULL OR job_board=?)",
+              select + " AND id=? AND job_board=?",
             )
             .get(owner, id, jobBoard)
         )
