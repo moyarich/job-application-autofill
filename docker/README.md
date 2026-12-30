@@ -53,3 +53,13 @@ docker compose -f docker-compose.yml up -d --build
 ```
 
 Normal updates should preserve the SQLite and screenshot volumes.
+
+## Optional local LLM
+
+Run `npm run docker:up:llm` to start the application and local LLM server.
+Use `npm run llm:start`, `npm run llm:stop`, `npm run llm:status`, and
+`npm run llm:logs` to manage the LLM container independently.
+The model starts unloaded; load it from the LLM management page.
+Model weights persist in the `llm-models` volume. Set `RESUME_LLM_MODEL`
+to select a checkpoint and `RESUME_LLM_OFFLINE=1` to prohibit model downloads.
+External providers do not require the local LLM container.
