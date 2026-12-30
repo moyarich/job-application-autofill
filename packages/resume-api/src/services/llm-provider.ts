@@ -17,6 +17,14 @@ export function providerConfig() {
   return { provider: provider as Provider, model, key, base };
 }
 
+/** A custom local-provider URL can still send data off the machine. */
+export function requireDataTransferConsent(config: ReturnType<typeof providerConfig>, purpose: "CHAT" | "RESUME"): void {
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(config.base.hostname);
+  if ((config.provider !== "local" || !loopback) && process.env[`RESUME_LLM_ALLOW_REMOTE_${purpose}`] !== "1") {
+    throw new Error("External LLM data transfer is disabled.");
+  }
+}
+
 export function providerHeaders(config: ReturnType<typeof providerConfig>): Record<string, string> {
   if (config.provider === "anthropic") return { "x-api-key": config.key || "", "anthropic-version": "2023-06-01" };
   return config.key ? { Authorization: "Bearer " + config.key } : {};
