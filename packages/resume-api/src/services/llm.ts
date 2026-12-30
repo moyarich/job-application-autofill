@@ -1,9 +1,8 @@
 import { providerConfig, providerHeaders, providerChat, requireDataTransferConsent } from "./llm-provider.ts";
-const DEFAULT_RESUME_LLM_URL = "http://127.0.0.1:4178";
 
 /** Resolve an API endpoint beneath the configured base path, including a /v1 prefix. */
 export function llmEndpoint(path: string): URL {
-  const base = new URL(process.env.RESUME_LLM_URL || DEFAULT_RESUME_LLM_URL);
+  const base = new URL(providerConfig().base);
   if (!["http:", "https:"].includes(base.protocol)) {
     throw new Error("RESUME_LLM_URL must be an HTTP(S) URL.");
   }
