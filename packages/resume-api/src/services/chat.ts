@@ -7,7 +7,8 @@ const SECRET = /(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{16,}
 const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const PHONE = /(?<!\w)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\w)/g;
 const ADDRESS = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){1,5}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|way)\b(?:[.,\s]+(?:apt|unit|suite|ste)\s*[\w-]+)?/gi;
-const NAME_PREFIX = /\\b(?:my name is|i am|i\u2019m|i\u0027m|call me)\\s+[A-Z][a-z]+(?:\\s+[A-Z][a-z]+){0,2}\\b/g;\nconst PROFILE_URL = /\b(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in|github\.com)\/[\w-]+\/?/gi;
+const NAME_PREFIX = /\b(?:my name is|i am|i\u2019m|i\u0027m|call me)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\b/g;
+const PROFILE_URL = /\b(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in|github\.com)\/[\w-]+\/?/gi;
 
 /** No page data is accepted; only expressly composed user/assistant messages. */
 export function sanitizeChatText(text: string): string {
