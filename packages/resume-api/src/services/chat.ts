@@ -1,3 +1,4 @@
+import { providerConfig, providerChat } from "./llm-provider.ts";
 import { llmEndpoint } from "./llm.ts";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -40,6 +41,12 @@ export function validateChatMessages(payload: unknown): ChatMessage[] {
 }
 
 export async function completeChat(messages: ChatMessage[]): Promise<string> {
+  messages = validateChatMessages({ messages });
+  const config = providerConfig();
+  if (config.provider !== "local") {
+    if (process.env.RESUME_LLM_ALLOW_REMOTE_CHAT !== "1") throw new Error("External chat is disabled.");
+    return sanitizeChatText(await providerChat(messages));
+  }
   const response = await fetch(llmEndpoint("chat"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
