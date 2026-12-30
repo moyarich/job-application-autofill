@@ -1,7 +1,8 @@
 import type { Page, Locator } from "playwright";
 import type { Resume } from "@moyarich/resume";
 import { adapterForUrl } from "./index.ts";
-import { readEmployerCredentials, saveEmployerCredentials } from "./credential-store.ts";
+import { readEmployerCredentials, vaultEnabled } from "./credential-store.ts";
+import { observeRegistration } from "./registration-observer.ts";
 import { employerAccountIdentity } from "./employer-account.ts";
 
 export type AccountSetupResult = {
@@ -117,6 +118,9 @@ export async function prepareEmployerSignUp(
   }
   if (!(await signupPage()))
     return { state: "not_required", filled: [], missing: [] };
+  if (profileId && identity.provider === "workday" && vaultEnabled()) {
+    await observeRegistration(page, profileId, identity);
+  }
   const fields: Array<[string, RegExp, string]> = [
     ["firstName", /first.?name/i, profile.contact.firstName],
     ["lastName", /last.?name/i, profile.contact.lastName],
@@ -218,13 +222,6 @@ export async function prepareEmployerSignUp(
           .first()
           .waitFor({ state: "hidden", timeout: 10000 })
           .catch(() => {});
-        // Require positive evidence of an authenticated Workday application, not merely a hidden registration heading.
-        if (profileId && identity.provider === "workday" && safe() &&
-          await visible(page.getByRole("button", { name: /^sign out$/i }).first()) &&
-          await visible(page.getByLabel(/^first name\s*\*?$/i).first()) &&
-          safe()) {
-          await saveEmployerCredentials(profileId, identity, configured);
-        }
         return {
           state: "manual_required",
           filled,
