@@ -31,17 +31,18 @@ Omit the input file to extract a single employment header from standard input. T
 
 ## Local HTTP service
 
-From the repository root, install the Python service dependencies in `packages/resume-llm` with `poetry install`, then manage the server with:
+From the repository root, manage the optional Docker Compose LLM service with:
 
 ```sh
 npm run llm:start
 npm run llm:status
 npm run llm:stop
+npm run llm:logs
 ```
 
-The server uses a private PID file and logs under `.local/resume-llm/`. The stop command targets the managed server process, not arbitrary processes sharing its port. Set `RESUME_LLM_OFFLINE=1` to load only cached model files; `RESUME_LLM_PYTHON` can select an already configured Python interpreter instead of Poetry. To run the server in the foreground, use `poetry run python -m resume_llm.server --schema ../../packages/resume/src/resume-schema/resume.schema.json` from `packages/resume-llm`.
+The container starts with the model unloaded. Model weights persist in the `llm-models` Docker volume. Set `RESUME_LLM_OFFLINE=1` to load only cached model files. Use `npm run docker:up:llm` to start the application and LLM together.
 
-Set `RESUME_LLM_MODEL` in the repository root `.env` to a compatible Hugging Face instruction checkpoint or local model directory. The npm launcher reads `.env` (shell environment values take precedence). Restart the server after changing the checkpoint, then select Start model in LLM management. The Python CLI also accepts `--model`, which overrides the environment. Use an absolute path for local checkpoints. Alternative models must support the existing causal language model and chat template interfaces; extraction quality is not guaranteed.
+Set `RESUME_LLM_MODEL` in the repository root `.env` to a compatible Hugging Face instruction checkpoint or local model directory. Docker Compose reads `.env` (shell environment values take precedence). Restart the server after changing the checkpoint, then select Start model in LLM management. The Python CLI also accepts `--model`, which overrides the environment. Local checkpoint directories must be mounted into the container and configured using their container path. Alternative models must support the existing causal language model and chat template interfaces; extraction quality is not guaranteed.
 
 Add `--offline` to use a cached model. The service starts unloaded and loads the configured model on `POST /start`, then reuses it to handle requests serially. The Node API sends extracted resume text
 as `{"text":"..."}` to `POST http://127.0.0.1:4178/parse` by default and
