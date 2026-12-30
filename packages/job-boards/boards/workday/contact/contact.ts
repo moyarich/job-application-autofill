@@ -33,6 +33,7 @@ async function fillTarget(
   page: Page,
   target: Locator,
   value: string,
+  phone = false,
 ): Promise<boolean> {
   const tag = await target.evaluate((node) => node.tagName);
   if (tag === "SELECT") {
@@ -68,6 +69,12 @@ async function fillTarget(
   if (tag !== "INPUT" && tag !== "TEXTAREA") return false;
   const current = await target.inputValue();
   if (trim(current) === trim(value)) return true;
+  if (
+    phone &&
+    /\d/.test(value) &&
+    current.replace(/[\s().-]/g, "") === value.replace(/[\s().-]/g, "")
+  )
+    return true;
   if (!empty(current)) return false;
   await target.fill(value, { timeout: 2000 });
   return true;
@@ -134,7 +141,8 @@ export async function fillWorkdayContact(
       continue;
     }
     try {
-      if (await fillTarget(page, target, value)) filled.push(key);
+      if (await fillTarget(page, target, value, key === "phone"))
+        filled.push(key);
       else missing.push(key);
     } catch {
       missing.push(key);

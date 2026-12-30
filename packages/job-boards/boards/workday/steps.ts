@@ -103,7 +103,16 @@ async function educationIsOpen(page: Page): Promise<boolean> {
     const section = heading.locator("xpath=ancestor::*[.//button][1]");
     if (
       (await isVisible(section)) &&
-      (await isVisible(section.getByLabel(educationFields.institution).first()))
+      ((await isVisible(
+        section.getByLabel(educationFields.institution).first(),
+      )) ||
+        ((await isVisible(
+          section
+            .getByRole("button", { name: /^Add$/i })
+            .filter({ visible: true })
+            .first(),
+        )) &&
+          (await section.getByRole("heading").count()) === 1))
     )
       return true;
   }
