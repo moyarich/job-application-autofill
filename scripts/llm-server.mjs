@@ -2,7 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
   closeSync, constants, existsSync, mkdirSync, openSync, readFileSync,
-  readlinkSync, rmSync, writeFileSync,
+  rmSync, writeFileSync,
 } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
