@@ -11,6 +11,18 @@ export interface WorkExperienceEntry {
 }
 import { SECTION, ROW, LABEL, DATE_FIELDS } from "./selectors.ts";
 
+export async function workExperienceSection(page: Page) {
+  let section = page.locator(SECTION).first();
+  if (!(await section.isVisible().catch(() => false))) {
+    const heading = page
+      .getByText(/^Work Experience$/i, { exact: true })
+      .first();
+    if (await heading.isVisible().catch(() => false))
+      section = heading.locator("xpath=ancestor::*[.//button][1]");
+  }
+  return section;
+}
+
 async function input(row: Locator, key: keyof typeof LABEL) {
   const el = row.getByLabel(LABEL[key], { exact: true }).first();
   return (await el.isVisible().catch(() => false)) ? el : null;
@@ -112,12 +124,23 @@ async function fillRow(
   replaceExisting: boolean,
 ) {
   const errors: string[] = [];
-  for (const key of ["company", "jobTitle", "location", "description"] as const)
+  for (const key of [
+    "company",
+    "jobTitle",
+    "location",
+    "description",
+  ] as const) {
+    if (
+      (key === "location" || key === "description") &&
+      !(await input(row, key))
+    )
+      continue;
     if (
       !(await put(row, key, job[key], replaceExisting)) &&
       (job[key] || (await read(row, key)))
     )
       errors.push(key);
+  }
   if (!(await date(row, "startDate", job.startDate, replaceExisting)))
     errors.push("startDate");
   const current = await input(row, "isCurrent");
@@ -151,14 +174,7 @@ export async function fillWorkdayExperience(
     unresolved: [],
   };
   if (!Array.isArray(experience) || !experience.length) return result;
-  let section = page.locator(SECTION).first();
-  if (!(await section.isVisible().catch(() => false))) {
-    const heading = page
-      .getByText(/^Work Experience$/i, { exact: true })
-      .first();
-    if (await heading.isVisible().catch(() => false))
-      section = heading.locator("xpath=ancestor::*[.//button][1]");
-  }
+  const section = await workExperienceSection(page);
   if (!(await section.isVisible().catch(() => false))) {
     result.unresolved = experience.map(
       (_, i) => "experience[" + i + "]: section not visible",

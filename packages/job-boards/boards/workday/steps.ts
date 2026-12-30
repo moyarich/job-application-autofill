@@ -8,7 +8,10 @@ import type {
   JobSiteStepResult,
 } from "../../types.ts";
 import { fillWorkdayContact } from "./contact/contact.ts";
-import { fillWorkdayExperience } from "./experience/experience.ts";
+import {
+  fillWorkdayExperience,
+  workExperienceSection,
+} from "./experience/experience.ts";
 import { fillWorkdayEducation } from "./education/education.ts";
 import { fillWorkdaySkills } from "./skills/skills.ts";
 import {
@@ -18,8 +21,10 @@ import {
 import { retryWorkdayResumeUpload } from "./resume/resume.ts";
 import { resumeFields } from "./resume/selectors.ts";
 import { skillsFields } from "./skills/selectors.ts";
-import { discoverQuestions } from "../../index.ts";
-import { SECTION as WORK_EXPERIENCE_SECTION } from "./experience/selectors.ts";
+// Avoid loading the board registry while it is registering Workday.
+async function discoverQuestions(page: Page) {
+  return (await import("../../index.ts")).discoverQuestions(page);
+}
 import { educationFields } from "./education/selectors.ts";
 import { inspectWorkdayFields } from "./menu-status.ts";
 
@@ -241,17 +246,23 @@ export const workdaySteps = [
   },
   {
     id: "workday.work-experience",
-    inspectStatus: ({ page }) =>
+    inspectStatus: async ({ page }) =>
       inspectWorkdayFields(
-        page
-          .locator(WORK_EXPERIENCE_SECTION)
-          .locator(
-            'input:not([type="hidden"]), textarea, select, button[aria-haspopup]',
-          ),
+        (await workExperienceSection(page)).locator(
+          'input:not([type="hidden"]), textarea, select, button[aria-haspopup]',
+        ),
       ),
-    matches: async ({ page, profile }) =>
-      profile.experience.length > 0 &&
-      (await hasEditableField(page, WORK_EXPERIENCE_SECTION)),
+    matches: async ({ page, profile }) => {
+      if (!profile.experience.length) return false;
+      const section = await workExperienceSection(page);
+      if (!(await isVisible(section))) return false;
+      const jobs = section.getByLabel(
+        /^(company|company name|employer|job title|title|position)\s*\*?$/i,
+      );
+      for (const field of await visible(jobs))
+        if (await isEnabled(field)) return true;
+      return false;
+    },
     run: async ({ page, profile }) =>
       toStepResult(await fillWorkdayExperience(page, profile.experience)),
   },
