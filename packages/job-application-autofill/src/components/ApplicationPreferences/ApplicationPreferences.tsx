@@ -127,7 +127,7 @@ function PreferenceEditor({
     setData((event.formData ?? {}) as PreferenceData);
   };
   const onFormSubmit = (event: IChangeEvent<PreferenceFormData>) => {
-    const savedData: PreferenceData = { ...(event.formData ?? {}) };
+    const savedData: PreferenceData = { ...((event.formData ?? {}) as PreferenceData) };
     const groups = (boardSchema as (RJSFSchema & { "x-ui"?: SchemaPresentation }) | undefined)?.["x-ui"]?.groups ?? [];
     // Do not persist a previous tenant's answers when the hostname changes.
     for (const { fields, when } of groups) {
