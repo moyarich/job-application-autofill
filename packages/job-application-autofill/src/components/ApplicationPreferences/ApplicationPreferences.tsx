@@ -277,6 +277,7 @@ export function ApplicationPreferences({
   const [schemaEditing, setSchemaEditing] = useState<BoardPreferenceSchema | null>(null);
   const [schemaDraft, setSchemaDraft] = useState("");
   const [schemaVersions, setSchemaVersions] = useState<{revision: number; schema: RJSFSchema | null}[]>([]);
+  const [availableBoards, setAvailableBoards] = useState<{jobBoard: string; label: string}[]>([]);
   const [schemas, setSchemas] = useState<BoardPreferenceSchema[]>([]);
   const [applicationBoard, setApplicationBoard] = useState<string | null>();
   const [preferences, setPreferences] = useState<ApplicationPreference[]>([]);
@@ -295,6 +296,7 @@ export function ApplicationPreferences({
       preferenceRequest<{
         preferences: ApplicationPreference[];
         schemas: BoardPreferenceSchema[];
+        availableBoards: {jobBoard: string; label: string}[];
       }>(profileId, "application-preferences"),
       applicationId
         ? preferenceRequest<PreferenceSelection>(profileId, selectionPath)
@@ -303,6 +305,7 @@ export function ApplicationPreferences({
     if (!Array.isArray(list.preferences))
       throw new Error("Could not load application preferences.");
     setSchemas(list.schemas);
+    setAvailableBoards(list.availableBoards ?? []);
     setApplicationBoard(selection?.jobBoard);
     setPreferences(
       selection
@@ -361,6 +364,23 @@ export function ApplicationPreferences({
           <Plus size={16} aria-hidden="true" /> New preference
         </button>
       </div>
+      {!applicationId && (
+        <section aria-label="Preference schemas">
+          <h3>Preference schemas</h3>
+          {availableBoards.filter(board => !schemas.some(schema => schema.jobBoard === board.jobBoard)).map(board => (
+            <button key={board.jobBoard} type="button" disabled={busy} onClick={async () => {
+              try {
+                const result = await preferenceRequest<{versions: {revision: number; schema: RJSFSchema | null}[]}>(profileId, "application-preferences/schemas/" + board.jobBoard);
+                const schema: RJSFSchema = {type:"object", properties:{}, additionalProperties:false};
+                setSchemaEditing({...board, schema, revision: result.versions[0]?.revision ?? 0});
+                setSchemaVersions(result.versions);
+                setSchemaDraft(JSON.stringify(schema,null,2));
+                setError("");
+              } catch (err) { setError(String(err)); }
+            }}>Create {board.label} schema</button>
+          ))}
+        </section>
+      )}
       {!applicationId && schemas.map((entry) => (
         <button key={entry.jobBoard} type="button" className="secondary" onClick={() => {
           setSchemaEditing(entry);
@@ -371,7 +391,7 @@ export function ApplicationPreferences({
         }}>Edit {entry.label} schema</button>
       ))}
       {schemaEditing && (
-        <FloatingDialog title={"Edit " + schemaEditing.label + " schema"} onClose={() => setSchemaEditing(null)}>
+        <FloatingDialog title={schemaEditing.label + " schema"} onClose={() => setSchemaEditing(null)}>
           <label>Import JSON Schema<input type="file" accept=".json,application/json" onChange={async event => { const file = event.target.files?.[0]; if (file) setSchemaDraft(await file.text()); }} /></label>
           <label>Revision<select defaultValue="" onChange={event => { const version = schemaVersions.find(v => v.revision === Number(event.target.value)); if (version?.schema) setSchemaDraft(JSON.stringify(version.schema, null, 2)); }}><option value="">Current draft</option>{schemaVersions.filter(v => v.schema).map(v => <option key={v.revision} value={v.revision}>Revision {v.revision}</option>)}</select></label>
           <label>JSON Schema<textarea rows={18} value={schemaDraft} onChange={(event) => setSchemaDraft(event.target.value)} /></label>

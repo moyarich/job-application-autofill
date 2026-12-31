@@ -13,6 +13,7 @@ export const handleApplicationPreferences: RouteHandler = async ({
     return reply(200, {
       preferences: store.listApplicationPreferences(profileId),
       schemas: store.listApplicationPreferenceSchemas(profileId),
+      availableBoards: store.listApplicationPreferenceSchemas().map(({jobBoard,label}) => ({jobBoard,label})),
     });
   if (url.pathname === path && req.method === "POST")
     return reply(

@@ -179,3 +179,22 @@ it("validates board data and applies only the corresponding board's default", ()
     store.close();
   }
 });
+
+it("versions, deletes and recreates workspace schemas without affecting other workspaces", () => {
+  const store = openStore(":memory:");
+  try {
+    const other = store.createProfile("Other schema owner");
+    const original = store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")!;
+    const custom = { type: "object", properties: { reusable: { type: "string" } }, additionalProperties: false };
+    store.saveApplicationPreferenceSchema(owner, "workday", custom, original.revision);
+    expect(store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")?.schema).toEqual(custom);
+    expect(store.listApplicationPreferenceSchemas(other.id).find(s => s.jobBoard === "workday")?.schema).toEqual(original.schema);
+    expect(() => store.saveApplicationPreferenceSchema(owner, "workday", custom, original.revision)).toThrow(/changed/);
+    store.saveApplicationPreferenceSchema(owner, "workday", null, original.revision + 1);
+    expect(store.listApplicationPreferenceSchemas(owner).some(s => s.jobBoard === "workday")).toBe(false);
+    store.saveApplicationPreferenceSchema(owner, "workday", original.schema, original.revision + 2);
+    expect(store.listApplicationPreferenceSchemaVersions(owner, "workday").map(v => v.revision)).toEqual([4,3,2,1]);
+  } finally {
+    store.close();
+  }
+});
