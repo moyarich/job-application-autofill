@@ -1,3 +1,4 @@
+import { handleApplicationPreferenceSchemas } from "./application-preference-schemas.ts";
 import type { RouteHandler } from "../types/types.ts";
 import { reply } from "../server/reply.ts";
 import { record } from "./record.ts";
@@ -8,6 +9,8 @@ export const handleApplicationPreferences: RouteHandler = async ({
   store,
   profileId,
 }) => {
+  const schemaResponse = await handleApplicationPreferenceSchemas({req,url,store,profileId} as Parameters<RouteHandler>[0]);
+  if (schemaResponse !== undefined) return schemaResponse;
   const path = "/api/application-preferences";
   if (url.pathname === path && req.method === "GET")
     return reply(200, {
@@ -20,22 +23,6 @@ export const handleApplicationPreferences: RouteHandler = async ({
       201,
       store.saveApplicationPreference(profileId, null, await req.readJson()),
     );
-  const reset = url.pathname.match(/^\/api\/application-preferences\/schemas\/([a-z0-9-]+)\/reset$/i);
-  if (reset && req.method === "POST") {
-    const body = record(await req.readJson());
-    if (!Number.isInteger(body.revision))
-      throw new Error("Expected a schema revision.");
-    return reply(200, {
-      schemas: store.resetApplicationPreferenceSchema(profileId, reset[1], body.revision as number),
-    });
-  }
-  const schema = url.pathname.match(/^\/api\/application-preferences\/schemas\/([a-z0-9-]+)$/i);
-  if (schema && req.method === "GET")
-    return reply(200, { versions: store.listApplicationPreferenceSchemaVersions(profileId, schema[1]) });
-  if (schema && (req.method === "PUT" || req.method === "POST" || req.method === "DELETE")) {
-    const body = record(await req.readJson());
-    return reply(200, { schemas: store.saveApplicationPreferenceSchema(profileId, schema[1], req.method === "DELETE" ? null : body.schema, typeof body.revision === "number" ? body.revision : undefined) });
-  }
   const item = url.pathname.match(
     /^\/api\/application-preferences\/([0-9a-f-]{36})$/i,
   );

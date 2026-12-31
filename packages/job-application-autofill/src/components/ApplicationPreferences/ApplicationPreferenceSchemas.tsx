@@ -12,7 +12,7 @@ export function ApplicationPreferenceSchemas({profileId}: {profileId: string}) {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   async function load() {
-    const result = await preferenceRequest<{schemas: BoardPreferenceSchema[]; availableBoards: {jobBoard:string; label:string}[]}>(profileId,"application-preferences");
+    const result = await preferenceRequest<{schemas: BoardPreferenceSchema[]; availableBoards: {jobBoard:string; label:string}[]}>(profileId,"application-preference-schemas");
     setSchemas(result.schemas);
     setAvailableBoards(result.availableBoards ?? []);
   }
@@ -32,7 +32,7 @@ export function ApplicationPreferenceSchemas({profileId}: {profileId: string}) {
                     setBusy(true);
                     setError("");
                     try {
-                      const result = await preferenceRequest<{versions: {revision: number; schema: RJSFSchema | null}[]}>(profileId, "application-preferences/schemas/" + board.jobBoard);
+                      const result = await preferenceRequest<{versions: {revision: number; schema: RJSFSchema | null}[]}>(profileId, "application-preference-schemas/" + board.jobBoard);
                       const schema: RJSFSchema = entry?.schema ?? {type:"object", properties:{}, additionalProperties:false};
                       setSchemaEditing({...board, schema, revision: result.versions[0]?.revision ?? 0});
                       setSchemaVersions(result.versions);
@@ -78,7 +78,7 @@ export function ApplicationPreferenceSchemas({profileId}: {profileId: string}) {
               <button type="button" className="primary" disabled={busy} onClick={async () => {
                 setBusy(true); setError("");
                 try {
-                  await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard, "PUT", { schema: JSON.parse(schemaDraft), revision: schemaEditing.revision });
+                  await preferenceRequest(profileId, "application-preference-schemas/" + schemaEditing.jobBoard, "PUT", { schema: JSON.parse(schemaDraft), revision: schemaEditing.revision });
                   await load(); setSchemaEditing(null);
                 } catch (err) { setError(String(err)); } finally { setBusy(false); }
               }}>Save schema</button>
@@ -88,7 +88,7 @@ export function ApplicationPreferenceSchemas({profileId}: {profileId: string}) {
                 if (!window.confirm("Reset this schema to the bundled default? Saved preferences and revision history will be preserved.")) return;
                 setBusy(true); setError("");
                 try {
-                  await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard + "/reset", "POST", {revision: schemaEditing.revision});
+                  await preferenceRequest(profileId, "application-preference-schemas/" + schemaEditing.jobBoard + "/reset", "POST", {revision: schemaEditing.revision});
                   await load(); setSchemaEditing(null);
                 } catch (err) { setError(String(err)); } finally { setBusy(false); }
               }}>Reset to default</button>
@@ -96,7 +96,7 @@ export function ApplicationPreferenceSchemas({profileId}: {profileId: string}) {
                 if (!window.confirm("Delete this schema? Existing preferences must be removed first.")) return;
                 setBusy(true); setError("");
                 try {
-                  await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard, "DELETE", {revision: schemaEditing.revision});
+                  await preferenceRequest(profileId, "application-preference-schemas/" + schemaEditing.jobBoard, "DELETE", {revision: schemaEditing.revision});
                   await load(); setSchemaEditing(null);
                 } catch (err) { setError(String(err)); } finally { setBusy(false); }
               }}>Delete schema</button>}
