@@ -293,7 +293,8 @@ export const workdaySteps = [
       );
       for (const field of await visible(jobs))
         if (await isEnabled(field)) return true;
-      return false;
+      const add = section.getByRole("button", { name: /^(add|add another|add experience|add work experience)$/i }).last();
+      return (await isVisible(add)) && (await isEnabled(add));
     },
     run: async ({ page, profile }) =>
       toStepResult(await fillWorkdayExperience(page, profile.experience)),

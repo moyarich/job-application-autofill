@@ -45,25 +45,23 @@ export function workdayCredentials(
   return { email, password };
 }
 
+/** Prefer structured resume autofill over Workday's document parser. */
+export async function chooseWorkdayManualApplication(page: Page) {
+  const manual = page.getByRole("button", { name: /^apply manually$/i }).first();
+  await manual.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  if (!(await manual.isVisible().catch(() => false))) return false;
+  await manual.click({ timeout: 5000 });
+  return true;
+}
+
 export async function openWorkdayApplication(page: Page) {
   if (!new URL(page.url()).hostname.endsWith(".myworkdayjobs.com")) return;
-  const apply = page
-    .getByRole("button", { name: "Apply", exact: true })
-    .first();
+  const apply = page.getByRole("button", { name: "Apply", exact: true }).first();
   await apply.waitFor({ state: "visible", timeout: 12000 }).catch(() => {});
-  if (!(await apply.isVisible().catch(() => false))) return;
-  await apply.click();
-  const autofill = page
-    .getByRole("button", { name: "Autofill with Resume", exact: true })
-    .first();
-  await autofill.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
-  if (await autofill.isVisible().catch(() => false)) {
-    await autofill.click();
-    await page
-      .getByRole("button", { name: "Sign in with email", exact: true })
-      .waitFor({ state: "visible", timeout: 10000 })
-      .catch(() => {});
-  }
+  if (await apply.isVisible().catch(() => false)) await apply.click();
+  if (await chooseWorkdayManualApplication(page))
+    await page.getByRole("button", { name: "Sign in with email", exact: true })
+      .waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
 }
 
 export async function helpWorkdaySignIn(
@@ -147,10 +145,7 @@ export async function helpWorkdaySignIn(
     .first();
   if (await visible(apply)) {
     await apply.click();
-    const autofill = page
-      .getByRole("button", { name: "Autofill with Resume", exact: true })
-      .first();
-    if (await visible(autofill)) await autofill.click();
+    await chooseWorkdayManualApplication(page);
   }
   const emailSignIn = page
     .getByRole("button", { name: "Sign in with email", exact: true })
