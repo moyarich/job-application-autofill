@@ -1,3 +1,4 @@
+import { applicationPreferenceSchemas } from "../seeds/application-preferences/index.ts";
 import { adapterForUrl } from "@moyarich/job-boards";
 import Ajv, { type AnySchema } from "ajv";
 import addFormats from "ajv-formats";
@@ -107,6 +108,12 @@ export function createApplicationPreferences(
       db.prepare("INSERT INTO workspace_preference_schema_versions VALUES(?,?,?,?,?)").run(owner,board,revision+1,json,new Date().toISOString());
       return listApplicationPreferenceSchemas(owner);
     });
+  }
+  function resetApplicationPreferenceSchema(profileId: string, board: string, revision: number) {
+    const seed = applicationPreferenceSchemas[board as keyof typeof applicationPreferenceSchemas];
+    if (!Object.hasOwn(applicationPreferenceSchemas, board) || !seed)
+      throw new Error("No bundled schema for this job board.");
+    return saveApplicationPreferenceSchema(profileId, board, seed.schema, revision);
   }
   function listApplicationPreferences(profileId: string) {
     const rows = db
@@ -284,6 +291,7 @@ export function createApplicationPreferences(
     listApplicationPreferenceSchemas,
     listApplicationPreferenceSchemaVersions,
     saveApplicationPreferenceSchema,
+    resetApplicationPreferenceSchema,
     listApplicationPreferences,
     saveApplicationPreference,
     deleteApplicationPreference,

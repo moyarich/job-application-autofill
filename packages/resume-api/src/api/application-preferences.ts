@@ -20,6 +20,15 @@ export const handleApplicationPreferences: RouteHandler = async ({
       201,
       store.saveApplicationPreference(profileId, null, await req.readJson()),
     );
+  const reset = url.pathname.match(/^\/api\/application-preferences\/schemas\/([a-z0-9-]+)\/reset$/i);
+  if (reset && req.method === "POST") {
+    const body = record(await req.readJson());
+    if (!Number.isInteger(body.revision))
+      throw new Error("Expected a schema revision.");
+    return reply(200, {
+      schemas: store.resetApplicationPreferenceSchema(profileId, reset[1], body.revision as number),
+    });
+  }
   const schema = url.pathname.match(/^\/api\/application-preferences\/schemas\/([a-z0-9-]+)$/i);
   if (schema && req.method === "GET")
     return reply(200, { versions: store.listApplicationPreferenceSchemaVersions(profileId, schema[1]) });

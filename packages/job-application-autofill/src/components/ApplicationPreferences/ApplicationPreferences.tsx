@@ -404,6 +404,20 @@ export function ApplicationPreferences({
               setError("");
             } catch (err) { setError(String(err)); } finally { setBusy(false); }
           }}>Save schema</button>
+          <button type="button" disabled={busy} onClick={async () => {
+            if (!window.confirm("Reset this schema to the bundled default? Saved preferences and revision history will be preserved.")) return;
+            setBusy(true);
+            try {
+              await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard + "/reset", "POST", {revision: schemaEditing.revision});
+              await load();
+              setSchemaEditing(null);
+              setError("");
+            } catch (err) {
+              setError(String(err));
+            } finally {
+              setBusy(false);
+            }
+          }}>Reset to default</button>
           <button type="button" onClick={() => {
             const url = URL.createObjectURL(new Blob([schemaDraft], {type:"application/json"}));
             const link = document.createElement("a");
