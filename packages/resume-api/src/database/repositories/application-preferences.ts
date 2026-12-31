@@ -37,8 +37,44 @@ export function createApplicationPreferences(
   const validators = new Map(
     schemas.map(({ jobBoard, schema }) => [jobBoard, ajv.compile(schema)]),
   );
-  function listApplicationPreferenceSchemas() {
-    return schemas;
+  db.exec(`CREATE TABLE IF NOT EXISTS workspace_preference_schemas (
+    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    job_board TEXT NOT NULL,
+    schema_json TEXT NOT NULL,
+    PRIMARY KEY(profile_id, job_board)
+  )`);
+  function listApplicationPreferenceSchemas(profileId?: string) {
+    if (!profileId) return schemas;
+    const owner = requireProfile(profileId);
+    return schemas.map((entry) => {
+      const row = db.prepare("SELECT schema_json FROM workspace_preference_schemas WHERE profile_id=? AND job_board=?").get(owner, entry.jobBoard);
+      return row ? { ...entry, schema: JSON.parse(String(row.schema_json)) as AnySchema } : entry;
+    });
+  }
+  function effectiveValidator(owner: string, board: string) {
+    const entry = listApplicationPreferenceSchemas(owner).find((s) => s.jobBoard === board);
+    if (!entry) throw new Error("Choose a supported job board.");
+    return ajv.compile(entry.schema);
+  }
+  function saveApplicationPreferenceSchema(profileId: string, board: string, raw: unknown) {
+    const owner = requireProfile(profileId);
+    const bundled = schemas.find((entry) => entry.jobBoard === board);
+    if (!bundled) throw new Error("Choose a supported job board.");
+    if (raw !== null && (!raw || typeof raw !== "object" || Array.isArray(raw) || (raw as Record<string, unknown>).type !== "object"))
+      throw new Error("Expected an object JSON Schema.");
+    const schema = (raw ?? bundled.schema) as AnySchema;
+    const json = JSON.stringify(schema);
+    if (json.length > 100000) throw new Error("Schema is too large.");
+    const validate = ajv.compile(schema);
+    return transaction(() => {
+      for (const preference of listApplicationPreferences(owner)) {
+        if (preference.jobBoard === board && !validate(preference.data))
+          throw new Error("Schema conflicts with saved preference: " + preference.name);
+      }
+      if (raw === null) db.prepare("DELETE FROM workspace_preference_schemas WHERE profile_id=? AND job_board=?").run(owner, board);
+      else db.prepare("INSERT INTO workspace_preference_schemas VALUES(?,?,?) ON CONFLICT(profile_id,job_board) DO UPDATE SET schema_json=excluded.schema_json").run(owner, board, json);
+      return listApplicationPreferenceSchemas(owner);
+    });
   }
   function listApplicationPreferences(profileId: string) {
     const rows = db
@@ -84,7 +120,7 @@ export function createApplicationPreferences(
     if (typeof jobBoard !== "string" || !validators.has(jobBoard))
       throw new Error("Choose a supported job board.");
     const data = value.data as Record<string, unknown>;
-    if (!validators.get(jobBoard)!(data))
+    if (!effectiveValidator(owner, jobBoard)(data))
       throw new Error("Invalid preference data for this job board.");
     const name = value.name.trim();
     return transaction(() => {
@@ -214,6 +250,7 @@ export function createApplicationPreferences(
   }
   return {
     listApplicationPreferenceSchemas,
+    saveApplicationPreferenceSchema,
     listApplicationPreferences,
     saveApplicationPreference,
     deleteApplicationPreference,

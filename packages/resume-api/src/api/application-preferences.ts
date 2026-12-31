@@ -12,13 +12,18 @@ export const handleApplicationPreferences: RouteHandler = async ({
   if (url.pathname === path && req.method === "GET")
     return reply(200, {
       preferences: store.listApplicationPreferences(profileId),
-      schemas: store.listApplicationPreferenceSchemas(),
+      schemas: store.listApplicationPreferenceSchemas(profileId),
     });
   if (url.pathname === path && req.method === "POST")
     return reply(
       201,
       store.saveApplicationPreference(profileId, null, await req.readJson()),
     );
+  const schema = url.pathname.match(/^\/api\/application-preferences\/schemas\/([a-z0-9-]+)$/i);
+  if (schema && req.method === "PUT") {
+    const body = record(await req.readJson());
+    return reply(200, { schemas: store.saveApplicationPreferenceSchema(profileId, schema[1], body.schema) });
+  }
   const item = url.pathname.match(
     /^\/api\/application-preferences\/([0-9a-f-]{36})$/i,
   );

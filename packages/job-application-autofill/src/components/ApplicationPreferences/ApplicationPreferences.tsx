@@ -274,6 +274,8 @@ export function ApplicationPreferences({
   applicationId?: string;
   applicationUrl?: string;
 }) {
+  const [schemaEditing, setSchemaEditing] = useState<BoardPreferenceSchema | null>(null);
+  const [schemaDraft, setSchemaDraft] = useState("");
   const [schemas, setSchemas] = useState<BoardPreferenceSchema[]>([]);
   const [applicationBoard, setApplicationBoard] = useState<string | null>();
   const [preferences, setPreferences] = useState<ApplicationPreference[]>([]);
@@ -358,7 +360,29 @@ export function ApplicationPreferences({
           <Plus size={16} aria-hidden="true" /> New preference
         </button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {!applicationId && schemas.map((entry) => (
+        <button key={entry.jobBoard} type="button" className="secondary" onClick={() => {
+          setSchemaEditing(entry);
+          setSchemaDraft(JSON.stringify(entry.schema, null, 2));
+          setError("");
+        }}>Edit {entry.label} schema</button>
+      ))}
+      {schemaEditing && (
+        <FloatingDialog title={"Edit " + schemaEditing.label + " schema"} onClose={() => setSchemaEditing(null)}>
+          <label>JSON Schema<textarea rows={18} value={schemaDraft} onChange={(event) => setSchemaDraft(event.target.value)} /></label>
+          <button type="button" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try {
+              await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard, "PUT", { schema: JSON.parse(schemaDraft) });
+              await load();
+              setSchemaEditing(null);
+              setError("");
+            } catch (err) { setError(String(err)); } finally { setBusy(false); }
+          }}>Save schema</button>
+          {error && <p role="alert">{error}</p>}
+        </FloatingDialog>
+      )}
+      {error && !schemaEditing && <p role="alert">{error}</p>}
       {applicationId && (
         <button type="button" className="secondary" disabled={busy || selectedId === null} onClick={() => void choose("")}>
           Use default{defaultPreference ? " — " + defaultPreference.name : ""}
