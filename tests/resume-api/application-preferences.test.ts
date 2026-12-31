@@ -220,3 +220,20 @@ it("resets only the selected schema and retains revision history and preference 
     store.close();
   }
 });
+
+it("associates preference data with a stable workspace schema identity", () => {
+  const store = openStore(":memory:");
+  try {
+    const schema = store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")!;
+    const other = store.createProfile("Other schema identity");
+    const otherSchema = store.listApplicationPreferenceSchemas(other.id).find(s => s.jobBoard === "workday")!;
+    expect(schema).toHaveProperty("id");
+    expect(otherSchema).not.toEqual(schema);
+    const id = "id" in schema ? schema.id : undefined;
+    const preference = store.saveApplicationPreference(owner,null,{name:"Workday",schemaId:id,isDefault:true,data:{}});
+    expect(preference.schemaId).toBe(id);
+    store.resetApplicationPreferenceSchema(owner,"workday",schema.revision);
+    expect(store.listApplicationPreferences(owner)[0].schemaId).toBe(id);
+    expect(store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")).toMatchObject({id});
+  } finally { store.close(); }
+});

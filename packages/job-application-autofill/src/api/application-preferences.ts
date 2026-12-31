@@ -1,6 +1,7 @@
 import type { RJSFSchema } from "@rjsf/utils";
 
 export type BoardPreferenceSchema = {
+  id?: string;
   jobBoard: string;
   label: string;
   schema: RJSFSchema;
@@ -10,6 +11,7 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | { [key:
 export type PreferenceData = Record<string, JsonValue>;
 
 export type ApplicationPreference = {
+  schemaId?: string | null;
   id: string;
   name: string;
   isDefault: boolean;

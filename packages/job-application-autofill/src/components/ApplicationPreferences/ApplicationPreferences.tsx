@@ -152,6 +152,7 @@ function PreferenceEditor({
         {
           name,
           data: formData,
+          schemaId: schemas.find(entry => entry.jobBoard === jobBoard)?.id,
           jobBoard,
           isDefault,
           revision: preference?.revision,
@@ -367,7 +368,7 @@ export function ApplicationPreferences({
       )}
       <div className="preference-list">
         {pagination.rows.map((item) => {
-          const schema = schemas.find((entry) => entry.jobBoard === item.jobBoard);
+          const schema = schemas.find((entry) => item.schemaId ? entry.id === item.schemaId : entry.jobBoard === item.jobBoard);
           const active = Boolean(applicationId && (selectedId ?? defaultPreference?.id) === item.id);
           return (
             <article className="preference-record" key={item.id}>
