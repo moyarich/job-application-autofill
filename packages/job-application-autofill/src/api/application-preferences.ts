@@ -4,6 +4,7 @@ export type BoardPreferenceSchema = {
   jobBoard: string;
   label: string;
   schema: RJSFSchema;
+  revision?: number;
 };
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type PreferenceData = Record<string, JsonValue>;

@@ -20,9 +20,11 @@ export const handleApplicationPreferences: RouteHandler = async ({
       store.saveApplicationPreference(profileId, null, await req.readJson()),
     );
   const schema = url.pathname.match(/^\/api\/application-preferences\/schemas\/([a-z0-9-]+)$/i);
-  if (schema && req.method === "PUT") {
+  if (schema && req.method === "GET")
+    return reply(200, { versions: store.listApplicationPreferenceSchemaVersions(profileId, schema[1]) });
+  if (schema && (req.method === "PUT" || req.method === "POST" || req.method === "DELETE")) {
     const body = record(await req.readJson());
-    return reply(200, { schemas: store.saveApplicationPreferenceSchema(profileId, schema[1], body.schema) });
+    return reply(200, { schemas: store.saveApplicationPreferenceSchema(profileId, schema[1], req.method === "DELETE" ? null : body.schema, typeof body.revision === "number" ? body.revision : undefined) });
   }
   const item = url.pathname.match(
     /^\/api\/application-preferences\/([0-9a-f-]{36})$/i,

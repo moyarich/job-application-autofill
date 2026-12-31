@@ -43,36 +43,68 @@ export function createApplicationPreferences(
     schema_json TEXT NOT NULL,
     PRIMARY KEY(profile_id, job_board)
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS workspace_preference_schema_versions (
+    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    job_board TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    schema_json TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(profile_id,job_board,revision)
+  )`);
+  function seedWorkspace(owner: string) {
+    db.prepare(`INSERT OR IGNORE INTO workspace_preference_schema_versions
+      SELECT ?, job_board, 1, schema_json, datetime('now')
+      FROM application_preference_schemas`).run(owner);
+    db.prepare(`UPDATE workspace_preference_schema_versions AS v SET schema_json=(
+      SELECT s.schema_json FROM workspace_preference_schemas s WHERE s.profile_id=v.profile_id AND s.job_board=v.job_board)
+      WHERE v.profile_id=? AND v.revision=1 AND EXISTS (
+      SELECT 1 FROM workspace_preference_schemas s WHERE s.profile_id=v.profile_id AND s.job_board=v.job_board)`).run(owner);
+    db.prepare("DELETE FROM workspace_preference_schemas WHERE profile_id=?").run(owner);
+  }
   function listApplicationPreferenceSchemas(profileId?: string) {
-    if (!profileId) return schemas;
+    if (!profileId) return schemas.map((entry) => ({ ...entry, revision: 1 }));
     const owner = requireProfile(profileId);
-    return schemas.map((entry) => {
-      const row = db.prepare("SELECT schema_json FROM workspace_preference_schemas WHERE profile_id=? AND job_board=?").get(owner, entry.jobBoard);
-      return row ? { ...entry, schema: JSON.parse(String(row.schema_json)) as AnySchema } : entry;
-    });
+    seedWorkspace(owner);
+    return db.prepare(`SELECT v.job_board AS jobBoard,b.label,v.revision,v.schema_json AS schemaJson
+      FROM workspace_preference_schema_versions v JOIN application_preference_schemas b ON b.job_board=v.job_board
+      WHERE v.profile_id=? AND v.schema_json IS NOT NULL AND v.revision=(
+        SELECT MAX(h.revision) FROM workspace_preference_schema_versions h WHERE h.profile_id=v.profile_id AND h.job_board=v.job_board)
+      ORDER BY b.label`).all(owner).map(row => ({
+        jobBoard: String(row.jobBoard), label: String(row.label), revision: Number(row.revision),
+        schema: JSON.parse(String(row.schemaJson)) as AnySchema
+      }));
+  }
+  function listApplicationPreferenceSchemaVersions(profileId: string, board: string) {
+    const owner = requireProfile(profileId);
+    seedWorkspace(owner);
+    return db.prepare("SELECT revision,schema_json AS schemaJson,created_at AS createdAt FROM workspace_preference_schema_versions WHERE profile_id=? AND job_board=? ORDER BY revision DESC").all(owner,board).map(row => ({
+      revision: Number(row.revision), createdAt: String(row.createdAt),
+      schema: row.schemaJson === null ? null : JSON.parse(String(row.schemaJson)) as AnySchema
+    }));
   }
   function effectiveValidator(owner: string, board: string) {
     const entry = listApplicationPreferenceSchemas(owner).find((s) => s.jobBoard === board);
     if (!entry) throw new Error("Choose a supported job board.");
     return ajv.compile(entry.schema);
   }
-  function saveApplicationPreferenceSchema(profileId: string, board: string, raw: unknown) {
+  function saveApplicationPreferenceSchema(profileId: string, board: string, raw: unknown, expectedRevision?: number) {
     const owner = requireProfile(profileId);
-    const bundled = schemas.find((entry) => entry.jobBoard === board);
-    if (!bundled) throw new Error("Choose a supported job board.");
+    if (!validators.has(board)) throw new Error("Choose a supported job board.");
     if (raw !== null && (!raw || typeof raw !== "object" || Array.isArray(raw) || (raw as Record<string, unknown>).type !== "object"))
       throw new Error("Expected an object JSON Schema.");
-    const schema = (raw ?? bundled.schema) as AnySchema;
-    const json = JSON.stringify(schema);
-    if (json.length > 100000) throw new Error("Schema is too large.");
-    const validate = ajv.compile(schema);
+    const json = raw === null ? null : JSON.stringify(raw);
+    if (json && json.length > 100000) throw new Error("Schema is too large.");
+    const validate = raw === null ? null : ajv.compile(raw as AnySchema);
     return transaction(() => {
+      const history = listApplicationPreferenceSchemaVersions(owner, board);
+      const revision = history[0]?.revision ?? 0;
+      if (expectedRevision !== undefined && expectedRevision !== revision)
+        throw new Error("Schema changed. Reload before saving.");
       for (const preference of listApplicationPreferences(owner)) {
-        if (preference.jobBoard === board && !validate(preference.data))
+        if (preference.jobBoard === board && (!validate || !validate(preference.data)))
           throw new Error("Schema conflicts with saved preference: " + preference.name);
       }
-      if (raw === null) db.prepare("DELETE FROM workspace_preference_schemas WHERE profile_id=? AND job_board=?").run(owner, board);
-      else db.prepare("INSERT INTO workspace_preference_schemas VALUES(?,?,?) ON CONFLICT(profile_id,job_board) DO UPDATE SET schema_json=excluded.schema_json").run(owner, board, json);
+      db.prepare("INSERT INTO workspace_preference_schema_versions VALUES(?,?,?,?,?)").run(owner,board,revision+1,json,new Date().toISOString());
       return listApplicationPreferenceSchemas(owner);
     });
   }
@@ -194,7 +226,7 @@ export function createApplicationPreferences(
       .get(owner, applicationId) as { url: string } | undefined;
     if (!application) throw new Error("Application not found.");
     const board = adapterForUrl(application.url)?.id;
-    return { owner, jobBoard: board && validators.has(board) ? board : null };
+    return { owner, jobBoard: board && listApplicationPreferenceSchemas(owner).some(s => s.jobBoard === board) ? board : null };
   }
   function getApplicationPreference(profileId: string, applicationId: string) {
     const { owner, jobBoard } = requireApplication(profileId, applicationId);
@@ -250,6 +282,7 @@ export function createApplicationPreferences(
   }
   return {
     listApplicationPreferenceSchemas,
+    listApplicationPreferenceSchemaVersions,
     saveApplicationPreferenceSchema,
     listApplicationPreferences,
     saveApplicationPreference,

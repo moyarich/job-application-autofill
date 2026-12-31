@@ -33,8 +33,7 @@ function initializePreferenceSchemas(db: DatabaseSync) {
   const upsert = db.prepare(`
     INSERT INTO application_preference_schemas(job_board, label, schema_json)
     VALUES (?, ?, ?)
-    ON CONFLICT(job_board) DO UPDATE SET label=excluded.label, schema_json=excluded.schema_json
-    WHERE label<>excluded.label OR schema_json<>excluded.schema_json
+    ON CONFLICT(job_board) DO NOTHING
   `);
   for (const [board, { label, schema }] of Object.entries(
     applicationPreferenceSchemas,

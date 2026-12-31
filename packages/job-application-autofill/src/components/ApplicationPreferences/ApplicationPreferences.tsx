@@ -276,6 +276,7 @@ export function ApplicationPreferences({
 }) {
   const [schemaEditing, setSchemaEditing] = useState<BoardPreferenceSchema | null>(null);
   const [schemaDraft, setSchemaDraft] = useState("");
+  const [schemaVersions, setSchemaVersions] = useState<{revision: number; schema: RJSFSchema | null}[]>([]);
   const [schemas, setSchemas] = useState<BoardPreferenceSchema[]>([]);
   const [applicationBoard, setApplicationBoard] = useState<string | null>();
   const [preferences, setPreferences] = useState<ApplicationPreference[]>([]);
@@ -363,22 +364,35 @@ export function ApplicationPreferences({
       {!applicationId && schemas.map((entry) => (
         <button key={entry.jobBoard} type="button" className="secondary" onClick={() => {
           setSchemaEditing(entry);
+          setSchemaVersions([]);
+          void preferenceRequest<{versions: {revision: number; schema: RJSFSchema | null}[]}>(profileId, "application-preferences/schemas/" + entry.jobBoard).then(result => setSchemaVersions(result.versions)).catch(err => setError(String(err)));
           setSchemaDraft(JSON.stringify(entry.schema, null, 2));
           setError("");
         }}>Edit {entry.label} schema</button>
       ))}
       {schemaEditing && (
         <FloatingDialog title={"Edit " + schemaEditing.label + " schema"} onClose={() => setSchemaEditing(null)}>
+          <label>Import JSON Schema<input type="file" accept=".json,application/json" onChange={async event => { const file = event.target.files?.[0]; if (file) setSchemaDraft(await file.text()); }} /></label>
+          <label>Revision<select defaultValue="" onChange={event => { const version = schemaVersions.find(v => v.revision === Number(event.target.value)); if (version?.schema) setSchemaDraft(JSON.stringify(version.schema, null, 2)); }}><option value="">Current draft</option>{schemaVersions.filter(v => v.schema).map(v => <option key={v.revision} value={v.revision}>Revision {v.revision}</option>)}</select></label>
           <label>JSON Schema<textarea rows={18} value={schemaDraft} onChange={(event) => setSchemaDraft(event.target.value)} /></label>
           <button type="button" disabled={busy} onClick={async () => {
             setBusy(true);
             try {
-              await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard, "PUT", { schema: JSON.parse(schemaDraft) });
+              await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard, "PUT", { schema: JSON.parse(schemaDraft), revision: schemaEditing.revision });
               await load();
               setSchemaEditing(null);
               setError("");
             } catch (err) { setError(String(err)); } finally { setBusy(false); }
           }}>Save schema</button>
+          <button type="button" onClick={() => {
+            const url = URL.createObjectURL(new Blob([schemaDraft], {type:"application/json"}));
+            const link = document.createElement("a");
+            link.href = url; link.download = schemaEditing.jobBoard + "-schema.json"; link.click(); URL.revokeObjectURL(url);
+          }}>Export schema</button>
+          <button type="button" disabled={busy} onClick={async () => {
+            if (!window.confirm("Delete this schema? Existing preferences must be removed first.")) return;
+            try { await preferenceRequest(profileId, "application-preferences/schemas/" + schemaEditing.jobBoard, "DELETE", {revision: schemaEditing.revision}); await load(); setSchemaEditing(null); } catch (err) { setError(String(err)); }
+          }}>Delete schema</button>
           {error && <p role="alert">{error}</p>}
         </FloatingDialog>
       )}
