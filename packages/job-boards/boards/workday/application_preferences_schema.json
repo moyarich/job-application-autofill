@@ -3,50 +3,6 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "employerHost": {
-      "type": "string",
-      "title": "Workday employer hostname",
-      "pattern": "^[a-z0-9-]+\\.wd[0-9]+\\.myworkdayjobs\\.com$",
-      "description": "Use the exact hostname from the job posting. Employer-specific questions appear only for the corresponding tenant; unverified questions are not generated.",
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
-    "acceptCookies": {
-      "type": "boolean",
-      "title": "Accept cookies automatically on this employer’s site",
-      "description": "Only applies when the hostname matches the Workday job URL.",
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
-    "accentureCommunications": {
-      "type": "boolean",
-      "title": "Accenture only — I agree to receive information, feedback surveys and job opportunities",
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
-    "accentureFormerEmployee": {
-      "type": "string",
-      "title": "Have you worked for Accenture or its affiliates?",
-      "enum": [
-        "Yes",
-        "No"
-      ],
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
-    "automaticRequisition": {
-      "type": "string",
-      "title": "Automatically apply and submit for this requisition only",
-      "description": "Accenture-style R-number requisitions only, such as R00363415. Leave blank for manual review and submission. Relativity's 26-0246 requisition is not eligible for automatic submission.",
-      "pattern": "^R[0-9]+$",
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
     "referralSource": {
       "title": "How did you hear about us?",
       "description": "Enter the exact source listed by the employer. Leave blank if unknown.",
@@ -85,28 +41,6 @@
         "No"
       ]
     },
-    "accentureProject": {
-      "type": "string",
-      "title": "At your current employer, are you working on an Accenture project or have you worked on one in the past 24 months?",
-      "enum": [
-        "Yes",
-        "No"
-      ],
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
-    "accentureContractor": {
-      "type": "string",
-      "title": "Are you a current or former contractor for Accenture?",
-      "enum": [
-        "Yes",
-        "No"
-      ],
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
     "governmentEmployment": {
       "type": "string",
       "title": "In the past five years, have you been employed by or interned with a state-owned entity, government or military?",
@@ -115,29 +49,6 @@
         "No"
       ]
     },
-    "accentureRestrictions": {
-      "type": "string",
-      "title": "Do you have notification, recusal, approval or other restrictions on employment discussions with Accenture?",
-      "enum": [
-        "Yes",
-        "No"
-      ],
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
-    "onsiteRequirements": {
-      "type": "string",
-      "title": "Can you meet the on-site, hybrid and travel requirements for this job on an ongoing basis?",
-      "enum": [
-        "Yes",
-        "No"
-      ],
-      "description": "Used only for the requisition specified above.",
-      "x-ui": {
-        "widget": "hidden"
-      }
-    },
     "interviewAccommodation": {
       "type": "string",
       "title": "Do you require reasonable accommodations to participate in the interview process?",
@@ -145,34 +56,7 @@
         "Yes",
         "No"
       ]
-    },
-    "accentureAiScreening": {
-      "type": "string",
-      "title": "How should Accenture process your application?",
-      "enum": [
-        "Continue with AI screening",
-        "Continue without AI screening"
-      ],
-      "description": "Accenture may use AI to assess your match and move your application forward. The hiring team makes the final decision. You can opt out.",
-      "x-ui": {
-        "widget": "hidden"
-      }
     }
   },
-  "x-ui": {
-    "groups": [
-      {
-        "title": "Reusable application answers",
-        "fields": [
-          "referralSource",
-          "age18",
-          "usWorkAuthorization",
-          "visaSponsorship",
-          "employmentAgreements",
-          "governmentEmployment",
-          "interviewAccommodation"
-        ]
-      }
-    ]
-  }
+  "title": "Workday application preferences"
 }

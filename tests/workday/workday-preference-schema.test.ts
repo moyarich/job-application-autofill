@@ -11,11 +11,12 @@ const schema = JSON.parse(
   ),
 );
 
-test("Workday exposes reusable answers without requiring a tenant", () => {
-  expect(schema.required ?? []).not.toContain("employerHost");
-  const fields = schema["x-ui"].groups[0].fields;
-  expect(fields).toContain("usWorkAuthorization");
-  expect(fields).toContain("visaSponsorship");
-  expect(schema.properties.employerHost["x-ui"].widget).toBe("hidden");
-  expect(schema.properties.automaticRequisition["x-ui"].widget).toBe("hidden");
+test("Workday schema contains only reusable standard JSON Schema fields", () => {
+  expect(schema.type).toBe("object");
+  expect(schema.additionalProperties).toBe(false);
+  expect(schema.properties.usWorkAuthorization.enum).toEqual(["Yes", "No"]);
+  expect(schema.properties.visaSponsorship.enum).toEqual(["Yes", "No"]);
+  expect(schema.properties).not.toHaveProperty("employerHost");
+  expect(schema.properties).not.toHaveProperty("automaticRequisition");
+  expect(JSON.stringify(schema)).not.toMatch(/accenture|x-ui/i);
 });

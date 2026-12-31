@@ -20,7 +20,7 @@ export function createApplicationPreferences(
 ) {
   const select = `SELECT id,name,is_default AS isDefault,data_json AS dataJson,
     job_board AS jobBoard,revision,updated_at AS updatedAt FROM application_preferences WHERE profile_id=?`;
-  const ajv = new Ajv({ allErrors: true });
+  const ajv = new Ajv({ allErrors: true, addUsedSchema: false });
   addFormats(ajv);
   ajv.addKeyword({ keyword: "x-autofill", valid: true });
   ajv.addKeyword({ keyword: "x-ui", valid: true });

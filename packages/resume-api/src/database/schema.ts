@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 
-const CURRENT_SCHEMA_VERSION = 19;
+const CURRENT_SCHEMA_VERSION = 20;
 const initialTables = [
   "profiles.sql",
   "profile-contact.sql",
@@ -92,6 +92,30 @@ function migrateApplicationStatuses(db: DatabaseSync) {
   `);
 }
 
+/** Preserve removed employer-specific settings without exposing or executing them. */
+function migrateWorkdayPreferences(db: DatabaseSync) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS legacy_workday_preferences (
+      preference_id TEXT PRIMARY KEY REFERENCES application_preferences(id) ON DELETE CASCADE,
+      data_json TEXT NOT NULL CHECK(json_valid(data_json))
+    );
+    CREATE TABLE IF NOT EXISTS workspace_preference_schemas (
+      profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      job_board TEXT NOT NULL,
+      schema_json TEXT NOT NULL,
+      PRIMARY KEY(profile_id, job_board)
+    );
+    INSERT OR IGNORE INTO legacy_workday_preferences(preference_id,data_json)
+      SELECT id,data_json FROM application_preferences
+      WHERE job_board='workday'
+      AND NOT EXISTS (SELECT 1 FROM workspace_preference_schemas s WHERE s.profile_id=application_preferences.profile_id AND s.job_board='workday')
+      AND EXISTS (SELECT 1 FROM json_each(data_json) WHERE key IN ('employerHost','acceptCookies','accentureCommunications','accentureFormerEmployee','automaticRequisition','accentureProject','accentureContractor','accentureRestrictions','onsiteRequirements','accentureAiScreening'));
+    UPDATE application_preferences
+      SET data_json=json_remove(data_json,'$.employerHost','$.acceptCookies','$.accentureCommunications','$.accentureFormerEmployee','$.automaticRequisition','$.accentureProject','$.accentureContractor','$.accentureRestrictions','$.onsiteRequirements','$.accentureAiScreening'),revision=revision+1
+      WHERE id IN (SELECT preference_id FROM legacy_workday_preferences);
+  `);
+}
+
 /** Initialize current tables or upgrade an existing database without discarding data. */
 export function initializeDatabase(db: DatabaseSync): void {
   const version = (
@@ -131,6 +155,7 @@ export function initializeDatabase(db: DatabaseSync): void {
       db.exec(tableSql("connection-mcp-resolution.sql"));
       db.exec(tableSql("connection-mcp-schedules.sql"));
       migrateApplicationStatuses(db);
+    migrateWorkdayPreferences(db);
       db.exec("PRAGMA user_version = " + CURRENT_SCHEMA_VERSION);
       db.exec("COMMIT");
     } catch (error) {
@@ -157,6 +182,7 @@ export function initializeDatabase(db: DatabaseSync): void {
     }
     migratePreferenceBoards(db);
     migrateApplicationStatuses(db);
+    migrateWorkdayPreferences(db);
     db.exec("PRAGMA user_version = " + CURRENT_SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {
