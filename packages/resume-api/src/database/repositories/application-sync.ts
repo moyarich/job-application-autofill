@@ -65,7 +65,9 @@ export function decodeStatus(
 ): Status | undefined {
   return (
     statuses.find((status) => mapping.values[status] === value) ??
-    (value === mapping.legacyReview ? "in_progress" : undefined)
+    (mapping.legacyReview !== undefined && value === mapping.legacyReview
+      ? "in_progress"
+      : undefined)
   );
 }
 
