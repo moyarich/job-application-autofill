@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
+import { openStore, DEFAULT_PROFILE_ID } from "../../packages/resume-api/src/database/store.ts";
 import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
 
 test("Workday editor shows Accenture questions only for its exact employer host", async ({
@@ -38,8 +38,9 @@ test("Workday editor shows Accenture questions only for its exact employer host"
     await expect(questions).toHaveCount(0);
     await dialog.getByRole("button", { name: "Save preference" }).click();
     await expect(dialog).toHaveCount(0);
-    const saved = store.listApplicationPreferences().find((p) => p.name === "Workday tenant");
-    expect(saved?.data).toEqual({ employerHost: "kcura.wd1.myworkdayjobs.com" });
+    const saved = store.listApplicationPreferences(DEFAULT_PROFILE_ID).find((p) => p.name === "Workday tenant");
+    expect(saved?.data).toMatchObject({ employerHost: "kcura.wd1.myworkdayjobs.com" });
+    expect(saved?.data).not.toHaveProperty("accentureFormerEmployee");
   } finally {
     store.close();
   }

@@ -189,6 +189,7 @@ export function ApplicationReview({
             key={activeProfileId + applicationId}
             profileId={activeProfileId}
             applicationId={applicationId}
+            applicationUrl={job.url}
           />
         </details>
       )}

@@ -59,13 +59,19 @@ function PreferenceDetails({
   preference: ApplicationPreference;
   boardSchema?: BoardPreferenceSchema;
 }) {
+  const groups = (boardSchema?.schema as (RJSFSchema & { "x-ui"?: SchemaPresentation }) | undefined)?.["x-ui"]?.groups ?? [];
+  const hidden = new Set(
+    groups
+      .filter(({ when }) => when && preference.data[when.field] !== when.equals)
+      .flatMap(({ fields }) => fields),
+  );
   const labels = boardSchema
-    ? Object.entries(boardSchema.schema.properties ?? {}).map(
-        ([key, field]) => [
+    ? Object.entries(boardSchema.schema.properties ?? {})
+        .filter(([key]) => !hidden.has(key) && (preference.jobBoard !== "workday" || preference.data[key] !== undefined))
+        .map(([key, field]) => [
           key,
           typeof field === "object" ? (field.title ?? key) : key,
-        ],
-      )
+        ])
     : Object.keys(preference.data).map((key) => [key, key]);
   return (
     <dl className="preference-details">
@@ -91,12 +97,14 @@ function PreferenceEditor({
   onClose,
   schemas,
   applicationBoard,
+  applicationHost,
 }: {
   profileId: string;
   preference: ApplicationPreference | null;
   onSaved: (saved: ApplicationPreference) => Promise<void>;
   schemas: BoardPreferenceSchema[];
   applicationBoard: string | null | undefined;
+  applicationHost?: string | null;
   onClose: () => void;
 }) {
   const formId = useId();
@@ -112,14 +120,21 @@ function PreferenceEditor({
     [boardSchema],
   );
   const [drafts, setDrafts] = useState<Record<string, PreferenceData>>({
-    [jobBoard ?? ""]: preference?.data ?? {},
+    [jobBoard ?? ""]: preference?.data ?? (jobBoard === "workday" && applicationHost ? { employerHost: applicationHost } : {}),
   });
   const data: PreferenceData = drafts[jobBoard ?? ""] ?? {};
   const onFormChange = (event: IChangeEvent<PreferenceFormData>) => {
     setData((event.formData ?? {}) as PreferenceData);
   };
   const onFormSubmit = (event: IChangeEvent<PreferenceFormData>) => {
-    void save((event.formData ?? {}) as PreferenceData);
+    const savedData: PreferenceData = { ...(event.formData ?? {}) };
+    const groups = (boardSchema as (RJSFSchema & { "x-ui"?: SchemaPresentation }) | undefined)?.["x-ui"]?.groups ?? [];
+    // Do not persist a previous tenant's answers when the hostname changes.
+    for (const { fields, when } of groups) {
+      if (when && savedData[when.field] !== when.equals)
+        for (const key of fields) delete savedData[key];
+    }
+    void save(savedData);
   };
   function setData(value: PreferenceData) {
     setDrafts((current) => ({ ...current, [jobBoard ?? ""]: value }));
@@ -256,9 +271,11 @@ function PreferenceEditor({
 export function ApplicationPreferences({
   profileId,
   applicationId,
+  applicationUrl,
 }: {
   profileId: string;
   applicationId?: string;
+  applicationUrl?: string;
 }) {
   const [schemas, setSchemas] = useState<BoardPreferenceSchema[]>([]);
   const [applicationBoard, setApplicationBoard] = useState<string | null>();
@@ -270,6 +287,13 @@ export function ApplicationPreferences({
   const [viewing, setViewing] = useState<ApplicationPreference | null>(null);
   const [deleting, setDeleting] = useState<ApplicationPreference | null>(null);
   const pagination = useListPagination(preferences);
+  const applicationHost = useMemo(() => {
+    try {
+      return applicationUrl ? new URL(applicationUrl).hostname : null;
+    } catch {
+      return null;
+    }
+  }, [applicationUrl]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const selectionPath = `applications/${applicationId}/preference`;
@@ -378,6 +402,7 @@ export function ApplicationPreferences({
           preference={editing}
           schemas={schemas}
           applicationBoard={applicationBoard}
+          applicationHost={applicationHost}
           onSaved={async () => { await load(); }}
           onClose={() => setEditing(undefined)}
         />
