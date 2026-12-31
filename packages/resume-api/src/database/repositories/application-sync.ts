@@ -7,19 +7,26 @@ type Field = (typeof keys)[number];
 const statuses = [
   "saved",
   "in_progress",
-  "ready_for_review",
   "submitted",
   "interview",
   "rejected",
 ] as const;
 type Status = (typeof statuses)[number];
-type StatusMapping = { fieldId: string; values: Record<Status, string> };
+type StatusMapping = {
+  fieldId: string;
+  values: Record<Status, string>;
+  /** Previous Airtable label; accepted on import as "in_progress", never exported. */
+  legacyReview?: string;
+};
 
 export function parseStatusMapping(
   raw: unknown,
   used: string[],
 ): StatusMapping {
-  const value = raw as Partial<StatusMapping> | null;
+  const value = raw as
+    | (Partial<StatusMapping> & { values?: Record<string, string> })
+    | null;
+  const legacyReview = value?.legacyReview ?? value?.values?.ready_for_review;
   if (
     !value ||
     typeof value.fieldId !== "string" ||
@@ -33,7 +40,12 @@ export function parseStatusMapping(
         value.values[status].length > 500,
     ) ||
     new Set(statuses.map((status) => value.values?.[status])).size !==
-      statuses.length
+      statuses.length ||
+    (legacyReview !== undefined &&
+      (typeof legacyReview !== "string" ||
+        !legacyReview.trim() ||
+        legacyReview.length > 500 ||
+        statuses.some((status) => value.values?.[status] === legacyReview)))
   )
     throw new Error(
       "Map each application status to a distinct Airtable value.",
@@ -43,6 +55,7 @@ export function parseStatusMapping(
     values: Object.fromEntries(
       statuses.map((status) => [status, value.values![status]]),
     ) as StatusMapping["values"],
+    ...(legacyReview === undefined ? {} : { legacyReview }),
   };
 }
 
@@ -50,7 +63,10 @@ export function decodeStatus(
   mapping: StatusMapping,
   value: unknown,
 ): Status | undefined {
-  return statuses.find((status) => mapping.values[status] === value);
+  return (
+    statuses.find((status) => mapping.values[status] === value) ??
+    (value === mapping.legacyReview ? "in_progress" : undefined)
+  );
 }
 
 function encodeStatus(mapping: StatusMapping, status: unknown): string {

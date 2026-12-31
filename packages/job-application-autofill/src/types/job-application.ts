@@ -1,7 +1,6 @@
 export type ApplicationStatus =
   | "saved"
   | "in_progress"
-  | "ready_for_review"
   | "submitted"
   | "interview"
   | "rejected";

@@ -32,14 +32,7 @@ export function createContinueAfterChallenge(
         signupPrepared: updated.signupPrepared ?? current?.signupPrepared,
       }));
       setReviewed(false);
-      changeJob(
-        updated.jobId,
-        updated.state === "submitted"
-          ? "submitted"
-          : updated.state === "ready_for_review"
-            ? "ready_for_review"
-            : "in_progress",
-      );
+      changeJob(updated.jobId, updated.state === "submitted" ? "submitted" : "in_progress");
       setMessage(updated.message);
     } catch (error) {
       if (recoverSession) {

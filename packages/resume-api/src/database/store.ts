@@ -116,7 +116,6 @@ type JobRecord = {
 const STATUSES = new Set([
   "saved",
   "in_progress",
-  "ready_for_review",
   "submitted",
   "interview",
   "rejected",

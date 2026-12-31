@@ -397,9 +397,7 @@ export function Opportunities({
                       className="primary"
                       disabled={
                         !job.url ||
-                        (!["in_progress", "ready_for_review"].includes(
-                          job.status,
-                        ) &&
+                        (job.status !== "in_progress" &&
                           (!job.resumeId ||
                             !resumeVersions.some(
                               (resume) => resume.id === job.resumeId,
@@ -407,7 +405,7 @@ export function Opportunities({
                       }
                       onClick={() => void prepareJob(job)}
                     >
-                      {["in_progress", "ready_for_review"].includes(job.status)
+                      {job.status === "in_progress"
                         ? "Continue application"
                         : "Apply"}
                     </button>
