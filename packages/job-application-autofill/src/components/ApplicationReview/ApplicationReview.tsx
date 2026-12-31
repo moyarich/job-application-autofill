@@ -72,6 +72,14 @@ function ApplicationHeading({
       </div>
 
       <div className="application-context">
+        {job && (
+          <span>
+            Application status:
+            <span className="application-state" data-state={job.status}>
+              {job.status.replaceAll("_", " ")}
+            </span>
+          </span>
+        )}
         {job?.url && (
           <a href={job.url} target="_blank" rel="noopener noreferrer">
             View job posting <ArrowUpRight size={14} />
