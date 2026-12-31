@@ -30,7 +30,11 @@ const validator = customizeValidator<PreferenceFormData>({ ajvOptionsOverrides: 
 
 
 type SchemaPresentation = {
-  groups?: { title: string; fields: string[] }[];
+  groups?: {
+    title: string;
+    fields: string[];
+    when?: { field: string; equals: string };
+  }[];
   widget?: string;
 };
 

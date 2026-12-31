@@ -6,11 +6,13 @@
     "employerHost": {
       "type": "string",
       "title": "Workday employer hostname",
-      "pattern": "^[a-z0-9-]+\\.wd[0-9]+\\.myworkdayjobs\\.com$"
+      "pattern": "^[a-z0-9-]+\\.wd[0-9]+\\.myworkdayjobs\\.com$",
+      "description": "Use the exact hostname from the job posting. Employer-specific questions appear only for the corresponding tenant; unverified questions are not generated."
     },
     "acceptCookies": {
       "type": "boolean",
-      "title": "Accept cookies automatically on this employer’s site"
+      "title": "Accept cookies automatically on this employer’s site",
+      "description": "Only applies when the hostname matches the Workday job URL."
     },
     "accentureCommunications": {
       "type": "boolean",
@@ -19,39 +21,16 @@
     "accentureFormerEmployee": {
       "type": "string",
       "title": "Have you worked for Accenture or its affiliates?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "automaticRequisition": {
       "type": "string",
       "title": "Automatically apply and submit for this requisition only",
-      "description": "Enter an exact ID such as R00363415. Leave blank to review and submit manually.",
+      "description": "Accenture-style R-number requisitions only, such as R00363415. Leave blank for manual review and submission. Relativity's 26-0246 requisition is not eligible for automatic submission.",
       "pattern": "^R[0-9]+$"
-    },
-    "country": {
-      "type": "string",
-      "title": "Country"
-    },
-    "currency": {
-      "type": "string",
-      "title": "Currency"
-    },
-    "workArrangement": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "title": "Work arrangement"
-    },
-    "employmentType": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "title": "Employment type"
-    },
-    "availabilityType": {
-      "type": "string",
-      "title": "Availability"
     },
     "referralSource": {
       "title": "How did you hear about us?",
@@ -62,77 +41,122 @@
     "age18": {
       "type": "string",
       "title": "Are you at least 18 years of age?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "usWorkAuthorization": {
       "type": "string",
       "title": "Are you legally authorized to work in the United States?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "visaSponsorship": {
       "type": "string",
       "title": "Will you now or in the future require sponsorship or support for employment visa status?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "employmentAgreements": {
       "type": "string",
       "title": "Have you entered into any non-disclosure, non-solicit or non-compete agreement or understanding?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "accentureProject": {
       "type": "string",
       "title": "At your current employer, are you working on an Accenture project or have you worked on one in the past 24 months?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "accentureContractor": {
       "type": "string",
       "title": "Are you a current or former contractor for Accenture?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "governmentEmployment": {
       "type": "string",
       "title": "In the past five years, have you been employed by or interned with a state-owned entity, government or military?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "accentureRestrictions": {
       "type": "string",
       "title": "Do you have notification, recusal, approval or other restrictions on employment discussions with Accenture?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "onsiteRequirements": {
       "type": "string",
       "title": "Can you meet the on-site, hybrid and travel requirements for this job on an ongoing basis?",
-      "enum": ["Yes", "No"],
+      "enum": [
+        "Yes",
+        "No"
+      ],
       "description": "Used only for the requisition specified above."
     },
     "interviewAccommodation": {
       "type": "string",
       "title": "Do you require reasonable accommodations to participate in the interview process?",
-      "enum": ["Yes", "No"]
+      "enum": [
+        "Yes",
+        "No"
+      ]
     },
     "accentureAiScreening": {
       "type": "string",
       "title": "How should Accenture process your application?",
-      "enum": ["Continue with AI screening", "Continue without AI screening"],
+      "enum": [
+        "Continue with AI screening",
+        "Continue without AI screening"
+      ],
       "description": "Accenture may use AI to assess your match and move your application forward. The hiring team makes the final decision. You can opt out."
     }
   },
   "x-ui": {
     "groups": [
       {
-        "title": "Employer and automation",
-        "fields": ["employerHost", "automaticRequisition", "acceptCookies"]
+        "title": "Employer",
+        "fields": [
+          "employerHost",
+          "acceptCookies"
+        ]
       },
       {
-        "title": "Application answers",
+        "title": "Accenture — employer application",
+        "when": {
+          "field": "employerHost",
+          "equals": "accenture.wd103.myworkdayjobs.com"
+        },
         "fields": [
+          "automaticRequisition",
           "referralSource",
           "accentureFormerEmployee",
           "accentureCommunications"
         ]
       },
       {
-        "title": "Accenture application questions",
+        "title": "Accenture — screening questions",
+        "when": {
+          "field": "employerHost",
+          "equals": "accenture.wd103.myworkdayjobs.com"
+        },
         "fields": [
           "age18",
           "usWorkAuthorization",
@@ -145,16 +169,6 @@
           "onsiteRequirements",
           "interviewAccommodation",
           "accentureAiScreening"
-        ]
-      },
-      {
-        "title": "Job preferences",
-        "fields": [
-          "country",
-          "workArrangement",
-          "employmentType",
-          "currency",
-          "availabilityType"
         ]
       }
     ]

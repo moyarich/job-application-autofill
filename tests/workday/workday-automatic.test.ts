@@ -28,6 +28,21 @@ const preference = {
 it("scopes Workday decisions by host and requisition", () => {
   expect(workdayOptions(preference, url).apply).toBe(true);
   expect(workdayOptions(preference, url + "2").apply).toBe(false);
+  const relativityUrl =
+    "https://kcura.wd1.myworkdayjobs.com/en-US/External_Career_Site/job/Illinois/Software-Engineer_26-0246";
+  expect(
+    workdayOptions(
+      {
+        jobBoard: "workday",
+        data: {
+          employerHost: "kcura.wd1.myworkdayjobs.com",
+          acceptCookies: true,
+        },
+      },
+      relativityUrl,
+    ),
+  ).toEqual({ acceptCookies: true, communications: false, apply: false });
+  expect(workdayOptions(preference, relativityUrl)).toEqual({});
   expect(
     workdayOptions(preference, url.replace("accenture.", "other.")),
   ).toEqual({});

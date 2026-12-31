@@ -25,7 +25,6 @@ export function workdayOptions(
     preference?.jobBoard !== "workday" ||
     !settings ||
     settings.employerHost !== url.host ||
-    !id ||
     url.protocol !== "https:" ||
     url.port ||
     url.username ||
@@ -37,7 +36,8 @@ export function workdayOptions(
     acceptCookies: settings.acceptCookies === true,
     communications:
       url.host === accenture && settings.accentureCommunications === true,
-    apply: settings.automaticRequisition === id,
+    // Other Workday requisition formats still support cookies, not automatic submission.
+    apply: Boolean(id && settings.automaticRequisition === id),
   };
 }
 
