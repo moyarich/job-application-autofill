@@ -274,6 +274,7 @@ export function ApplicationPreferences({
   applicationId?: string;
   applicationUrl?: string;
 }) {
+  const [tab, setTab] = useState<"preferences" | "schemas">("preferences");
   const [schemaEditing, setSchemaEditing] = useState<BoardPreferenceSchema | null>(null);
   const [schemaDraft, setSchemaDraft] = useState("");
   const [schemaVersions, setSchemaVersions] = useState<{revision: number; schema: RJSFSchema | null}[]>([]);
@@ -360,21 +361,23 @@ export function ApplicationPreferences({
     >
       <div className="panel-title horizontal">
         <h2>Application preferences</h2>
-        <button type="button" className="primary" disabled={busy || applicationBoard === null} onClick={() => setEditing(null)}>
+        {(applicationId || tab === "preferences") && <button type="button" className="primary" disabled={busy || applicationBoard === null} onClick={() => setEditing(null)}>
           <Plus size={16} aria-hidden="true" /> New preference
-        </button>
+        </button>}
       </div>
-      {!applicationId && (
-        <details className="preference-schema-manager">
-          <summary>Manage preference schemas</summary>
-          <p>Import, edit or restore the JSON Schema used to render each job board’s preferences.</p>
-          <div className="preference-schema-list">
+      {!applicationId && <nav className="preference-tabs" aria-label="Preference sections">
+        <button type="button" className="secondary" aria-pressed={tab === "preferences"} disabled={busy} onClick={() => { if (schemaEditing && schemaDraft !== JSON.stringify(schemaEditing.schema,null,2) && !window.confirm("Discard unsaved schema changes?")) return; setSchemaEditing(null); setError(""); setTab("preferences"); }}>Saved preferences</button>
+        <button type="button" className="secondary" aria-pressed={tab === "schemas"} disabled={busy} onClick={() => { setError(""); setTab("schemas"); }}>Preference schemas</button>
+      </nav>}
+      {!applicationId && tab === "schemas" && (
+        <div className="preference-schema-workspace">
+          <nav aria-label="Job board schemas" className="preference-schema-list">
+
             {availableBoards.map(board => {
               const entry = schemas.find(schema => schema.jobBoard === board.jobBoard);
               return (
-                <div className="preference-schema-row" key={board.jobBoard}>
-                  <div><strong>{board.label}</strong><small>{entry ? "Revision " + entry.revision : "No active schema"}</small></div>
-                  <button type="button" className="secondary" disabled={busy} onClick={async () => {
+                <button key={board.jobBoard} type="button" className="preference-schema-row secondary" aria-pressed={schemaEditing?.jobBoard === board.jobBoard} disabled={busy} onClick={async () => {
+                    if (schemaEditing && schemaDraft !== JSON.stringify(schemaEditing.schema,null,2) && !window.confirm("Discard unsaved schema changes?")) return;
                     setBusy(true);
                     setError("");
                     try {
@@ -384,15 +387,14 @@ export function ApplicationPreferences({
                       setSchemaVersions(result.versions);
                       setSchemaDraft(JSON.stringify(schema,null,2));
                     } catch (err) { setError(String(err)); } finally { setBusy(false); }
-                  }}>{entry ? "Edit schema" : "Create schema"}</button>
-                </div>
+                  }}><strong>{board.label}</strong><small>{entry ? "Revision " + entry.revision : "No active schema"}</small></button>
               );
             })}
-          </div>
-        </details>
-      )}
+          </nav>
+          {!schemaEditing && <p>Select a job board to manage its schema.</p>}
       {schemaEditing && (
-        <FloatingDialog title={schemaEditing.label + " schema"} onClose={() => { if (!busy) { setSchemaEditing(null); setError(""); } }}>
+        <div className="preference-schema-content">
+          <h3>{schemaEditing.label}</h3>
           <div className="preference-schema-editor">
             <p className="preference-schema-hint">Editing revision {schemaEditing.revision}. Saving creates a new revision.</p>
             <div className="preference-schema-toolbar">
@@ -449,9 +451,12 @@ export function ApplicationPreferences({
               }}>Delete schema</button>}
             </div>
           </div>
-        </FloatingDialog>
+        </div>
+      )}
+        </div>
       )}
       {error && !schemaEditing && <p role="alert">{error}</p>}
+      {(applicationId || tab === "preferences") && <>
       {applicationId && (
         <button type="button" className="secondary" disabled={busy || selectedId === null} onClick={() => void choose("")}>
           Use default{defaultPreference ? " — " + defaultPreference.name : ""}
@@ -543,6 +548,7 @@ export function ApplicationPreferences({
           {error && <p role="alert">{error}</p>}
         </FloatingDialog>
       )}
+      </>}
     </section>
   );
 }
