@@ -76,14 +76,13 @@ export async function fillScreeningPreferences(
 ) {
   const result = { filled: [] as string[], missing: [] as string[] };
   if (
-    preference?.jobBoard !== "workday" ||
-    preference.data.employerHost !== host
+    preference?.jobBoard !== "workday"
   )
     return result;
   const data = preference.data;
   const url = new URL(page.url());
   if (
-    url.origin !== "https://" + host ||
+    url.protocol !== "https:" || !/^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/.test(url.host) ||
     !url.pathname.includes("/apply") ||
     !(await page
       .getByRole("heading", { name: /^Application Questions$/i })
@@ -107,6 +106,7 @@ export async function fillScreeningPreferences(
     if (key) matches.set(key, [...(matches.get(key) ?? []), control]);
   }
   for (const [key, fields] of matches) {
+    if ((key.startsWith("accenture") || key === "onsiteRequirements") && (url.hostname !== host || data.employerHost !== host)) continue;
     const answer = data[key];
     if (typeof answer !== "string" || !answer) continue;
     if (

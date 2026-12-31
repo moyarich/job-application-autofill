@@ -7,16 +7,25 @@
       "type": "string",
       "title": "Workday employer hostname",
       "pattern": "^[a-z0-9-]+\\.wd[0-9]+\\.myworkdayjobs\\.com$",
-      "description": "Use the exact hostname from the job posting. Employer-specific questions appear only for the corresponding tenant; unverified questions are not generated."
+      "description": "Use the exact hostname from the job posting. Employer-specific questions appear only for the corresponding tenant; unverified questions are not generated.",
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "acceptCookies": {
       "type": "boolean",
       "title": "Accept cookies automatically on this employer’s site",
-      "description": "Only applies when the hostname matches the Workday job URL."
+      "description": "Only applies when the hostname matches the Workday job URL.",
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "accentureCommunications": {
       "type": "boolean",
-      "title": "Accenture only — I agree to receive information, feedback surveys and job opportunities"
+      "title": "Accenture only — I agree to receive information, feedback surveys and job opportunities",
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "accentureFormerEmployee": {
       "type": "string",
@@ -24,13 +33,19 @@
       "enum": [
         "Yes",
         "No"
-      ]
+      ],
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "automaticRequisition": {
       "type": "string",
       "title": "Automatically apply and submit for this requisition only",
       "description": "Accenture-style R-number requisitions only, such as R00363415. Leave blank for manual review and submission. Relativity's 26-0246 requisition is not eligible for automatic submission.",
-      "pattern": "^R[0-9]+$"
+      "pattern": "^R[0-9]+$",
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "referralSource": {
       "title": "How did you hear about us?",
@@ -76,7 +91,10 @@
       "enum": [
         "Yes",
         "No"
-      ]
+      ],
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "accentureContractor": {
       "type": "string",
@@ -84,7 +102,10 @@
       "enum": [
         "Yes",
         "No"
-      ]
+      ],
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "governmentEmployment": {
       "type": "string",
@@ -100,7 +121,10 @@
       "enum": [
         "Yes",
         "No"
-      ]
+      ],
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "onsiteRequirements": {
       "type": "string",
@@ -109,7 +133,10 @@
         "Yes",
         "No"
       ],
-      "description": "Used only for the requisition specified above."
+      "description": "Used only for the requisition specified above.",
+      "x-ui": {
+        "widget": "hidden"
+      }
     },
     "interviewAccommodation": {
       "type": "string",
@@ -126,49 +153,24 @@
         "Continue with AI screening",
         "Continue without AI screening"
       ],
-      "description": "Accenture may use AI to assess your match and move your application forward. The hiring team makes the final decision. You can opt out."
+      "description": "Accenture may use AI to assess your match and move your application forward. The hiring team makes the final decision. You can opt out.",
+      "x-ui": {
+        "widget": "hidden"
+      }
     }
   },
   "x-ui": {
     "groups": [
       {
-        "title": "Employer",
+        "title": "Reusable application answers",
         "fields": [
-          "employerHost",
-          "acceptCookies"
-        ]
-      },
-      {
-        "title": "Accenture — employer application",
-        "when": {
-          "field": "employerHost",
-          "equals": "accenture.wd103.myworkdayjobs.com"
-        },
-        "fields": [
-          "automaticRequisition",
           "referralSource",
-          "accentureFormerEmployee",
-          "accentureCommunications"
-        ]
-      },
-      {
-        "title": "Accenture — screening questions",
-        "when": {
-          "field": "employerHost",
-          "equals": "accenture.wd103.myworkdayjobs.com"
-        },
-        "fields": [
           "age18",
           "usWorkAuthorization",
           "visaSponsorship",
           "employmentAgreements",
-          "accentureProject",
-          "accentureContractor",
           "governmentEmployment",
-          "accentureRestrictions",
-          "onsiteRequirements",
-          "interviewAccommodation",
-          "accentureAiScreening"
+          "interviewAccommodation"
         ]
       }
     ]

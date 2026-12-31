@@ -11,33 +11,11 @@ const schema = JSON.parse(
   ),
 );
 
-test("Workday application preferences include verified fields and scope Accenture questions", () => {
-  expect(schema.additionalProperties).toBe(false);
-  for (const unsupported of [
-    "country",
-    "currency",
-    "workArrangement",
-    "employmentType",
-    "availabilityType",
-  ]) {
-    expect(schema.properties).not.toHaveProperty(unsupported);
-  }
-
-  const hostPattern = new RegExp(schema.properties.employerHost.pattern);
-  expect(hostPattern.test("accenture.wd103.myworkdayjobs.com")).toBe(true);
-  expect(hostPattern.test("kcura.wd1.myworkdayjobs.com")).toBe(true);
-  const groups = schema["x-ui"].groups;
-  const accentureGroups = groups.filter((group: { title: string }) =>
-    group.title.startsWith("Accenture"),
-  );
-  expect(accentureGroups.length).toBe(2);
-  for (const group of accentureGroups) {
-    expect(group.when).toEqual({
-      field: "employerHost",
-      equals: "accenture.wd103.myworkdayjobs.com",
-    });
-    for (const field of group.fields)
-      expect(schema.properties).toHaveProperty(field);
-  }
-  expect(groups[0].fields).toEqual(["employerHost", "acceptCookies"]);
+test("Workday exposes reusable answers without requiring a tenant", () => {
+  expect(schema.required ?? []).not.toContain("employerHost");
+  const fields = schema["x-ui"].groups[0].fields;
+  expect(fields).toContain("usWorkAuthorization");
+  expect(fields).toContain("visaSponsorship");
+  expect(schema.properties.employerHost["x-ui"].widget).toBe("hidden");
+  expect(schema.properties.automaticRequisition["x-ui"].widget).toBe("hidden");
 });

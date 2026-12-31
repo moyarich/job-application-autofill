@@ -47,9 +47,10 @@ export async function fillReferralSource(page: Page, preference?: Preference) {
     preference?.jobBoard !== "workday" ||
     typeof source !== "string" ||
     !source.trim() ||
-    new URL(page.url()).origin !== "https://" + preference.data.employerHost
+    !/^https:\/\/[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/.test(new URL(page.url()).origin)
   )
     return;
+  const origin = new URL(page.url()).origin;
   const input = page.getByLabel(/^How did you hear about us\?\s*\*?$/i);
   if (
     !(await input.isVisible()) ||
@@ -77,7 +78,7 @@ export async function fillReferralSource(page: Page, preference?: Preference) {
     .catch(() => {});
   if (
     (await match.count()) === 1 &&
-    new URL(page.url()).origin === "https://" + preference.data.employerHost
+    new URL(page.url()).origin === origin
   )
     await match.click({ timeout: 2500 });
   else {

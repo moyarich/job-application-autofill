@@ -97,14 +97,12 @@ function PreferenceEditor({
   onClose,
   schemas,
   applicationBoard,
-  applicationHost,
 }: {
   profileId: string;
   preference: ApplicationPreference | null;
   onSaved: (saved: ApplicationPreference) => Promise<void>;
   schemas: BoardPreferenceSchema[];
   applicationBoard: string | null | undefined;
-  applicationHost?: string | null;
   onClose: () => void;
 }) {
   const formId = useId();
@@ -120,7 +118,7 @@ function PreferenceEditor({
     [boardSchema],
   );
   const [drafts, setDrafts] = useState<Record<string, PreferenceData>>({
-    [jobBoard ?? ""]: preference?.data ?? (jobBoard === "workday" && applicationHost ? { employerHost: applicationHost } : {}),
+    [jobBoard ?? ""]: preference?.data ?? {},
   });
   const data: PreferenceData = drafts[jobBoard ?? ""] ?? {};
   const onFormChange = (event: IChangeEvent<PreferenceFormData>) => {
@@ -271,7 +269,6 @@ function PreferenceEditor({
 export function ApplicationPreferences({
   profileId,
   applicationId,
-  applicationUrl,
 }: {
   profileId: string;
   applicationId?: string;
@@ -287,13 +284,6 @@ export function ApplicationPreferences({
   const [viewing, setViewing] = useState<ApplicationPreference | null>(null);
   const [deleting, setDeleting] = useState<ApplicationPreference | null>(null);
   const pagination = useListPagination(preferences);
-  const applicationHost = useMemo(() => {
-    try {
-      return applicationUrl ? new URL(applicationUrl).hostname : null;
-    } catch {
-      return null;
-    }
-  }, [applicationUrl]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const selectionPath = `applications/${applicationId}/preference`;
@@ -402,7 +392,6 @@ export function ApplicationPreferences({
           preference={editing}
           schemas={schemas}
           applicationBoard={applicationBoard}
-          applicationHost={applicationHost}
           onSaved={async () => { await load(); }}
           onClose={() => setEditing(undefined)}
         />
