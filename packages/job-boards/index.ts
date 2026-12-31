@@ -1,5 +1,5 @@
 import { ADAPTERS } from "./boards/index.ts";
-export { ADAPTERS, applicationPreferenceSchemas } from "./boards/index.ts";
+export { ADAPTERS } from "./boards/index.ts";
 import type { Page } from "playwright";
 export type { JobSiteAdapter } from "./types.ts";
 

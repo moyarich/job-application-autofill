@@ -1,4 +1,4 @@
-import { applicationPreferenceSchemas } from "@moyarich/job-boards";
+import { applicationPreferenceSchemas } from "./seeds/application-preferences/index.ts";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";

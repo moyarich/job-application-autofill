@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 const schema = JSON.parse(
   readFileSync(
     new URL(
-      "../../packages/job-boards/boards/workday/application_preferences_schema.json",
+      "../../packages/resume-api/src/database/seeds/application-preferences/workday.json",
       import.meta.url,
     ),
     "utf8",
