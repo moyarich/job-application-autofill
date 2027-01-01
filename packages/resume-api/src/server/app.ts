@@ -33,10 +33,10 @@ function singleHeader(headers: Headers, name: string, label: string) {
 }
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
-export function createApiHandler(store: Store, options: { origin: string }) {
+export function createApiHandler(store: Store, options: { origin: string; workspaceOwnerId?: string }) {
   // Existing installations are local single-owner workspaces. Never grant a
   // newly registered account access to legacy data merely because it signed in.
-  const ownerId = process.env.MOYA_WORKSPACE_OWNER_ID;
+  const ownerId = options.workspaceOwnerId ?? process.env.MOYA_WORKSPACE_OWNER_ID;
   let attempts = 0;
   let windowStart = Date.now();
   const cookie = (token: string, age: number) => "moya_session=" + token + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + age + (options.origin.startsWith("https:") ? "; Secure" : "");
