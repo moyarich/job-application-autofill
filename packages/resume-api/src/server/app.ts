@@ -136,7 +136,7 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
         const resumeIdHeader = singleHeader(headers, "x-resume-id", "resume");
         const workspace = openAccountWorkspace(accountRoot, user.id);
         try {
-          return (await route({ req, url, store: workspace, profileId, resumeIdHeader })) ?? reply(404, { error: "Unknown API route." });
+          return (await route({ req, url, store: workspace, accountId: user.id, profileId, resumeIdHeader })) ?? reply(404, { error: "Unknown API route." });
         } finally {
           workspace.close();
         }
