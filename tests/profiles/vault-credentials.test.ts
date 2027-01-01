@@ -134,3 +134,13 @@ it("does not replace existing credentials or try API login in manual mode", asyn
     calls.some((c) => ["login", "unlock", "create"].includes(c.args[0])),
   ).toBe(false);
 });
+
+it("separates account credentials even when profile and employer identifiers match", async () => {
+  const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const b = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  items = [item, { ...item, name: credentialKey("a", identity, a) }];
+  expect(await workdayAccountAction("a", identity, "signup", a)).toBe("login");
+  expect(await workdayAccountAction("a", identity, "signup", b)).toBe("signup");
+  expect(credentialKey("a", identity, a)).not.toBe(credentialKey("a", identity, b));
+  expect(() => credentialKey("a", identity, "../legacy")).toThrow();
+});
