@@ -18,13 +18,14 @@ import type { VaultConnectionConfig } from "../../packages/job-boards/credential
 
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
 let directoryCount = 0;
-vi.mock("node:fs/promises", () => ({
+vi.mock("node:fs/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:fs/promises")>()),
   mkdtemp: vi.fn(async () => "/dev/shm/test-bw-" + ++directoryCount),
   rm: vi.fn(),
   writeFile: vi.fn(),
   unlink: vi.fn(),
 }));
-vi.mock("node:fs", () => ({ rmSync: vi.fn() }));
+vi.mock("node:fs", async (importOriginal) => ({ ...(await importOriginal<typeof import("node:fs")>()), rmSync: vi.fn() }));
 
 const identity = {
   provider: "workday",
