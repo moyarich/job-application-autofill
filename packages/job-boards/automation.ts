@@ -87,9 +87,9 @@ const applicationListeners = new Map<string, Set<() => void>>();
 export function subscribeApplication(
   id: string,
   listener: () => void,
+  accountId?: string,
 ): () => void {
-  if (!sessions.has(id))
-    throw new Error("Unknown or expired application session.");
+  requireOwnedSession(id, accountId);
   const listeners = applicationListeners.get(id) ?? new Set<() => void>();
   listeners.add(listener);
   applicationListeners.set(id, listeners);
@@ -749,17 +749,22 @@ export async function prepareApplication({
   }
 }
 
-export function getApplication(id: string) {
-  pruneClosedSessions();
+function requireOwnedSession(id: string, accountId?: string) {
   const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
-  return status(session);
+  if (!session || session.accountId !== accountId)
+    throw new Error("Unknown or expired application session.");
+  return session;
+}
+
+export function getApplication(id: string, accountId?: string) {
+  pruneClosedSessions();
+  return status(requireOwnedSession(id, accountId));
 }
 
 /** Observe manual employer navigation without running autofill or submitting. */
-export async function refreshApplicationState(id: string) {
-  getApplication(id);
-  const session = sessions.get(id)!;
+export async function refreshApplicationState(id: string, accountId?: string) {
+  pruneClosedSessions();
+  const session = requireOwnedSession(id, accountId);
   await flushRegistrationCredentials(session.page);
   if (
     session.running ||
