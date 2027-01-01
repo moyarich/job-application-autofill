@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { setupEncryptionKey } from "./setup-secrets.ts";
 import {
   readFileSync,
   writeFileSync,
@@ -162,6 +163,7 @@ export function main() {
       "Docker Engine",
     );
     mkdirSync(resolve(root, "sqlite-data"), { recursive: true, mode: 0o700 });
+    setupEncryptionKey(root);
     const { generated } = setupEnv();
     const composeEnv = credentialEnvironment();
     if (port !== undefined) composeEnv.MOYA_WEB_PORT = port;

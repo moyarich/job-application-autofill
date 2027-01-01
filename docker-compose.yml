@@ -32,7 +32,10 @@ services:
       MOYA_MCP_OAUTH_CONFIG: "${MOYA_MCP_OAUTH_CONFIG:-[]}"
       MOYA_MCP_ENDPOINTS: "${MOYA_MCP_ENDPOINTS:-}"
       MOYA_CONNECTOR_KEY: "${MOYA_CONNECTOR_KEY:-}"
+      MOYA_ENCRYPTION_KEY_FILE: /run/secrets/encryption_key
       MOYA_DB_PATH: /app/data/workspace-v22.sqlite
+    secrets:
+      - encryption_key
     expose:
       - "4177"
     init: true
@@ -123,3 +126,7 @@ volumes:
   vaultwarden-data:
   bitwarden-cli-data:
   llm-models:
+
+secrets:
+  encryption_key:
+    file: ./.secrets/encryption_key

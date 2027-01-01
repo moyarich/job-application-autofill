@@ -11,6 +11,7 @@
     "vaultwarden:stop": "docker compose --profile vaultwarden stop vaultwarden",
     "vaultwarden:status": "docker compose --profile vaultwarden ps -a vaultwarden",
     "vaultwarden:logs": "docker compose --profile vaultwarden logs -f vaultwarden",
+    "secrets:setup": "node --experimental-strip-types docker/setup-secrets.ts",
     "dev": "node --experimental-strip-types docker/dev.ts",
     "llm:start": "docker compose --profile llm up -d llm",
     "llm:stop": "docker compose --profile llm stop llm",

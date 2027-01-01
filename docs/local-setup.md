@@ -15,6 +15,7 @@ For manual Docker Compose usage, configure a private VNC password in an untracke
 ```sh
 test -f .env || cp .env.example .env
 # Edit .env and set WEB_VNC_PASSWORD before starting.
+npm run secrets:setup
 docker compose up --build
 ```
 
@@ -45,6 +46,10 @@ npm run dev --workspace apps/playground
 ```
 
 Open http://localhost:5173.
+
+## Local encryption key
+
+The development launcher provisions `.secrets/encryption_key` automatically. For manual Compose startup, run `npm run secrets:setup` first. The key is excluded from Git and Docker builds and mounted only in the API container. Back it up separately from the database. If the key is missing while a workspace database exists, restore it rather than generating a replacement. This provisions the key for future per-user vault encryption; it does not yet change vault authentication.
 
 ## Accounts and storage
 
