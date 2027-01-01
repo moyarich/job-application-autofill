@@ -619,7 +619,7 @@ export async function prepareApplication({
       });
 
     const identity = employerAccountIdentity(url, company);
-    if (identity?.provider === "workday" && vaultEnabled()) {
+    if (identity?.provider === "workday" && vaultEnabled(profileId)) {
       await observeRegistration(page, profileId, identity);
     }
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
@@ -639,7 +639,7 @@ export async function prepareApplication({
       await acceptWorkdayCookies(page, url);
     if (adapter?.openApplication)
       await adapter.openApplication(page).catch(() => {});
-    const vaultSignup = identity?.provider === "workday" && vaultEnabled();
+    const vaultSignup = identity?.provider === "workday" && vaultEnabled(profileId);
     if (vaultSignup) {
       accountAction = await workdayAccountAction(profileId, identity, accountAction);
     }

@@ -1,9 +1,16 @@
-import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import type { EmployerAccountIdentity } from "./employer-account.ts";
 
 export type AccountCredentials = { email: string; password: string };
+export type VaultConnectionConfig = {
+  serverUrl: string;
+  clientId: string;
+  clientSecret: string;
+  masterPassword: string;
+  autoUnlock: boolean;
+};
 type VaultItem = {
   id: string;
   name: string;
@@ -14,6 +21,50 @@ type VaultItem = {
     uris?: { uri: string; match: number }[];
   };
 };
+type Command = (args: string[], input?: string) => Promise<string>;
+type Cache = { directory: string; session: string; serverUrl: string };
+
+let resolver: (profileId: string) => VaultConnectionConfig | null = () => null;
+const ephemeral = new Map<string, VaultConnectionConfig>();
+const sessions = new Map<string, Cache>();
+let queue = Promise.resolve();
+
+export class VaultError extends Error {}
+
+export function configureVaultConnectionResolver(
+  getConnection: (profileId: string) => VaultConnectionConfig | null,
+) {
+  resolver = getConnection;
+}
+
+export function setTemporaryVaultConnection(
+  profileId: string,
+  config: VaultConnectionConfig | null,
+) {
+  clearVaultSession(profileId);
+  if (config) ephemeral.set(profileId, config);
+}
+
+export function clearVaultSession(profileId: string) {
+  ephemeral.delete(profileId);
+  const cached = sessions.get(profileId);
+  sessions.delete(profileId);
+  if (cached) rmSync(cached.directory, { recursive: true, force: true });
+}
+
+function connection(profileId?: string) {
+  if (!profileId) return null;
+  return ephemeral.get(profileId) ?? resolver(profileId);
+}
+
+export function vaultEnabled(profileId?: string) {
+  return Boolean(connection(profileId));
+}
+
+export function vaultMode(profileId?: string) {
+  const config = connection(profileId);
+  return config ? (config.autoUnlock ? "automatic" : "manual") : "disabled";
+}
 
 export function credentialKey(
   profileId: string,
@@ -25,28 +76,46 @@ export function credentialKey(
     identity.provider,
     identity.employerKey,
     identity.host,
-  ]
-    .map(encodeURIComponent)
-    .join("/");
+  ].map(encodeURIComponent).join("/");
 }
 
-export function vaultEnabled() {
-  return process.env.EMPLOYER_CREDENTIAL_STORE === "bitwarden";
+/** Accept the internal local service or a trusted HTTPS vault. No URL credentials. */
+export function validateVaultConnection(input: unknown): VaultConnectionConfig {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new VaultError("Enter valid Vaultwarden connection details.");
+  const value = input as Record<string, unknown>;
+  const { serverUrl, clientId, clientSecret, masterPassword, autoUnlock } = value;
+  if (
+    typeof serverUrl !== "string" || serverUrl.length > 2048 ||
+    typeof clientId !== "string" || !clientId || clientId.length > 1024 ||
+    typeof clientSecret !== "string" || !clientSecret || clientSecret.length > 2048 ||
+    typeof masterPassword !== "string" || !masterPassword || masterPassword.length > 1024 ||
+    typeof autoUnlock !== "boolean"
+  ) throw new VaultError("Enter valid Vaultwarden connection details.");
+  let parsed: URL;
+  try { parsed = new URL(serverUrl); }
+  catch { throw new VaultError("Invalid vault server URL."); }
+  if (
+    (parsed.protocol !== "https:" && parsed.href !== "http://vaultwarden/") ||
+    !parsed.hostname || parsed.username || parsed.password ||
+    parsed.search || parsed.hash || parsed.pathname !== "/"
+  ) throw new VaultError("Use the internal http://vaultwarden service or an HTTPS Vaultwarden URL.");
+  return {
+    serverUrl: parsed.origin,
+    clientId, clientSecret, masterPassword, autoUnlock,
+  };
 }
 
-// Never pass secrets in command arguments or propagate CLI output in errors.
+// Secrets never enter command arguments, standard output errors, or persistent CLI directories.
 async function run(
   args: string[],
   env: NodeJS.ProcessEnv,
   input?: string,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    const fail = () =>
-      reject(
-        new Error(
-          "Employer credential vault unavailable. Check Bitwarden login and unlock.",
-        ),
-      );
+    let done = false;
+    const fail = () => finish(false);
+    let output = "";
     const child = spawn("bw", args, {
       stdio: ["pipe", "pipe", "ignore"],
       env: {
@@ -56,164 +125,135 @@ async function run(
         ...env,
       },
     });
-    let output = "";
-    const timer = setTimeout(() => {
-      child.kill();
-      fail();
-    }, 30000);
+    const timer = setTimeout(() => { child.kill(); fail(); }, 30000);
+    function finish(ok: boolean) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (ok) resolve(output);
+      else reject(new VaultError("Vaultwarden unavailable. Check the connection and vault credentials."));
+    }
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
       output += chunk;
-      if (output.length > 8_000_000) {
-        child.kill();
-        fail();
-      }
+      if (output.length > 8_000_000) { child.kill(); fail(); }
     });
-    child.on("error", () => {
-      clearTimeout(timer);
-      fail();
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve(output);
-      else fail();
-    });
+    child.on("error", fail);
+    child.on("close", (code) => finish(code === 0));
     child.stdin.on("error", () => {});
     child.stdin.end(input);
   });
 }
 
-type Command = (args: string[], input?: string) => Promise<string>;
-let automatic: { directory: string; session: string } | undefined;
-let queue = Promise.resolve();
-
-export class VaultError extends Error {}
-
-function cleanup() {
-  if (automatic) rmSync(automatic.directory, { recursive: true, force: true });
+function command(cached: Cache): Command {
+  return (args, input) =>
+    run(args, {
+      BITWARDENCLI_APPDATA_DIR: cached.directory,
+      BW_SESSION: cached.session,
+    }, input);
 }
 
-export function vaultMode() {
-  if (!vaultEnabled()) return "disabled";
-  return process.env.MOYA_VAULT_AUTO === "true" ? "automatic" : "manual";
+function safeRemove(directory: string) {
+  rmSync(directory, { recursive: true, force: true });
 }
 
-async function connect(): Promise<Command> {
-  const auto = vaultMode() === "automatic";
-  const server = (
-    process.env.MOYA_VAULT_SERVER || "http://vaultwarden"
-  ).replace(/\/$/, "");
-  if (auto && !automatic) {
-    const url = new URL(server);
-    if (
-      (url.protocol !== "https:" && server !== "http://vaultwarden") ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    )
-      throw new Error("Invalid vault server.");
-    const directory = await mkdtemp("/dev/shm/moya-bw-");
-    const env = { BITWARDENCLI_APPDATA_DIR: directory };
+async function openNew(config: VaultConnectionConfig): Promise<Cache> {
+  // Isolate every account's Bitwarden configuration and unlock token in tmpfs.
+  const directory = await mkdtemp("/dev/shm/moya-bw-");
+  const passwordFile = directory + "/unlock-password";
+  const env = { BITWARDENCLI_APPDATA_DIR: directory };
+  try {
+    await run(["config", "server", config.serverUrl], env);
+    await run(["login", "--apikey", "--quiet"], {
+      ...env, BW_CLIENTID: config.clientId, BW_CLIENTSECRET: config.clientSecret,
+    });
+    await writeFile(passwordFile, config.masterPassword, { mode: 0o600, flag: "wx" });
+    let session: string;
     try {
-      const secret = async (name: string) => {
-        const value = (await readFile("/run/secrets/" + name, "utf8")).trim();
-        if (!value) throw new Error("Missing vault secret.");
-        return value;
-      };
-      await run(["config", "server", server], env);
-      await run(["login", "--apikey", "--quiet"], {
-        ...env,
-        BW_CLIENTID: await secret("bw_client_id"),
-        BW_CLIENTSECRET: await secret("bw_client_secret"),
-      });
-      const session = (
-        await run(
-          ["unlock", "--passwordfile", "/run/secrets/bw_password", "--raw"],
-          env,
-        )
-      ).trim();
-      if (!session) throw new Error("Vault unlock failed.");
-      automatic = { directory, session };
-      process.once("exit", cleanup);
-    } catch (error) {
-      await rm(directory, { recursive: true, force: true });
-      throw error;
+      session = (await run(["unlock", "--passwordfile", passwordFile, "--raw"], env)).trim();
+    } finally {
+      await unlink(passwordFile).catch(() => {});
     }
+    if (!session) throw new VaultError("Vault unlock failed.");
+    const cached = { directory, session, serverUrl: config.serverUrl };
+    await verifyConnected(cached);
+    return cached;
+  } catch {
+    await rm(directory, { recursive: true, force: true });
+    throw new VaultError("Vaultwarden login or unlock failed. Check Connections.");
   }
-  const directory = auto
-    ? automatic?.directory
-    : process.env.BITWARDENCLI_APPDATA_DIR;
-  const session = auto
-    ? automatic?.session
-    : process.env.BW_SESSION ||
-      (directory === "/app/bitwarden"
-        ? await readFile("/dev/shm/moya-bw-session", "utf8")
-            .then((value) => value.trim())
-            .catch(() => "")
-        : "");
-  const bw: Command = (args, input) =>
-    run(
-      args,
-      {
-        BITWARDENCLI_APPDATA_DIR: directory,
-        BW_SESSION: session,
-      },
-      input,
-    );
-  const status = JSON.parse(await bw(["status"]));
+}
+
+async function verifyConnected(cached: Cache) {
+  const bw = command(cached);
+  const status = JSON.parse(await bw(["status"])) as { status?: string; serverUrl?: string };
   if (
     status.status !== "unlocked" ||
-    ((auto || process.env.MOYA_VAULT_SERVER) &&
-      status.serverUrl?.replace(/\/$/, "") !== server)
-  )
-    throw new Error("Check vault server and unlock.");
+    status.serverUrl?.replace(/\/$/, "") !== cached.serverUrl
+  ) throw new VaultError("Vault session is locked or connected to a different server.");
   await bw(["sync"]);
-  return bw;
 }
 
-// Serialize the CLI cache and the find-before-create check. Only retry
-// authentication, never replay a write whose outcome is unknown.
-function withVault<T>(operation: (bw: Command) => Promise<T>): Promise<T> {
-  const result = queue.then(async () => {
-    const reuse = vaultMode() === "automatic" && Boolean(automatic);
+function serialized<T>(operation: () => Promise<T>): Promise<T> {
+  const next = queue.then(operation);
+  queue = next.then(() => {}, () => {});
+  return next;
+}
+
+/** Validate before saving; never persist a broken connection. */
+export function verifyVaultConnection(config: VaultConnectionConfig): Promise<void> {
+  return serialized(async () => {
+    const cached = await openNew(config);
+    safeRemove(cached.directory);
+  });
+}
+
+/** Retry authentication once; never retry an uncertain employer-credential write. */
+function withVault<T>(
+  profileId: string,
+  operation: (bw: Command) => Promise<T>,
+): Promise<T> {
+  return serialized(async () => {
     try {
-      let bw: Command;
-      try {
-        bw = await connect();
-      } catch (error) {
-        if (!reuse || !automatic) throw error;
-        const { directory } = automatic;
-        automatic = undefined;
-        process.off("exit", cleanup);
-        await rm(directory, { recursive: true, force: true });
-        bw = await connect();
+      const config = connection(profileId);
+      if (!config) throw new VaultError("Connect your Vaultwarden account in Connections.");
+      let cached = sessions.get(profileId);
+      if (cached?.serverUrl !== config.serverUrl) {
+        if (cached) clearCached(profileId);
+        cached = undefined;
       }
-      return await operation(bw);
+      if (cached) {
+        try { await verifyConnected(cached); }
+        catch {
+          clearCached(profileId);
+          cached = undefined;
+        }
+      }
+      if (!cached) {
+        cached = await openNew(config);
+        sessions.set(profileId, cached);
+      }
+      return await operation(command(cached));
     } catch {
-      throw new VaultError(
-        "Employer credential vault unavailable or invalid. Check Vaultwarden in Connections.",
-      );
+      throw new VaultError("Vaultwarden unavailable or invalid. Check your own vault connection in Connections.");
     }
   });
-  queue = result.then(
-    () => {},
-    () => {},
-  );
-  return result;
 }
 
-export async function checkVault() {
-  if (vaultEnabled()) await withVault(async () => undefined);
+function clearCached(profileId: string) {
+  const cached = sessions.get(profileId);
+  sessions.delete(profileId);
+  if (cached) safeRemove(cached.directory);
+}
+
+export async function checkVault(profileId: string) {
+  await withVault(profileId, async () => undefined);
 }
 
 async function findItem(bw: Command, key: string): Promise<VaultItem | null> {
-  const items = JSON.parse(
-    await bw(["list", "items", "--search", key]),
-  ) as VaultItem[];
+  const items = JSON.parse(await bw(["list", "items", "--search", key])) as VaultItem[];
   const matches = items.filter((item) => item.name === key);
-  if (matches.length > 1)
-    throw new Error("Duplicate employer credentials in vault.");
+  if (matches.length > 1) throw new VaultError("Duplicate employer credentials in vault.");
   return matches[0] ?? null;
 }
 
@@ -221,8 +261,8 @@ export async function readEmployerCredentials(
   profileId: string,
   identity: EmployerAccountIdentity,
 ): Promise<AccountCredentials | null> {
-  if (!vaultEnabled()) return null;
-  const item = await withVault((bw) =>
+  if (!vaultEnabled(profileId)) return null;
+  const item = await withVault(profileId, (bw) =>
     findItem(bw, credentialKey(profileId, identity)),
   );
   if (!item) return null;
@@ -231,37 +271,31 @@ export async function readEmployerCredentials(
   return { email: item.login.username, password: item.login.password };
 }
 
-/** Older applications defaulted to signup. Never re-register a stored login. */
 export async function workdayAccountAction(
   profileId: string,
   identity: EmployerAccountIdentity,
   requested?: "signup" | "login",
 ) {
   if (requested === "login") return "login";
-  return (await readEmployerCredentials(profileId, identity))
-    ? "login"
-    : "signup";
+  return (await readEmployerCredentials(profileId, identity)) ? "login" : "signup";
 }
 
-/** Save only after the caller verifies successful authentication. Never overwrite a different credential. */
 export async function saveEmployerCredentials(
   profileId: string,
   identity: EmployerAccountIdentity,
   credentials: AccountCredentials,
 ): Promise<void> {
-  if (!vaultEnabled()) return;
+  if (!vaultEnabled(profileId))
+    throw new VaultError("Connect Vaultwarden before saving employer credentials.");
   const name = credentialKey(profileId, identity);
-  return withVault(async (bw) => {
+  return withVault(profileId, async (bw) => {
     const existing = await findItem(bw, name);
     if (existing) {
       if (
         existing.login?.username === credentials.email &&
         existing.login.password === credentials.password
-      )
-        return;
-      throw new Error(
-        "Employer credential already exists; update it in Bitwarden.",
-      );
+      ) return;
+      throw new VaultError("Employer credential already exists; update it in Vaultwarden.");
     }
     const item = {
       type: 1,
@@ -272,9 +306,10 @@ export async function saveEmployerCredentials(
         uris: [{ uri: "https://" + identity.host, match: 1 }],
       },
     };
-    await bw(
-      ["create", "item"],
-      Buffer.from(JSON.stringify(item)).toString("base64"),
-    );
+    await bw(["create", "item"], Buffer.from(JSON.stringify(item)).toString("base64"));
   });
 }
+
+process.once("exit", () => {
+  for (const cached of sessions.values()) safeRemove(cached.directory);
+});

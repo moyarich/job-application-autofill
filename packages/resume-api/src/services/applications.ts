@@ -91,7 +91,7 @@ export async function prepareSavedApplication(
     company: savedJob.company,
     accountAction:
       savedJob.accountAction ??
-      (identity?.provider === "workday" && vaultMode() !== "disabled"
+      (identity?.provider === "workday" && vaultMode(profileId) !== "disabled"
         ? undefined
         : "signup"),
   });
