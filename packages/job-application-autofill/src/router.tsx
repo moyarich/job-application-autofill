@@ -6,7 +6,10 @@ import { routes, pageRoutes } from "./routes";
 
 import { PageRegister } from "./pages/register/PageRegister";
 
+import { PageLogin } from "./pages/login/PageLogin";
+
 export const router = createBrowserRouter([
+  { path: routes.login, element: <PageLogin /> },
   { path: routes.register, element: <PageRegister /> },
   { path: routes.applicationViewer, element: <ApplicationViewer /> },
   { path: routes.home, element: <Navigate to={routes.applications} replace /> },
