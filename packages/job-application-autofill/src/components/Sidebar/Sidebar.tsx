@@ -1,3 +1,4 @@
+import {SignOut} from "../../auth/AccountGate";
 import { useState } from "react";
 import { useSidebarResize, MIN_WIDTH, MAX_WIDTH } from "./useSidebarResize";
 import { NavLink, useLocation } from "react-router";
@@ -116,10 +117,7 @@ export function Sidebar({ menuGroups, routes }: SidebarProps) {
             </div>
           );})}
         </nav>
-        <div className="sidebar-bottom">
-          <span className="sidebar-privacy-dot" aria-hidden="true" />
-          <span>Your workspace is saved on this device</span>
-        </div>
+        <SignOut />
       </div>
       <div
         className="sidebar-resize-handle"

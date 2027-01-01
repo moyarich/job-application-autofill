@@ -10,7 +10,7 @@ function fixture() {
   const db = new DatabaseSync(":memory:");
   initializeDatabase(db);
   for (const id of ["first", "second"]) {
-    db.prepare("INSERT INTO profiles VALUES(?,?,?)").run(id, id, "2026-11-24");
+    db.prepare("INSERT INTO profiles(id,name,username,password_hash,is_admin,created_at) VALUES(?,?,?,'fixture',0,?)").run(id, id, id, "2026-11-24");
   }
   return { db, store: createConnections(db, (id) => id) };
 }

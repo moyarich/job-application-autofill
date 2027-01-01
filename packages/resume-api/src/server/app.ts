@@ -2,7 +2,8 @@ import { VaultError } from "@moyarich/job-boards/automation";
 import { routes } from "../api/index.ts";
 import type { ApiRequest, ApiResponse, Store } from "../types/types.ts";
 
-import { DEFAULT_PROFILE_ID } from "../database/store.ts";
+import { createAuth } from "./auth.ts";
+import { createDesktop } from "./desktop.ts";
 import { reply } from "./reply.ts";
 
 const DASHBOARD_CLIENT = "dashboard";
@@ -34,6 +35,57 @@ function singleHeader(headers: Headers, name: string, label: string) {
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
 export function createApiHandler(store: Store, options: { origin: string }) {
+  const auth = createAuth(store, options.origin);
+  const desktop = createDesktop();
+  const dispatch = async (req: ApiRequest): Promise<ApiResponse> => {
+    const { url, method, headers } = req;
+    if (method === "GET" && url.pathname === "/api/health")
+      return reply(200, { ok: true });
+    const oauth =
+      method === "GET" && url.pathname === "/api/connectors/mcp-oauth/callback";
+    if (!oauth && !isDashboardRequest(headers, options.origin))
+      return reply(403, {
+        error: "Only the local dashboard may access this API.",
+      });
+    if (url.pathname.startsWith("/auth/")) {
+      try {
+        return await auth.handle(req);
+      } catch {
+        return reply(400, { error: "Unable to process account request." });
+      }
+    }
+    const session = auth.current(headers);
+    if (!session) return reply(401, { error: "Sign in to continue." });
+    if (
+      url.pathname.startsWith("/api/llm/") &&
+      ["start", "stop"].includes(url.pathname.split("/").at(-1)!) &&
+      !session.admin
+    )
+      return reply(403, {
+        error: "Only the administrator can control the local model.",
+      });
+    if (
+      (method === "DELETE" ||
+        (method === "POST" &&
+          /\/(submit|reset|start|stop|prepare|continue)$/.test(
+            url.pathname,
+          ))) &&
+      !auth.recent(session)
+    )
+      return reply(428, { error: "Confirm your password to continue." });
+    return desktop.run(session, url.pathname, () =>
+      createProfileHandler(store, options, session.profileId)(req),
+    );
+  };
+  return Object.assign(dispatch, { auth, desktop });
+}
+
+// Internal routing after authentication. The profile always comes from the server.
+export function createProfileHandler(
+  store: Store,
+  options: { origin: string },
+  profileId: string,
+) {
   return async (req: ApiRequest): Promise<ApiResponse> => {
     try {
       const { url, method, headers } = req;
@@ -49,7 +101,7 @@ export function createApiHandler(store: Store, options: { origin: string }) {
         url.pathname === "/api/connectors/mcp-oauth/callback"
       ) {
         try {
-          await store.completeMcpOAuth(url.searchParams);
+          await store.completeMcpOAuth(url.searchParams, profileId);
           return reply(
             200,
             "Authorization completed. Close this tab and return to Connections.",
@@ -69,8 +121,9 @@ export function createApiHandler(store: Store, options: { origin: string }) {
         });
       }
 
-      const profileId =
-        singleHeader(headers, "x-profile-id", "profile") ?? DEFAULT_PROFILE_ID;
+      const requested = singleHeader(headers, "x-profile-id", "profile");
+      if (requested !== undefined && requested !== profileId)
+        return reply(403, { error: "This profile is not available." });
       const resumeIdHeader = singleHeader(headers, "x-resume-id", "resume");
 
       const context = { req, url, store, profileId, resumeIdHeader };

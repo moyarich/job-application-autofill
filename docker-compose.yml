@@ -21,11 +21,6 @@ services:
       EMPLOYER_CREDENTIAL_STORE: "${EMPLOYER_CREDENTIAL_STORE:-env}"
       BITWARDENCLI_APPDATA_DIR: /app/bitwarden
       BW_SESSION: "${BW_SESSION:-}"
-      WORKDAY_USERNAME: "${WORKDAY_USERNAME:-}"
-      WORKDAY_USER_EMAIL: "${WORKDAY_USER_EMAIL:-}"
-      WORKDAY_PASSWORD: "${WORKDAY_PASSWORD:-}"
-      RESUME_SITE_PASSWORD: "${RESUME_SITE_PASSWORD:-}"
-      RESUME_SITE_EMAIL: "${RESUME_SITE_EMAIL:-}"
       RESUME_LLM_URL: "${RESUME_LLM_URL:-}"
       RESUME_LLM_PROVIDER: "${RESUME_LLM_PROVIDER:-local}"
       RESUME_LLM_MODEL: "${RESUME_LLM_MODEL:-}"
@@ -37,7 +32,7 @@ services:
       MOYA_MCP_OAUTH_CONFIG: "${MOYA_MCP_OAUTH_CONFIG:-[]}"
       MOYA_MCP_ENDPOINTS: "${MOYA_MCP_ENDPOINTS:-}"
       MOYA_CONNECTOR_KEY: "${MOYA_CONNECTOR_KEY:-}"
-      MOYA_DB_PATH: /app/data/job_application_autofill.sqlite
+      MOYA_DB_PATH: /app/data/workspace-v22.sqlite
     expose:
       - "4177"
     init: true

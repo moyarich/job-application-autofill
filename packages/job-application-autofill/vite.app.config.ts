@@ -4,7 +4,8 @@ export default defineConfig({
   plugins: [react()],
   build: { outDir: "dist-app" },
   server: {
-    host: "0.0.0.0",
+    host: process.env.VITE_API_PROXY_TARGET ? "0.0.0.0" : "127.0.0.1",
+    fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/sqlite-data/**", "**/screenshots/**", "**/*.{sqlite,db}*", "**/data/**"] },
     port: 5173,
     hmr: true,
     // Docker bind mounts may not propagate native filesystem events.
@@ -13,6 +14,7 @@ export default defineConfig({
       interval: 300,
     },
     proxy: {
+      "/auth": process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:4177",
       "/api": process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:4177",
       "/vnc": {
         target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:4177",

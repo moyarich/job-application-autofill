@@ -452,7 +452,7 @@ export function createConnections(
         .filter((endpoint) => approvedMcpEndpoints().includes(endpoint)),
     beginMcpOAuth: (profileId: string, endpoint: unknown) =>
       oauth.begin(requireProfile(profileId), requireEndpoint(endpoint)),
-    completeMcpOAuth: (params: URLSearchParams) => oauth.callback(params),
+    completeMcpOAuth: (params: URLSearchParams,owner:string) => oauth.callback(params,owner),
     discoverMcpTools,
     listConnectors,
     listConnections,

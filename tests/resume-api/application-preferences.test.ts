@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import {
   openStore,
   DEFAULT_PROFILE_ID as owner,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 
 it("keeps preferences reusable, defaults unique, and application choices scoped to their owner", () => {
   const store = openStore(":memory:");

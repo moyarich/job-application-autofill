@@ -99,7 +99,7 @@ export const menuGroups = [
   {
     label: "Profile management",
     pages: [
-      { path: routes.profile, label: "Profiles", icon: UserRound },
+      { path: routes.profile, label: "Profile", icon: UserRound },
       { path: routes.contacts, label: "Contacts", icon: ContactRound },
 
     ],

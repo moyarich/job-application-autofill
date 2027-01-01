@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
+import { openStore } from "../fixtures/store.ts";
 
 const example = JSON.parse(
   readFileSync(

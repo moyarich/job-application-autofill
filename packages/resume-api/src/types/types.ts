@@ -7,6 +7,7 @@ export interface ApiRequest {
   readJson(): Promise<unknown>;
 }
 export interface ApiResponse {
+  cookie?: string;
   status: number;
   body: unknown;
   contentType?: string;

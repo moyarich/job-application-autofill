@@ -46,33 +46,15 @@ npm run dev --workspace apps/playground
 
 Open http://localhost:5173.
 
-## Storage and backups
+## Accounts and storage
 
-SQLite stores résumé data, applications, notes and statuses. The app saves edits automatically. If another tab saves a conflicting change, reload before editing again.
+Create an account with a username and a password of 15–256 characters. The first account can start and stop the local model. Every account owns exactly one profile. Rename the display name on **Profile**. To change users, sign out in the sidebar.
 
-- Docker uses `./sqlite-data/job_application_autofill.sqlite` on the host. Rebuilding containers leaves this directory intact.
-- Outside Docker, the default is `./data/job_application_autofill.sqlite` relative to the API working directory. Set `MOYA_DB_PATH` to override it.
-- If you still use `moyaapply.sqlite`, keep the current path until you migrate the file. Changing the path alone creates an empty database.
+The API stores Argon2id password hashes and keeps sessions in memory. Restarting it signs everyone out. Sessions expire after 30 minutes of inactivity. After five minutes, sensitive actions such as deletion and submitting applications require password confirmation. Only one session at a time can use the shared employer desktop. Close your application browser or sign out to release it.
 
-Stop the API before copying the database and its WAL files, or use SQLite’s online backup command. Keep backups private. SQLite excludes original PDFs, screenshots and live browser sessions.
+SQLite schema 22 starts fresh. Docker uses `./sqlite-data/workspace-v22.sqlite`. Outside Docker the default is `data/workspace-v22.sqlite` relative to the API process. Remove any old `MOYA_DB_PATH` override or point it at an empty file. Older databases remain untouched and cannot be imported or opened by this version.
 
-### Migrate from the previous Docker named volume
-
-If you already have saved applications from before this change, stop the application **before** copying the SQLite database and its WAL files:
-
-```sh
-docker compose down
-mkdir -p sqlite-data
-# Check that the old named volume exists before attempting migration.
-docker volume inspect moyaapply_moya_data
-# Copy all database files (including SQLite WAL/SHM files) to the host folder.
-docker run --rm \
-  -v moyaapply_moya_data:/from:ro \
-  -v "$PWD/sqlite-data:/to" \
-  alpine:3.20 sh -c 'cp -a /from/. /to/'
-```
-
-Run `npm run dev` and verify your saved résumé and application history. Keep the old volume until you confirm the migration; `docker compose down` does not delete it. This step is needed only when migrating from the previous named-volume configuration.
+Stop the API before copying the database and its WAL files. Protect backups like the original database. Registration is open to anyone who can reach the dashboard, so keep the service on localhost.
 
 ## Application pages and viewer connection
 
@@ -95,6 +77,6 @@ not replace the current Vite development server with a production deployment.
 
 ## Security
 
-Keep the dashboard on localhost. Anyone with dashboard access can read personal data. Never expose the web, API or VNC ports through a public tunnel or proxy.
+Keep the dashboard on localhost. Never expose the web, API or VNC ports through a public tunnel or proxy.
 
 Keep résumé files, database copies and secrets out of Git. Check staged files before committing, especially JSON exports. The API processes documents locally and removes temporary application files when the session closes.

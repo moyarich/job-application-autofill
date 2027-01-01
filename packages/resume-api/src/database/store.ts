@@ -217,10 +217,10 @@ function validateJobs(raw: unknown): JobRecord[] {
   });
 }
 export function openStore(
-  filePath = process.env.MOYA_DB_PATH || "data/job_application_autofill.sqlite",
+  filePath = process.env.MOYA_DB_PATH || "data/workspace-v22.sqlite",
 ) {
   const db = openConnection(filePath);
-  initializeDatabase(db);
+  try { initializeDatabase(db); } catch(error) { db.close(); throw error; }
   function decodeContact(raw: unknown): ProfileContact | undefined {
     if (!raw) return undefined;
     const { extraJson, ...contact } = raw as Record<string, unknown>;
@@ -275,18 +275,6 @@ export function openStore(
     );
     return id;
   }
-  if (!selectProfile.get(DEFAULT_PROFILE_ID)) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const createdAt = now();
-      insertProfile.run(DEFAULT_PROFILE_ID, "Default profile", createdAt);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      db.close();
-      throw error;
-    }
-  }
   function requireProfile(profileId: string): string {
     const id = validId(profileId);
     if (!selectProfile.get(id)) throw new Error("Local profile not found.");
@@ -318,21 +306,13 @@ export function openStore(
   function listResumes(profileId: string): ResumeVersion[] {
     return listResumeRows.all(requireProfile(profileId)) as ResumeVersion[];
   }
-  function createProfile(value: unknown): LocalProfile {
-    const row: LocalProfile = {
-      id: randomUUID(),
-      name: name(value),
-      createdAt: now(),
-    };
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      insertProfile.run(row.id, row.name, row.createdAt);
-      db.exec("COMMIT");
-      return row;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+  function registerUser(username: string, passwordHash: string, id = String(randomUUID())) {
+    insertProfile.run(id, name(username), now(), username, passwordHash);
+    return id;
+  }
+  function findUser(username: string) {
+    return db.prepare("SELECT id,username,password_hash AS passwordHash,is_admin AS admin FROM profiles WHERE username=?").get(username) as
+      {id:string;username:string;passwordHash:string;admin:number} | undefined;
   }
   function renameProfile(profileId: string, value: unknown): LocalProfile {
     const id = requireProfile(profileId);
@@ -1188,7 +1168,9 @@ export function openStore(
     },
     ...createApplicationPreferences(db, requireProfile),
     listProfiles,
-    createProfile,
+    registerUser,
+    findUser,
+    getProfile: (id:string) => selectProfile.get(requireProfile(id)) as LocalProfile,
     renameProfile,
     deleteProfile,
     listContacts,

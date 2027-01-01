@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 
 test("profiles start without placeholder resumes and permit deleting the last resume", () => {
   const db = openStore(":memory:");

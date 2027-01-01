@@ -39,42 +39,12 @@ export function createApplicationPreferences(
   const validators = new Map(
     schemas.map(({ jobBoard, schema }) => [jobBoard, ajv.compile(schema)]),
   );
-  db.exec(`CREATE TABLE IF NOT EXISTS workspace_preference_schemas (
-    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    job_board TEXT NOT NULL,
-    schema_json TEXT NOT NULL,
-    PRIMARY KEY(profile_id, job_board)
-  )`);
-  db.exec(`CREATE TABLE IF NOT EXISTS workspace_preference_schema_versions (
-    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    job_board TEXT NOT NULL,
-    revision INTEGER NOT NULL,
-    schema_json TEXT,
-    created_at TEXT NOT NULL,
-    PRIMARY KEY(profile_id,job_board,revision)
-  )`);
-  db.exec(`CREATE TABLE IF NOT EXISTS workspace_preference_schema_identities (
-    id TEXT PRIMARY KEY,
-    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    job_board TEXT NOT NULL,
-    UNIQUE(profile_id,job_board)
-  )`);
-  if (!db.prepare("PRAGMA table_info(application_preferences)").all().some(column => column.name === "schema_id"))
-    db.exec("ALTER TABLE application_preferences ADD COLUMN schema_id TEXT REFERENCES workspace_preference_schema_identities(id)");
   function seedWorkspace(owner: string) {
     for (const {jobBoard} of schemas)
       db.prepare("INSERT OR IGNORE INTO workspace_preference_schema_identities VALUES(?,?,?)").run(randomUUID(),owner,jobBoard);
-    db.prepare(`UPDATE application_preferences SET schema_id=(
-      SELECT id FROM workspace_preference_schema_identities s WHERE s.profile_id=application_preferences.profile_id AND s.job_board=application_preferences.job_board)
-      WHERE profile_id=? AND schema_id IS NULL`).run(owner);
     db.prepare(`INSERT OR IGNORE INTO workspace_preference_schema_versions
       SELECT ?, job_board, 1, schema_json, datetime('now')
       FROM application_preference_schemas`).run(owner);
-    db.prepare(`UPDATE workspace_preference_schema_versions AS v SET schema_json=(
-      SELECT s.schema_json FROM workspace_preference_schemas s WHERE s.profile_id=v.profile_id AND s.job_board=v.job_board)
-      WHERE v.profile_id=? AND v.revision=1 AND EXISTS (
-      SELECT 1 FROM workspace_preference_schemas s WHERE s.profile_id=v.profile_id AND s.job_board=v.job_board)`).run(owner);
-    db.prepare("DELETE FROM workspace_preference_schemas WHERE profile_id=?").run(owner);
   }
   function listApplicationPreferenceSchemas(profileId?: string): Array<{
     id: string | null;

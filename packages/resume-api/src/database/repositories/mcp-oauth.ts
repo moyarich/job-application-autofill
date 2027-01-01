@@ -241,11 +241,11 @@ export function createMcpOAuth(request: typeof fetch = fetch) {
     return { authorizationUrl: url.href, flowId: state };
   }
 
-  async function callback(params: URLSearchParams) {
+  async function callback(params: URLSearchParams,owner:string) {
     prune();
     const state = params.get("state") ?? "";
     const flow = pending.get(state);
-    if (!flow) throw new Error("Invalid or expired OAuth state.");
+    if (!flow || flow.owner!==owner) throw new Error("Invalid or expired OAuth state.");
     pending.delete(state);
     if (
       params.getAll("state").length !== 1 ||

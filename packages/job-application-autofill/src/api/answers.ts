@@ -1,3 +1,4 @@
+import {workspaceFetch} from "../auth/client";
 import type { AnswerMap } from "../types/api-types";
 import { requestApi } from "./client";
 /** Mutate the current application's saved screening-answer records. */
@@ -12,7 +13,7 @@ export async function mutateApplicationAnswer(
     encodeURIComponent(applicationId) +
     "/answers" +
     (method === "POST" ? "" : "/record");
-  const response = await fetch(path, {
+  const response = await workspaceFetch(path, {
     method,
     headers: {
       "Content-Type": "application/json",

@@ -37,19 +37,4 @@ For automatic submission, enter the matching Workday requisition ID in **Automat
 
 To import an existing login, use `npm run vaultwarden:save-workday -- PROFILE_ID JOB_ID` in an interactive terminal. The command uses the email linked to the job’s assigned résumé and prompts for the Workday password with input hidden. Never put the vault master password in `.env`. For an HTTPS Compose override, set `MOYA_COMPOSE_OVERRIDE` to its path for the dev launcher and configure `MOYA_VAULT_SERVER` and `NODE_EXTRA_CA_CERTS` inside the API service.
 
-## Using environment credentials without Vaultwarden
-
-Set `WORKDAY_USERNAME` and `WORKDAY_PASSWORD` in the ignored root `.env` file.
-`WORKDAY_USER_EMAIL` is accepted as a username alias. The legacy
-`RESUME_SITE_EMAIL` and `RESUME_SITE_PASSWORD` aliases remain supported.
-The employer host comes from the saved job URL; no separate host variable is needed.
-
-Choose **Sign up** or **Log in** on the application card. The automation
-uses the configured credentials on that job's Workday employer website, fills
-account fields, and continues signup/login. Verification and unrelated consent
-remain in the employer browser. Credentials are not stored in resume data or
-returned to the dashboard.
-
-Recreate the API after editing credentials, using both Compose files for local
-development: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --force-recreate api`.
-The browser viewer uses its separate `WEB_VNC_PASSWORD`.
+Shared employer passwords in `.env` are disabled. Use a profile-specific vault login or sign in manually in the employer browser.

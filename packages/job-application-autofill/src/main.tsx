@@ -1,3 +1,4 @@
+import {AccountGate} from "./auth/AccountGate";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { AppRouter } from "./router";
@@ -7,6 +8,6 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 createRoot(root).render(
   <React.StrictMode>
-    <AppRouter />
+    <AccountGate><AppRouter /></AccountGate>
   </React.StrictMode>,
 );

@@ -1,3 +1,4 @@
+import {workspaceFetch} from "../auth/client";
 export interface ConnectorManifest {
   id: string;
   name: string;
@@ -28,7 +29,7 @@ export async function connectionRequest<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch("/api/" + path, {
+  const response = await workspaceFetch("/api/" + path, {
     method,
     headers: {
       "X-Moya-Client": "dashboard",

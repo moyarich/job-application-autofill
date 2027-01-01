@@ -1,8 +1,8 @@
 import { subscribeApplication } from "@moyarich/job-boards/automation";
 import { createServer, request as httpRequest } from "node:http";
-import type { IncomingHttpHeaders } from "node:http";
+import type { createApiHandler } from "./app.ts";
 import type { IncomingMessage } from "node:http";
-import type { ApiRequest, ApiResponse } from "../types/types.ts";
+import type { ApiRequest } from "../types/types.ts";
 
 const MAX_BODY = 15 * 1024 * 1024;
 export async function readNodeJson(req: IncomingMessage): Promise<unknown> {
@@ -19,7 +19,7 @@ export async function readNodeJson(req: IncomingMessage): Promise<unknown> {
 
 /** This is the sole node:http adapter. Swap this file for Express/Fastify. */
 export function createNodeServer(
-  handler: (req: ApiRequest) => Promise<ApiResponse>,
+  handler: ReturnType<typeof createApiHandler>,
   allowedOrigin = "http://localhost:5173",
 ) {
   const server = createServer(async (request, response) => {
@@ -32,6 +32,11 @@ export function createNodeServer(
     try {
       // Only the Node server may reach the internal noVNC static asset server.
       if (req.method === "GET" && req.url.pathname.startsWith("/vnc/")) {
+        if (!handler.auth.current(req.headers)) {
+          response.writeHead(401);
+          response.end();
+          return;
+        }
         const upstream = httpRequest(
           {
             hostname: "127.0.0.1",
@@ -75,6 +80,12 @@ export function createNodeServer(
           response.end(JSON.stringify(verified.body));
           return;
         }
+        const session = handler.auth.current(req.headers);
+        if (!session) {
+          response.writeHead(401);
+          response.end();
+          return;
+        }
         response.writeHead(200, {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
@@ -87,6 +98,7 @@ export function createNodeServer(
         const finish = () => {
           if (closed) return;
           closed = true;
+          session.listeners.delete(finish);
           unsubscribe();
           clearInterval(heartbeat);
           response.end();
@@ -99,11 +111,13 @@ export function createNodeServer(
         }, 25000);
         // IncomingMessage can close as soon as the GET request is read;
         // only the outgoing response close indicates the stream ended.
+        session.listeners.add(finish);
         response.on("close", finish);
         return;
       }
       const result = await handler(req);
       const contentType = result.contentType ?? "application/json";
+      if (result.cookie) response.setHeader("Set-Cookie", result.cookie);
       response.writeHead(result.status, {
         "Content-Type": contentType,
         "Cache-Control": "no-store",
@@ -161,16 +175,33 @@ export function createNodeServer(
         socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
         return;
       }
+      const user = handler.auth.current(request.headers);
+      const close = () => socket.destroy();
+      if (
+        !user ||
+        user.profileId !== profile ||
+        !handler.desktop.attach(user, close)
+      ) {
+        socket.destroy();
+        return;
+      }
+      socket.once("close", () => handler.desktop.detach(close));
+      const { cookie: _cookie, ...forwarded } = request.headers;
       const upstream = httpRequest({
         hostname: "127.0.0.1",
         port: 6080,
         path: "/websockify",
         headers: {
-          ...(request.headers as IncomingHttpHeaders),
+          ...forwarded,
           host: "127.0.0.1:6080",
         },
       });
       upstream.once("upgrade", (reply, tunnel, tunnelHead) => {
+        if (socket.destroyed) {
+          tunnel.destroy();
+          return;
+        }
+        socket.once("close", () => tunnel.destroy());
         socket.write(
           `HTTP/1.1 101 Switching Protocols\r\n${reply.rawHeaders.reduce((lines, value, index, array) => (index % 2 === 0 ? lines + value + ": " + array[index + 1] + "\r\n" : lines), "")}\r\n`,
         );
@@ -187,5 +218,8 @@ export function createNodeServer(
       upstream.end();
     })().catch(() => socket.destroy());
   });
+  const timer = setInterval(handler.auth.expire, 1000);
+  timer.unref();
+  server.once("close", () => clearInterval(timer));
   return server;
 }
