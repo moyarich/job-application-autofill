@@ -16,7 +16,7 @@ export type Session = {
   listeners: Set<() => void>;
 };
 
-export function createAuth(store: Store, origin: string) {
+export function createAuth(store: Store, origin: string, onRevoke?: (profileId: string) => void) {
   const sessions = new Map<string, Session>();
   const secure = new URL(origin).protocol === "https:";
   const key = secure ? "__Host-moya" : "moya_session";
@@ -32,7 +32,10 @@ export function createAuth(store: Store, origin: string) {
   function revoke(token: string) {
     const session = sessions.get(token);
     sessions.delete(token);
-    if (session) for (const end of session.listeners) end();
+    if (session) {
+      for (const end of session.listeners) end();
+      onRevoke?.(session.profileId);
+    }
   }
   function expire() {
     for (const [token, session] of sessions)

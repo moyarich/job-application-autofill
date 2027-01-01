@@ -1,4 +1,8 @@
-import { VaultError } from "@moyarich/job-boards/automation";
+import {
+  VaultError,
+  clearVaultSession,
+  configureVaultConnectionResolver,
+} from "@moyarich/job-boards/automation";
 import { routes } from "../api/index.ts";
 import type { ApiRequest, ApiResponse, Store } from "../types/types.ts";
 
@@ -35,7 +39,8 @@ function singleHeader(headers: Headers, name: string, label: string) {
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
 export function createApiHandler(store: Store, options: { origin: string }) {
-  const auth = createAuth(store, options.origin);
+  configureVaultConnectionResolver((profileId) => store.getVaultCredentials(profileId));
+  const auth = createAuth(store, options.origin, clearVaultSession);
   const desktop = createDesktop();
   const dispatch = async (req: ApiRequest): Promise<ApiResponse> => {
     const { url, method, headers } = req;
@@ -67,9 +72,10 @@ export function createApiHandler(store: Store, options: { origin: string }) {
     if (
       (method === "DELETE" ||
         (method === "POST" &&
+          (url.pathname === "/api/vault/connect" ||
           /\/(submit|reset|start|stop|prepare|continue)$/.test(
             url.pathname,
-          ))) &&
+          )))) &&
       !auth.recent(session)
     )
       return reply(428, { error: "Confirm your password to continue." });
