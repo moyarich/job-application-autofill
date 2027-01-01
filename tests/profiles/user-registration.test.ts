@@ -23,6 +23,25 @@ describe("user registration", () => {
       db.close();
     }
   });
+  it("changes passwords only with valid credentials and revokes every session", async () => {
+    const db = new DatabaseSync(":memory:");
+    try {
+      const users = createUsers(db);
+      const password = "a-long-password";
+      await users.registerUser({ username: "candidate", email: "candidate@example.com", password, confirmPassword: password });
+      const first = (await users.loginUser({ identifier: "candidate", password }))!;
+      const second = (await users.loginUser({ identifier: "candidate", password }))!;
+      const change = { currentPassword: password, password: "a-new-long-password", confirmPassword: "a-new-long-password" };
+      expect(await users.changePassword(first.token, { ...change, currentPassword: "wrong" })).toBe(false);
+      expect(await users.changePassword(first.token, change)).toBe(true);
+      expect(users.sessionUser(first.token)).toBeNull();
+      expect(users.sessionUser(second.token)).toBeNull();
+      expect(await users.loginUser({ identifier: "candidate", password })).toBeNull();
+      expect(await users.loginUser({ identifier: "candidate", password: change.password })).not.toBeNull();
+    } finally {
+      db.close();
+    }
+  });
   it("requires email, persists unique accounts and never returns passwords", async () => {
     const db = new DatabaseSync(":memory:");
     try {
