@@ -23,9 +23,10 @@ const identity = {
   employerKey: "example",
   host: "example.wd1.myworkdayjobs.com",
 };
+const account = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const item = {
   type: 1,
-  name: credentialKey("a", identity),
+  name: credentialKey("a", identity, account),
   login: { username: "example@example.com", password: "fixture" },
 };
 const calls: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
@@ -100,23 +101,23 @@ it("shares a single unlock, keeps secrets out of arguments and renews a locked s
 });
 
 it("isolates profiles and tenants, including jobs previously defaulted to signup", async () => {
-  expect(await workdayAccountAction("a", identity, "signup")).toBe("login");
-  expect(await workdayAccountAction("b", identity)).toBe("signup");
+  expect(await workdayAccountAction("a", identity, "signup", account)).toBe("login");
+  expect(await workdayAccountAction("b", identity, undefined, account)).toBe("signup");
   expect(
-    await workdayAccountAction("a", { ...identity, employerKey: "other" }),
+    await workdayAccountAction("a", { ...identity, employerKey: "other" }, undefined, account),
   ).toBe("signup");
-  expect(await workdayAccountAction("b", identity, "login")).toBe("login");
+  expect(await workdayAccountAction("b", identity, "login", account)).toBe("login");
 });
 
 it("never treats failed sync, duplicate or incomplete credentials as missing", async () => {
   offline = true;
-  await expect(workdayAccountAction("a", identity)).rejects.toThrow(/vault/i);
+  await expect(workdayAccountAction("a", identity, undefined, account)).rejects.toThrow(/vault/i);
   expect(calls.some((c) => c.args[0] === "list")).toBe(false);
   offline = false;
   items = [item, item];
-  await expect(workdayAccountAction("a", identity)).rejects.toThrow(/vault/i);
+  await expect(workdayAccountAction("a", identity, undefined, account)).rejects.toThrow(/vault/i);
   items = [{ ...item, login: { username: "", password: "" } }];
-  await expect(workdayAccountAction("a", identity)).rejects.toThrow(/vault/i);
+  await expect(workdayAccountAction("a", identity, undefined, account)).rejects.toThrow(/vault/i);
   expect(calls.some((c) => c.args[0] === "create")).toBe(false);
 });
 
@@ -126,7 +127,7 @@ it("does not replace existing credentials or try API login in manual mode", asyn
     saveEmployerCredentials("a", identity, {
       email: "other@example.com",
       password: "fixture",
-    }),
+    }, account),
   ).rejects.toThrow();
   locked = true;
   await expect(checkVault()).rejects.toThrow();
@@ -138,9 +139,15 @@ it("does not replace existing credentials or try API login in manual mode", asyn
 it("separates account credentials even when profile and employer identifiers match", async () => {
   const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const b = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-  items = [item, { ...item, name: credentialKey("a", identity, a) }];
+  items = [{ ...item, name: "job-application-autofill/a/workday/example/example.wd1.myworkdayjobs.com" }, { ...item, name: credentialKey("a", identity, a) }];
   expect(await workdayAccountAction("a", identity, "signup", a)).toBe("login");
   expect(await workdayAccountAction("a", identity, "signup", b)).toBe("signup");
   expect(credentialKey("a", identity, a)).not.toBe(credentialKey("a", identity, b));
   expect(() => credentialKey("a", identity, "../legacy")).toThrow();
+});
+
+it("rejects missing account scope before accessing the vault", async () => {
+  expect(() => credentialKey("a", identity)).toThrow();
+  await expect(workdayAccountAction("a", identity, "login")).rejects.toThrow();
+  expect(calls).toHaveLength(0);
 });
