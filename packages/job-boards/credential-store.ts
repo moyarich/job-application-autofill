@@ -20,10 +20,11 @@ export function credentialKey(
   identity: EmployerAccountIdentity,
   accountId?: string,
 ) {
-  if (accountId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId)) throw new Error("Invalid credential account identifier.");
+  if (typeof accountId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId)) throw new Error("Invalid credential account identifier.");
   return [
     "job-application-autofill",
-    ...(accountId === undefined ? [] : ["accounts", accountId]),
+    "accounts",
+    accountId,
     profileId,
     identity.provider,
     identity.employerKey,
@@ -225,9 +226,10 @@ export async function readEmployerCredentials(
   identity: EmployerAccountIdentity,
   accountId?: string,
 ): Promise<AccountCredentials | null> {
+  const key = credentialKey(profileId, identity, accountId);
   if (!vaultEnabled()) return null;
   const item = await withVault((bw) =>
-    findItem(bw, credentialKey(profileId, identity, accountId)),
+    findItem(bw, key),
   );
   if (!item) return null;
   if (item.type !== 1 || !item.login?.username || !item.login.password)
@@ -242,6 +244,7 @@ export async function workdayAccountAction(
   requested?: "signup" | "login",
   accountId?: string,
 ) {
+  credentialKey(profileId, identity, accountId);
   if (requested === "login") return "login";
   return (await readEmployerCredentials(profileId, identity, accountId))
     ? "login"
@@ -255,8 +258,8 @@ export async function saveEmployerCredentials(
   credentials: AccountCredentials,
   accountId?: string,
 ): Promise<void> {
-  if (!vaultEnabled()) return;
   const name = credentialKey(profileId, identity, accountId);
+  if (!vaultEnabled()) return;
   return withVault(async (bw) => {
     const existing = await findItem(bw, name);
     if (existing) {
