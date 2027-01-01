@@ -2,23 +2,14 @@ import type { Store } from "../types/types.ts";
 import { validateResume } from "@moyarich/resume/validate";
 import { decodePdfAttachment } from "./attachment.ts";
 import { employerAccountIdentity } from "@moyarich/job-boards/employer-account";
-import { prepareApplication } from "@moyarich/job-boards/automation";
+import { prepareApplication, vaultMode } from "@moyarich/job-boards/automation";
 
 export function accountForJob(store: Store, profileId: string, jobId: string) {
   const job = store
     .getJobList(profileId)
     .jobs.find((item) => item.id === jobId);
   if (!job) return null;
-  const identity = employerAccountIdentity(job.url, job.company);
-  return identity
-    ? (store
-        .listAccounts(profileId)
-        .find(
-          (account) =>
-            account.provider === identity.provider &&
-            account.employerKey === identity.employerKey,
-        ) ?? null)
-    : null;
+  return employerAccountIdentity(job.url, job.company);
 }
 
 export type PrepareResult =
@@ -26,7 +17,7 @@ export type PrepareResult =
   | {
       ok: true;
       data: Awaited<ReturnType<typeof prepareApplication>> & {
-        employerAccount: ReturnType<Store["getOrCreateEmployerAccount"]> | null;
+        employerAccount: ReturnType<typeof employerAccountIdentity>;
       };
     };
 
@@ -84,9 +75,6 @@ export async function prepareSavedApplication(
   if (typeof payload.jobUrl !== "string" || typeof payload.jobId !== "string")
     throw new Error("Invalid application identifiers.");
   const identity = employerAccountIdentity(savedJob.url, savedJob.company);
-  const employerAccount = identity
-    ? store.getOrCreateEmployerAccount(profileId, identity)
-    : null;
   const preference = store.getApplicationPreference(
     profileId,
     payload.jobId,
@@ -101,8 +89,11 @@ export async function prepareSavedApplication(
     profile,
     resume,
     company: savedJob.company,
-    accountSetupRequired: employerAccount?.status === "setup_required",
-    accountAction: savedJob.accountAction ?? "signup",
+    accountAction:
+      savedJob.accountAction ??
+      (identity?.provider === "workday" && vaultMode() !== "disabled"
+        ? undefined
+        : "signup"),
   });
-  return { ok: true, data: { ...prepared, employerAccount } };
+  return { ok: true, data: { ...prepared, employerAccount: identity } };
 }

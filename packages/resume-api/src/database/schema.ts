@@ -3,12 +3,11 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 
-const CURRENT_SCHEMA_VERSION = 20;
+const CURRENT_SCHEMA_VERSION = 21;
 const initialTables = [
   "profiles.sql",
   "profile-contact.sql",
   "resumes.sql",
-  "employer-accounts.sql",
   "applications.sql",
   "application-answers.sql",
   "application-preferences.sql",
@@ -127,34 +126,39 @@ export function initializeDatabase(db: DatabaseSync): void {
   if (version >= 1 && version < CURRENT_SCHEMA_VERSION) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      if (version === 1)
-        db.exec(
-          "ALTER TABLE applications ADD COLUMN account_action TEXT CHECK(account_action IN ('signup','login'))",
-        );
-      if (version < 3)
-        db.exec("ALTER TABLE applications ADD COLUMN details_json TEXT");
-      db.exec(tableSql("application-answers.sql"));
-      if (version < 5) db.exec(tableSql("application-preferences.sql"));
-      migratePreferenceBoards(db);
-      db.exec(tableSql("connections.sql"));
-      db.exec(tableSql("connection-mappings.sql"));
-      db.exec(tableSql("connection-transfers.sql"));
-      db.exec(tableSql("connection-sync-runs.sql"));
-      db.exec(tableSql("connection-schedules.sql"));
-      if (version === 12) {
-        db.exec("ALTER TABLE connection_mcp RENAME TO connection_mcp_previous");
-        db.exec(tableSql("connection-mcp.sql"));
-        db.exec(
-          "INSERT INTO connection_mcp SELECT * FROM connection_mcp_previous; DROP TABLE connection_mcp_previous",
-        );
-      } else db.exec(tableSql("connection-mcp.sql"));
-      db.exec(tableSql("connection-workflows.sql"));
-      db.exec(tableSql("connection-import-workflows.sql"));
-      db.exec(tableSql("connection-mcp-links.sql"));
-      db.exec(tableSql("connection-mcp-resolution.sql"));
-      db.exec(tableSql("connection-mcp-schedules.sql"));
-      migrateApplicationStatuses(db);
-    migrateWorkdayPreferences(db);
+      if (version < 20) {
+        if (version === 1)
+          db.exec(
+            "ALTER TABLE applications ADD COLUMN account_action TEXT CHECK(account_action IN ('signup','login'))",
+          );
+        if (version < 3)
+          db.exec("ALTER TABLE applications ADD COLUMN details_json TEXT");
+        db.exec(tableSql("application-answers.sql"));
+        if (version < 5) db.exec(tableSql("application-preferences.sql"));
+        migratePreferenceBoards(db);
+        db.exec(tableSql("connections.sql"));
+        db.exec(tableSql("connection-mappings.sql"));
+        db.exec(tableSql("connection-transfers.sql"));
+        db.exec(tableSql("connection-sync-runs.sql"));
+        db.exec(tableSql("connection-schedules.sql"));
+        if (version === 12) {
+          db.exec(
+            "ALTER TABLE connection_mcp RENAME TO connection_mcp_previous",
+          );
+          db.exec(tableSql("connection-mcp.sql"));
+          db.exec(
+            "INSERT INTO connection_mcp SELECT * FROM connection_mcp_previous; DROP TABLE connection_mcp_previous",
+          );
+        } else db.exec(tableSql("connection-mcp.sql"));
+        db.exec(tableSql("connection-workflows.sql"));
+        db.exec(tableSql("connection-import-workflows.sql"));
+        db.exec(tableSql("connection-mcp-links.sql"));
+        db.exec(tableSql("connection-mcp-resolution.sql"));
+        db.exec(tableSql("connection-mcp-schedules.sql"));
+        migrateApplicationStatuses(db);
+        migrateWorkdayPreferences(db);
+      }
+      db.exec("DROP TABLE IF EXISTS employer_accounts");
       db.exec("PRAGMA user_version = " + CURRENT_SCHEMA_VERSION);
       db.exec("COMMIT");
     } catch (error) {

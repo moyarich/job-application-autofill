@@ -375,21 +375,22 @@ export function Opportunities({
                       Account
                       <select
                         aria-label={`Account action for ${job.role} at ${job.company}`}
-                        value={job.accountAction ?? "signup"}
+                        value={job.accountAction ?? ""}
                         onChange={(event) =>
                           setJobs((items) =>
                             items.map((item) =>
                               item.id === job.id
                                 ? {
                                     ...item,
-                                    accountAction: event.target.value as
-                                      "signup" | "login",
+                                    accountAction: (event.target.value || undefined) as
+                                      "signup" | "login" | undefined,
                                   }
                                 : item,
                             ),
                           )
                         }
                       >
+                        <option value="">Auto</option>
                         <option value="signup">Sign up</option>
                         <option value="login">Log in</option>
                       </select>

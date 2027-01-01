@@ -278,10 +278,32 @@ After building dependencies, `npm run dev:server` rebuilds and starts the API.
 
 ## Workday accounts with local Vaultwarden
 
-1. Start the local service with `npm run vaultwarden:start`. You need an existing [Vaultwarden account](http://localhost:8222). New vault registrations are disabled by default.
-2. Set `EMPLOYER_CREDENTIAL_STORE=bitwarden` in your private `.env`. Leave `BW_SESSION` unset for interactive unlock. Run `npm run dev -- --build` to replace older API images that lack the Bitwarden CLI.
-3. On macOS double-click `docker/Unlock-Vault.command` or run `npm run vaultwarden:unlock` in another terminal. Follow the CLI prompts for login and unlock. The session key stays in container memory until the API container stops. Use `npm run api:restart` for routine development restarts. It rebuilds the job boards and restarts the API process inside the running container, preserving the vault unlock. Finish active browser sessions first. Stopping or recreating the container still requires a fresh unlock.
-4. Add the Workday posting with an employer name and select signup. The app uses your profile email and generates a password when no saved login exists. Existing logins are matched by profile and employer host. Complete verification in the employer browser and keep the session open through the signed-in application step. Use **Resume autofill** to retry a failed save. Review answers before submitting.
+Start the local server with `npm run vaultwarden:start`. Use a dedicated [Vaultwarden account](http://localhost:8222) for job applications. New vault registrations are disabled by default. All local profiles share this connection. The app matches logins by profile, provider, tenant and host.
+
+### Automatic unlock with Docker secrets
+
+1. Obtain the dedicated account's personal API key in Vaultwarden. Create a private directory outside the checkout, accessible only to your user. Store the client ID, client secret and vault master password in three separate files named `bw_client_id`, `bw_client_secret` and `bw_password`. Each file contains just the value. Restrict permissions to the owner.
+2. Add these settings to your local `.env`, replacing the example path. Leave `BW_SESSION` unset.
+
+   ```dotenv
+   MOYA_COMPOSE_OVERRIDE=docker-compose.vault.yml
+   MOYA_VAULT_SECRETS_DIR=/absolute/path/to/private/directory
+   ```
+
+3. Run `npm run dev -- --build`. For direct Compose use, include `-f docker-compose.yml -f docker-compose.vault.yml`. The override enables the credential store and mounts secrets only in the API container. For a remote server, set `MOYA_VAULT_SERVER` to its trusted HTTPS URL.
+4. Open **Connections → Vaultwarden → Check connection**. Automatic mode signs in on API startup and unlocks the vault. The CLI cache is isolated in container shared memory. If an established session fails, the API tries a fresh login once before reporting an error. A failed sync never triggers registration.
+
+Anyone with access to the API container can potentially read the mounted secrets and access this dedicated vault. Only enable unattended unlock on a trusted machine. To disable it, remove the override and recreate the API container. Keep the secret files outside the repository and Docker build context.
+
+### Manual unlock
+
+Without the override, set `EMPLOYER_CREDENTIAL_STORE=bitwarden` in `.env`, leave `BW_SESSION` unset and run `npm run dev -- --build`. Run `npm run vaultwarden:unlock` or open `docker/Unlock-Vault.command` on macOS. Repeat after recreating the container.
+
+### Choosing an account action
+
+For Workday with Vaultwarden enabled, **Auto** signs in when a saved login exists. Otherwise it starts registration using the profile email and a generated password. **Log in** skips registration even if a password is missing. **Sign up** also checks for a saved login to prevent duplicate registration. Without the vault, Auto keeps the existing sign-up default.
+
+Complete verification in the employer browser and keep the session open until the signed-in application step. Use **Resume autofill** to retry a failed save. Review answers before submitting.
 
 The CLI connects to the Compose service over the private Docker network using HTTP. Use this setup only on a trusted local machine. Closing the browser before successful verification and saving can lose the generated password and require an employer password reset.
 

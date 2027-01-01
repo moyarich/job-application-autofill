@@ -177,9 +177,7 @@ export const handleApplications: RouteHandler = async ({
       const identity = employerAccountIdentity(job.url, job.company);
       return reply(200, {
         ...updated,
-        employerAccount: identity
-          ? store.getOrCreateEmployerAccount(profileId, identity)
-          : null,
+        employerAccount: identity,
       });
     }
     if (req.method === "GET" && action === "save-answers")

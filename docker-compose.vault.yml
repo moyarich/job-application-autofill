@@ -1,0 +1,18 @@
+# Optional unattended access. Keep these files outside the checkout.
+services:
+  api:
+    environment:
+      EMPLOYER_CREDENTIAL_STORE: bitwarden
+      MOYA_VAULT_AUTO: "true"
+      MOYA_VAULT_SERVER: "${MOYA_VAULT_SERVER:-http://vaultwarden}"
+    secrets:
+      - bw_client_id
+      - bw_client_secret
+      - bw_password
+secrets:
+  bw_client_id:
+    file: "${MOYA_VAULT_SECRETS_DIR:?Set MOYA_VAULT_SECRETS_DIR}/bw_client_id"
+  bw_client_secret:
+    file: "${MOYA_VAULT_SECRETS_DIR:?Set MOYA_VAULT_SECRETS_DIR}/bw_client_secret"
+  bw_password:
+    file: "${MOYA_VAULT_SECRETS_DIR:?Set MOYA_VAULT_SECRETS_DIR}/bw_password"

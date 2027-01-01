@@ -4,7 +4,6 @@ import type { ApplySession } from "../types/types";
 import type { ApplicationReviewData } from "../types/application-review-data";
 import { createPrepareJob } from "../utils/application/prepareJob";
 import { createPrepareAccountSignUp } from "../utils/application/prepareAccountSignUp";
-import { createSetEmployerAccountStatus } from "../utils/application/setEmployerAccountStatus";
 import { createContinueAfterChallenge } from "../utils/application/continueAfterChallenge";
 import { createFinalizeApplication } from "../utils/application/finalizeApplication";
 export function useApplicationReview(workspace: ApplicationReviewData) {
@@ -84,8 +83,6 @@ export function useApplicationReview(workspace: ApplicationReviewData) {
   };
   const prepareJob = createPrepareJob(reviewContext);
   const prepareAccountSignUp = createPrepareAccountSignUp(reviewContext);
-  const setEmployerAccountStatus =
-    createSetEmployerAccountStatus(reviewContext);
   const continueAfterChallenge = createContinueAfterChallenge(
     reviewContext,
     async () => {
@@ -108,7 +105,6 @@ export function useApplicationReview(workspace: ApplicationReviewData) {
     setReviewed,
     prepareJob,
     prepareAccountSignUp,
-    setEmployerAccountStatus,
     continueAfterChallenge,
     finalizeApplication,
   };

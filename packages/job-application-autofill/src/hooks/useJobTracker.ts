@@ -111,7 +111,6 @@ export function useJobTracker(workspace: JobTrackerData): JobTracker {
           newJob.role,
           jobDetails?.postingUrl || newJob.url,
         ),
-        accountAction: "signup" as const,
         ...(jobDetails ? { details: jobDetails } : {}),
       };
       if (
