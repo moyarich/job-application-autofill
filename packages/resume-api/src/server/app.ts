@@ -7,6 +7,7 @@ import { handleProfiles } from "../api/profiles.ts";
 import { handleContacts } from "../api/contacts.ts";
 import { handleResumes } from "../api/resumes.ts";
 import { handleJobs } from "../api/jobs.ts";
+import { handleApplicationPreferences } from "../api/application-preferences.ts";
 import { DEFAULT_PROFILE_ID } from "../database/store.ts";
 import { reply } from "./reply.ts";
 
@@ -126,6 +127,9 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
           : /^\/api\/profile-contacts(?:\/import|\/[0-9a-f-]{36}(?:\/default)?)?$/i.test(path) ? handleContacts
           : /^\/api\/resumes(?:\/import|\/[0-9a-f-]{36}(?:\/content)?)?$/i.test(path) ? handleResumes
           : /^\/api\/jobs(?:\/[0-9a-f-]{36}(?:\/status)?)?$/i.test(path) ? handleJobs
+          : /^\/api\/application-preferences(?:\/[0-9a-f-]{36})?$/i.test(path) ? handleApplicationPreferences
+          : /^\/api\/(?:application-preference-schemas|application-preferences\/schemas)(?:\/[a-z0-9-]+(?:\/reset)?)?$/i.test(path) ? handleApplicationPreferences
+          : /^\/api\/applications\/[0-9a-f-]{36}\/preference$/i.test(path) ? handleApplicationPreferences
           : undefined;
         if (!route) return reply(503, { error: "This feature is not yet available in isolated workspace mode." });
         const profileId = singleHeader(headers, "x-profile-id", "profile") ?? DEFAULT_PROFILE_ID;
