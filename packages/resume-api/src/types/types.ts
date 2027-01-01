@@ -10,6 +10,7 @@ export interface ApiResponse {
   status: number;
   body: unknown;
   contentType?: string;
+  setCookie?: string;
 }
 export interface RouteContext {
   req: ApiRequest;
