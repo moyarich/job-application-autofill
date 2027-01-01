@@ -16,6 +16,7 @@ export interface RouteContext {
   req: ApiRequest;
   url: URL;
   store: Store;
+  accountId?: string;
   profileId: string;
   resumeIdHeader?: string;
 }
