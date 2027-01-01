@@ -84,6 +84,18 @@ it("binds a new account to exactly one profile and rejects cross-user operations
         .status,
     ).not.toBe(200);
     expect((await request("/api/llm/stop", b.cookie, {})).status).toBe(403);
+    expect((await request("/api/vault", a.cookie)).body).toMatchObject({
+      configured: false,
+      mode: "disabled",
+    });
+    expect((await request("/api/vault", b.cookie, undefined, a.id)).status).toBe(403);
+    expect((await request("/api/vault/connect", a.cookie, {
+      serverUrl: "http://localhost:8222",
+      clientId: "id",
+      clientSecret: "secret",
+      masterPassword: "password",
+      autoUnlock: true,
+    })).status).toBe(400);
     expect((await request("/auth/logout", a.cookie, {})).cookie).toContain(
       "Max-Age=0",
     );

@@ -22,7 +22,12 @@ export const handleVault: RouteHandler = async ({ req, url, store, profileId }) 
   if (url.pathname === "/api/vault" && req.method === "GET")
     return reply(200, status());
   if (url.pathname === "/api/vault/connect" && req.method === "POST") {
-    const connection = validateVaultConnection(await req.readJson());
+    let connection: ReturnType<typeof validateVaultConnection>;
+    try {
+      connection = validateVaultConnection(await req.readJson());
+    } catch {
+      return reply(400, { error: "Use a valid internal or HTTPS vault URL and enter all credentials." });
+    }
     try {
       await verifyVaultConnection(connection);
     } catch {

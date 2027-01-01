@@ -37,6 +37,8 @@ jobs:
       WEB_VNC_PASSWORD: "testpass123"
     steps:
       - uses: actions/checkout@v7
+      - name: Provision local test encryption key
+        run: npm run secrets:setup
       - name: Validate Compose definition
         run: docker compose config --quiet
       - name: Build native ARM64 API and frontend images
@@ -49,6 +51,8 @@ jobs:
       WEB_VNC_PASSWORD: "testpass123"
     steps:
       - uses: actions/checkout@v7
+      - name: Provision local test encryption key
+        run: npm run secrets:setup
       - name: Validate Compose definition
         run: docker compose config --quiet
       - name: Build API and frontend images
