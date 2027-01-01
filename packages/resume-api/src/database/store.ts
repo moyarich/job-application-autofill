@@ -8,6 +8,7 @@ import { createApplicationSync } from "./repositories/application-sync.ts";
 import { createConnections } from "./repositories/connections.ts";
 import { createApplicationPreferences } from "./repositories/application-preferences.ts";
 import { reusableAnswer } from "@moyarich/job-boards/screening-policy";
+import { createUsers } from "./repositories/users.ts";
 import { openConnection } from "./connection.ts";
 import { initializeDatabase } from "./schema.ts";
 import { createProfilesStatements } from "./repositories/profiles.ts";
@@ -1171,6 +1172,7 @@ export function openStore(
     updateJobRecord,
   );
   return {
+    ...createUsers(db),
     ...connections,
     listMcpLinks: links.listMcpLinks,
     listMcpUncertainExports: links.listMcpUncertainExports,
