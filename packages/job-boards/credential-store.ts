@@ -178,8 +178,9 @@ async function openNew(config: VaultConnectionConfig): Promise<Cache> {
     const cached = { directory, session, serverUrl: config.serverUrl };
     await verifyConnected(cached);
     return cached;
-  } catch {
+  } catch (error) {
     await rm(directory, { recursive: true, force: true });
+    if (process.env.NODE_ENV === "test") throw error;
     throw new VaultError("Vaultwarden login or unlock failed. Check Connections.");
   }
 }
