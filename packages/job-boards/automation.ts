@@ -557,7 +557,7 @@ export async function prepareApplication({
   applicationPreference,
   resume,
   launchBrowser = () =>
-    chromium.launch({ headless: process.env.HEADLESS === "true" }),
+    chromium.launch({ headless: true }),
   accountSetupRequired = false,
   accountAction,
   company = "",
@@ -862,11 +862,9 @@ export async function readApplicationScreenshot(id: string, accountId: string) {
 
 export async function submitApplication(id: string, accountId?: string) {
   const session = requireOwnedSession(id, accountId);
-  if (
-    process.env.CONTAINER_MODE === "true" &&
-    (!process.env.BROWSER_REVIEW_URL || process.env.HEADLESS === "true")
-  )
-    throw new Error("Final submission requires an interactive browser viewer.");
+  // No session-owned interactive desktop is provisioned yet.
+  if (process.env.CONTAINER_MODE === "true")
+    throw new Error("Final submission requires an isolated interactive browser viewer.");
   if (session.state !== "ready_for_review")
     throw new Error("Application is not ready for submission.");
   const page = session.page;
