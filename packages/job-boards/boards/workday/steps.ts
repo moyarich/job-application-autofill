@@ -1,3 +1,5 @@
+import { fillScreeningPreferences } from "./screening/preferences.ts";
+import { fillAccentureHistory, fillReferralSource } from "./automatic.ts";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright";
@@ -7,18 +9,23 @@ import type {
   JobSiteStepResult,
 } from "../../types.ts";
 import { fillWorkdayContact } from "./contact/contact.ts";
-import { fillWorkdayExperience } from "./experience/experience.ts";
+import {
+  fillWorkdayExperience,
+  workExperienceSection,
+} from "./experience/experience.ts";
 import { fillWorkdayEducation } from "./education/education.ts";
 import { fillWorkdaySkills } from "./skills/skills.ts";
 import {
   fillWorkdayCertifications,
   workdayCertificationsVisible,
 } from "./certifications/certifications.ts";
-import { retryWorkdayResumeUpload } from "./resume/resume.ts";
+import { retryWorkdayResumeUpload, savedResume } from "./resume/resume.ts";
 import { resumeFields } from "./resume/selectors.ts";
 import { skillsFields } from "./skills/selectors.ts";
-import { discoverQuestions } from "../../index.ts";
-import { SECTION as WORK_EXPERIENCE_SECTION } from "./experience/selectors.ts";
+// Avoid loading the board registry while it is registering Workday.
+async function discoverQuestions(page: Page) {
+  return (await import("../../index.ts")).discoverQuestions(page);
+}
 import { educationFields } from "./education/selectors.ts";
 import { inspectWorkdayFields } from "./menu-status.ts";
 
@@ -97,7 +104,16 @@ async function educationIsOpen(page: Page): Promise<boolean> {
     const section = heading.locator("xpath=ancestor::*[.//button][1]");
     if (
       (await isVisible(section)) &&
-      (await isVisible(section.getByLabel(educationFields.institution).first()))
+      ((await isVisible(
+        section.getByLabel(educationFields.institution).first(),
+      )) ||
+        ((await isVisible(
+          section
+            .getByRole("button", { name: /^Add$/i })
+            .filter({ visible: true })
+            .first(),
+        )) &&
+          (await section.getByRole("heading").count()) === 1))
     )
       return true;
   }
@@ -106,6 +122,17 @@ async function educationIsOpen(page: Page): Promise<boolean> {
 
 async function screeningIsOpen(page: Page): Promise<boolean> {
   if (await hasEditableField(page, SCREENING_SECTIONS)) return true;
+  if (
+    (await page
+      .getByRole("heading", { name: /^Application Questions$/i })
+      .isVisible()) &&
+    (await page
+      .locator(
+        'button[aria-haspopup="listbox"]:visible,button:visible:text-is("Select One")',
+      )
+      .count())
+  )
+    return true;
 
   const headings = await all(
     page.getByRole("heading", { name: SCREENING_HEADING }),
@@ -195,6 +222,17 @@ async function runResumeStep(
   if (!upload || resumeUploadUrls.includes(page.url())) return result();
 
   if (pendingResume?.buffer?.length) {
+    const saved = await savedResume(upload, pendingResume.fileName);
+    if (saved === "review") {
+      missing.push("Confirm existing résumé attachment");
+      return result();
+    }
+    if (saved === "matched") {
+      filled.push("resume");
+      pendingResume = null;
+      resumeUploadUrls = [...resumeUploadUrls, page.url()];
+      return result();
+    }
     const filename = join(context.directory, pendingResume.fileName);
     await writeFile(filename, pendingResume.buffer, { mode: 0o600 });
     resumeFile = filename;
@@ -232,21 +270,32 @@ export const workdaySteps = [
       inspectWorkdayFields(page.getByLabel(PERSONAL_INFO_LABELS)),
     matches: ({ page }) =>
       isVisible(page.getByLabel(/^first name\s*\*?$/i).first()),
-    run: ({ page, profile }) => fillWorkdayContact(page, profile),
+    run: async ({ page, profile, applicationPreference }) => {
+      await fillAccentureHistory(page, applicationPreference);
+      await fillReferralSource(page, applicationPreference);
+      return fillWorkdayContact(page, profile);
+    },
   },
   {
     id: "workday.work-experience",
-    inspectStatus: ({ page }) =>
+    inspectStatus: async ({ page }) =>
       inspectWorkdayFields(
-        page
-          .locator(WORK_EXPERIENCE_SECTION)
-          .locator(
-            'input:not([type="hidden"]), textarea, select, button[aria-haspopup]',
-          ),
+        (await workExperienceSection(page)).locator(
+          'input:not([type="hidden"]), textarea, select, button[aria-haspopup]',
+        ),
       ),
-    matches: async ({ page, profile }) =>
-      profile.experience.length > 0 &&
-      (await hasEditableField(page, WORK_EXPERIENCE_SECTION)),
+    matches: async ({ page, profile }) => {
+      if (!profile.experience.length) return false;
+      const section = await workExperienceSection(page);
+      if (!(await isVisible(section))) return false;
+      const jobs = section.getByLabel(
+        /^(company|company name|employer|job title|title|position)\s*\*?$/i,
+      );
+      for (const field of await visible(jobs))
+        if (await isEnabled(field)) return true;
+      const add = section.getByRole("button", { name: /^(add|add another|add experience|add work experience)$/i }).last();
+      return (await isVisible(add)) && (await isEnabled(add));
+    },
     run: async ({ page, profile }) =>
       toStepResult(await fillWorkdayExperience(page, profile.experience)),
   },
@@ -290,9 +339,8 @@ export const workdaySteps = [
   {
     id: "workday.screening",
     matches: ({ page }) => screeningIsOpen(page),
-    run: async ({ page }) => ({
-      filled: [],
-      missing: [],
+    run: async ({ page, applicationPreference }) => ({
+      ...(await fillScreeningPreferences(page, applicationPreference)),
       questions: await discoverQuestions(page),
     }),
   },

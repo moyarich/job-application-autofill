@@ -16,6 +16,7 @@ export const routes = {
   employerAccounts: "/employer-accounts",
   llmManagement: "/llm",
   applicationPreferences: "/application-preferences",
+  applicationPreferenceSchemas: "/application-preference-schemas",
   notFound: "*",
 } as const;
 
@@ -31,6 +32,7 @@ export const pageRoutes = [
   routes.employerAccounts,
   routes.llmManagement,
   routes.applicationPreferences,
+  routes.applicationPreferenceSchemas,
 ] as const;
 
 export const tabRoutes: Record<string, string> = {
@@ -45,6 +47,7 @@ export const tabRoutes: Record<string, string> = {
   employerAccounts: routes.employerAccounts,
   llmManagement: routes.llmManagement,
   preferences: routes.applicationPreferences,
+  preferenceSchemas: routes.applicationPreferenceSchemas,
 };
 
 export type WorkspaceTab = keyof typeof tabRoutes;
@@ -108,6 +111,7 @@ export const menuGroups = [
     label: "Configuration",
     pages: [
       { path: routes.applicationPreferences, label: "Application preferences", icon: SlidersHorizontal },
+      { path: routes.applicationPreferenceSchemas, label: "Preference schemas", icon: SlidersHorizontal },
       { path: routes.connections, label: "Connections", icon: Plug },
       { path: routes.employerAccounts, label: "Employer accounts", icon: Building2 },
       { path: routes.llmManagement, label: "LLM management", icon: Cpu },

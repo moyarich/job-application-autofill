@@ -14,7 +14,6 @@ type Field = (typeof fields)[number];
 const statuses: { id: ApplicationStatus; label: string }[] = [
   { id: "saved", label: "Saved" },
   { id: "in_progress", label: "In progress" },
-  { id: "ready_for_review", label: "Ready for review" },
   { id: "submitted", label: "Submitted" },
   { id: "interview", label: "Interview" },
   { id: "rejected", label: "Rejected" },

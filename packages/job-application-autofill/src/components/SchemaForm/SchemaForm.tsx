@@ -10,10 +10,33 @@ function ObjectLayout<T, S extends StrictRJSFSchema, F extends FormContextType>(
     const DefaultObject = getDefaultRegistry<T, S, F>().templates.ObjectFieldTemplate;
     return <DefaultObject {...props} />;
   }
-  const configured = props.uiSchema?.["ui:options"]?.groups as { title: string; fields: string[] }[] | undefined;
+  const configured = props.uiSchema?.["ui:options"]?.groups as {
+    title: string;
+    fields: string[];
+    when?: { field: string; equals: string };
+  }[] | undefined;
   const remaining = new Map(properties.map((property) => [property.name, property]));
-  const groups = (configured ?? []).map(({ title, fields }) => ({ title, properties: fields.flatMap((name) => { const property = remaining.get(name); remaining.delete(name); return property ? [property] : []; }) }));
-  groups.push({ title: "", properties: [...remaining.values()] });
+  const data = (props.formData ?? {}) as Record<string, unknown>;
+  // Hide tenant-specific fields from the fallback group when the tenant differs.
+  const conditionalFields = new Set(
+    (configured ?? []).filter((group) => group.when).flatMap((group) => group.fields),
+  );
+  const groups = (configured ?? [])
+    .filter(({ when }) => !when || data[when.field] === when.equals)
+    .map(({ title, fields }) => ({
+      title,
+      properties: fields.flatMap((name) => {
+        const property = remaining.get(name);
+        remaining.delete(name);
+        return property ? [property] : [];
+      }),
+    }));
+  groups.push({
+    title: "",
+    properties: [...remaining.values()].filter(
+      (property) => !conditionalFields.has(property.name),
+    ),
+  });
   return (
     <fieldset className="schema-object" disabled={disabled}>
       {title && <legend>{title}</legend>}

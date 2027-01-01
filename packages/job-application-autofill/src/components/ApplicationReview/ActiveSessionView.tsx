@@ -63,9 +63,26 @@ export function ActiveSessionView({
     <>
       <div className="panel-title">
         <h2>Complete application</h2>
-        {!isReady && session.state !== "login_required" && <p>{session.message}</p>}
+        {!isReady && session.state !== "login_required" && (
+          <p>{session.message}</p>
+        )}
       </div>
 
+      {session.vaultState === "saved" && (
+        <p role="status">Login saved to your vault.</p>
+      )}
+      {session.vaultState === "pending" && (
+        <p role="status">
+          Keep this session open until Workday verifies your login and the vault
+          save finishes.
+        </p>
+      )}
+      {session.vaultState === "failed" && (
+        <p role="alert">
+          Vault save failed. Unlock your vault and resume autofill in this
+          session.
+        </p>
+      )}
       {session.state === "login_required" && (
         <EmployerAccountSetup controller={controller} />
       )}
@@ -106,11 +123,14 @@ export function ActiveSessionView({
             </a>
           </div>
 
-          <p>
-            Complete any missing fields and review before submitting.
-          </p>
+          <p>Complete any missing fields and review before submitting.</p>
 
-          {session.missing?.length > 0 && <p className="validation warning">{session.missing.length} fields need manual review. See session details below.</p>}
+          {session.missing?.length > 0 && (
+            <p className="validation warning">
+              {session.missing.length} fields need manual review. See session
+              details below.
+            </p>
+          )}
           <ApplicationBrowser
             key={session.id}
             ref={browserRef}
@@ -149,58 +169,60 @@ export function ActiveSessionView({
       {isReady && (
         <details className="application-support">
           <summary>Screening answers and autofill</summary>
-      {isReady && (
-        <EmployerQuestions
-          busy={applyBusy}
-          saving={answers.saving}
-          message={answers.message}
-          savedAnswers={answers.savedAnswers}
-          onSave={() => void answers.saveFromEmployerForm(session.id)}
-          onAutofill={continueAfterChallenge}
-        />
-      )}
+          {isReady && (
+            <EmployerQuestions
+              busy={applyBusy}
+              saving={answers.saving}
+              message={answers.message}
+              savedAnswers={answers.savedAnswers}
+              onSave={() => void answers.saveFromEmployerForm(session.id)}
+              onAutofill={continueAfterChallenge}
+            />
+          )}
 
-      {isReady && session.ats && (
-        <ScreeningAnswerDock
-          key={session.id}
-          sessionId={session.id}
-          currentJobId={applicationId}
-          onLibraryChanged={answers.refresh}
-          profileId={activeProfileId}
-          resumeId={activeResumeId ?? undefined}
-          questions={session.questions ?? []}
-          savedAnswers={answers.savedAnswers}
-          ApplicationQnAs={answers.ApplicationQnAs}
-          currentAnswerRecords={answers.currentAnswerRecords}
-        />
-      )}
-
-
+          {isReady && session.ats && (
+            <ScreeningAnswerDock
+              key={session.id}
+              sessionId={session.id}
+              currentJobId={applicationId}
+              onLibraryChanged={answers.refresh}
+              profileId={activeProfileId}
+              resumeId={activeResumeId ?? undefined}
+              questions={session.questions ?? []}
+              savedAnswers={answers.savedAnswers}
+              ApplicationQnAs={answers.ApplicationQnAs}
+              currentAnswerRecords={answers.currentAnswerRecords}
+            />
+          )}
         </details>
       )}
       <details className="application-support">
-        <summary>Session details{session.missing?.length ? " · " + session.missing.length + " fields to review" : ""}</summary>
-      <div className="application-session-meta">
-        <span className="application-state" data-state={session.state}>
-          {session.state.replaceAll("_", " ")}
-        </span>
-        <span className="application-employer-host">{employerHost}</span>
-        {session.ats && <span className="application-ats">{session.ats}</span>}
-      </div>
-
-
-          {session.filled?.length > 0 && (
-            <p>
-              <strong>Completed:</strong> {session.filled.join(", ")}
-            </p>
+        <summary>
+          Session details
+          {session.missing?.length
+            ? " · " + session.missing.length + " fields to review"
+            : ""}
+        </summary>
+        <div className="application-session-meta">
+          <span className="application-state" data-state={session.state}>
+            {session.state.replaceAll("_", " ")}
+          </span>
+          <span className="application-employer-host">{employerHost}</span>
+          {session.ats && (
+            <span className="application-ats">{session.ats}</span>
           )}
-          {session.missing?.length > 0 && (
-            <p className="validation warning">
-              <strong>Review manually:</strong> {session.missing.join(", ")}
-            </p>
-          )}
+        </div>
 
-
+        {session.filled?.length > 0 && (
+          <p>
+            <strong>Completed:</strong> {session.filled.join(", ")}
+          </p>
+        )}
+        {session.missing?.length > 0 && (
+          <p className="validation warning">
+            <strong>Review manually:</strong> {session.missing.join(", ")}
+          </p>
+        )}
       </details>
       <p className="review-note">
         Your application will only be submitted after you confirm.

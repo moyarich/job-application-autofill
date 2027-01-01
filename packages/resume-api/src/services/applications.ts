@@ -46,6 +46,12 @@ export async function prepareSavedApplication(
       "The selected resume does not match this application. Reopen it with the assigned resume.",
     );
   const profile = validateResume(payload.profile);
+  // The contact may have been edited after this browser tab loaded the resume.
+  if (resumeId && savedJob.resumeId === resumeId) {
+    const linked = store.getResumeContent(profileId, resumeId);
+    if (linked.contactId && linked.profile?.contact)
+      profile.contact = linked.profile.contact;
+  }
   const contact = profile.contact;
   if (
     !contact.firstName.trim() ||
@@ -81,9 +87,14 @@ export async function prepareSavedApplication(
   const employerAccount = identity
     ? store.getOrCreateEmployerAccount(profileId, identity)
     : null;
-  const preference = store.getApplicationPreference(profileId, payload.jobId).preference;
+  const preference = store.getApplicationPreference(
+    profileId,
+    payload.jobId,
+  ).preference;
   const prepared = await prepareApplication({
-    applicationPreference: preference?.jobBoard ? { jobBoard: preference.jobBoard, data: preference.data } : undefined,
+    applicationPreference: preference?.jobBoard
+      ? { jobBoard: preference.jobBoard, data: preference.data }
+      : undefined,
     jobUrl: payload.jobUrl,
     jobId: payload.jobId,
     profileId,
