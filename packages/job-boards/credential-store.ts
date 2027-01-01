@@ -1,5 +1,6 @@
 import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { spawn } from "node:child_process";
 import type { EmployerAccountIdentity } from "./employer-account.ts";
 
@@ -88,13 +89,13 @@ async function run(
 }
 
 type Command = (args: string[], input?: string) => Promise<string>;
-let automatic: { directory: string; session: string } | undefined;
+const automatic = new Map<string, { directory: string; session: string }>();
 let queue = Promise.resolve();
 
 export class VaultError extends Error {}
 
 function cleanup() {
-  if (automatic) rmSync(automatic.directory, { recursive: true, force: true });
+  for (const entry of automatic.values()) rmSync(entry.directory, { recursive: true, force: true });
 }
 
 export function vaultMode() {
@@ -102,12 +103,14 @@ export function vaultMode() {
   return process.env.MOYA_VAULT_AUTO === "true" ? "automatic" : "manual";
 }
 
-async function connect(): Promise<Command> {
+async function connect(accountId: string): Promise<Command> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId)) throw new Error("Invalid vault account.");
+  const root = join("/run/secrets/moya-vault", accountId);
   const auto = vaultMode() === "automatic";
   const server = (
     process.env.MOYA_VAULT_SERVER || "http://vaultwarden"
   ).replace(/\/$/, "");
-  if (auto && !automatic) {
+  if (auto && !automatic.has(accountId)) {
     const url = new URL(server);
     if (
       (url.protocol !== "https:" && server !== "http://vaultwarden") ||
@@ -121,7 +124,7 @@ async function connect(): Promise<Command> {
     const env = { BITWARDENCLI_APPDATA_DIR: directory };
     try {
       const secret = async (name: string) => {
-        const value = (await readFile("/run/secrets/" + name, "utf8")).trim();
+        const value = (await readFile(join(root, name), "utf8")).trim();
         if (!value) throw new Error("Missing vault secret.");
         return value;
       };
@@ -133,29 +136,21 @@ async function connect(): Promise<Command> {
       });
       const session = (
         await run(
-          ["unlock", "--passwordfile", "/run/secrets/bw_password", "--raw"],
+          ["unlock", "--passwordfile", join(root, "bw_password"), "--raw"],
           env,
         )
       ).trim();
       if (!session) throw new Error("Vault unlock failed.");
-      automatic = { directory, session };
-      process.once("exit", cleanup);
+      if (!automatic.size) process.once("exit", cleanup);
+      automatic.set(accountId, { directory, session });
     } catch (error) {
       await rm(directory, { recursive: true, force: true });
       throw error;
     }
   }
-  const directory = auto
-    ? automatic?.directory
-    : process.env.BITWARDENCLI_APPDATA_DIR;
-  const session = auto
-    ? automatic?.session
-    : process.env.BW_SESSION ||
-      (directory === "/app/bitwarden"
-        ? await readFile("/dev/shm/moya-bw-session", "utf8")
-            .then((value) => value.trim())
-            .catch(() => "")
-        : "");
+  const directory = auto ? automatic.get(accountId)?.directory : join(root, "appdata");
+  const session = auto ? automatic.get(accountId)?.session : (await readFile(join(root, "session"), "utf8")).trim();
+  if (!directory || !session) throw new Error("Missing account vault session.");
   const bw: Command = (args, input) =>
     run(
       args,
@@ -178,20 +173,21 @@ async function connect(): Promise<Command> {
 
 // Serialize the CLI cache and the find-before-create check. Only retry
 // authentication, never replay a write whose outcome is unknown.
-function withVault<T>(operation: (bw: Command) => Promise<T>): Promise<T> {
+function withVault<T>(accountId: string, operation: (bw: Command) => Promise<T>): Promise<T> {
   const result = queue.then(async () => {
-    const reuse = vaultMode() === "automatic" && Boolean(automatic);
+    const reuse = vaultMode() === "automatic" && automatic.has(accountId);
     try {
       let bw: Command;
       try {
-        bw = await connect();
+        bw = await connect(accountId);
       } catch (error) {
-        if (!reuse || !automatic) throw error;
-        const { directory } = automatic;
-        automatic = undefined;
-        process.off("exit", cleanup);
+        const previous = automatic.get(accountId);
+        if (!reuse || !previous) throw error;
+        const { directory } = previous;
+        automatic.delete(accountId);
+        if (!automatic.size) process.off("exit", cleanup);
         await rm(directory, { recursive: true, force: true });
-        bw = await connect();
+        bw = await connect(accountId);
       }
       return await operation(bw);
     } catch {
@@ -207,8 +203,8 @@ function withVault<T>(operation: (bw: Command) => Promise<T>): Promise<T> {
   return result;
 }
 
-export async function checkVault() {
-  if (vaultEnabled()) await withVault(async () => undefined);
+export async function checkVault(accountId?: string) {
+  if (vaultEnabled()) await withVault(accountId ?? "", async () => undefined);
 }
 
 async function findItem(bw: Command, key: string): Promise<VaultItem | null> {
@@ -228,7 +224,7 @@ export async function readEmployerCredentials(
 ): Promise<AccountCredentials | null> {
   const key = credentialKey(profileId, identity, accountId);
   if (!vaultEnabled()) return null;
-  const item = await withVault((bw) =>
+  const item = await withVault(accountId ?? "", (bw) =>
     findItem(bw, key),
   );
   if (!item) return null;
@@ -260,7 +256,7 @@ export async function saveEmployerCredentials(
 ): Promise<void> {
   const name = credentialKey(profileId, identity, accountId);
   if (!vaultEnabled()) return;
-  return withVault(async (bw) => {
+  return withVault(accountId ?? "", async (bw) => {
     const existing = await findItem(bw, name);
     if (existing) {
       if (
