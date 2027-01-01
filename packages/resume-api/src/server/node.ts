@@ -19,7 +19,7 @@ export async function readNodeJson(req: IncomingMessage): Promise<unknown> {
 /** This is the sole node:http adapter. Swap this file for Express/Fastify. */
 export function createNodeServer(
   handler: (req: ApiRequest) => Promise<ApiResponse>,
-  _allowedOrigin = "http://localhost:5173",
+  allowedOrigin = "http://localhost:5173",
 ) {
   const server = createServer(async (request, response) => {
     const req: ApiRequest = {
@@ -134,7 +134,11 @@ export function createNodeServer(
   });
   // Never tunnel an authenticated account into a shared desktop.
   // Re-enable only with a session-owned desktop endpoint.
-  server.on("upgrade", (_request, socket) => {
+  server.on("upgrade", (request, socket) => {
+    if (request.headers.origin !== allowedOrigin) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
     socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
   });
   return server;
