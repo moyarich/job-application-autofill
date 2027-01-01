@@ -16,7 +16,7 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
           return;
         }
         const response = await fetch("/api/auth/me", { headers });
-        if (active) setState(response.ok ? "allowed" : "login");
+        if (active) setState(response.ok && (await response.json()).workspaceAllowed === true ? "allowed" : "login");
       } catch { if (active) setState("error"); }
     }
     void check();
