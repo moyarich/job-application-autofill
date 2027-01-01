@@ -866,6 +866,16 @@ export async function refreshScreenshot(
   return status(session);
 }
 
+/** Server-only endpoint lookup. Never serialize the socket path to clients. */
+export function getApplicationVncSocket(id: string, accountId: string): string {
+  pruneClosedSessions();
+  const session = requireOwnedSession(id, accountId);
+  const socket = session.display?.vncSocket;
+  if (!socket || !session.browser.isConnected())
+    throw new Error("Interactive viewer unavailable.");
+  return socket;
+}
+
 export async function readApplicationScreenshot(id: string, accountId: string) {
   const session = requireOwnedSession(id, accountId);
   return readFile(join(session.directory, "screenshot.png"));
