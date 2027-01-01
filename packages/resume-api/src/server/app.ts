@@ -2,6 +2,8 @@ import { VaultError } from "@moyarich/job-boards/automation";
 import { routes } from "../api/index.ts";
 import type { ApiRequest, ApiResponse, Store } from "../types/types.ts";
 
+import { openAccountWorkspace } from "../database/account-workspaces.ts";
+import { handleProfiles } from "../api/profiles.ts";
 import { DEFAULT_PROFILE_ID } from "../database/store.ts";
 import { reply } from "./reply.ts";
 
@@ -33,10 +35,11 @@ function singleHeader(headers: Headers, name: string, label: string) {
 }
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
-export function createApiHandler(store: Store, options: { origin: string; workspaceOwnerId?: string }) {
+export function createApiHandler(store: Store, options: { origin: string; workspaceOwnerId?: string; accountWorkspaceRoot?: string }) {
   // Existing installations are local single-owner workspaces. Never grant a
   // newly registered account access to legacy data merely because it signed in.
   const ownerId = options.workspaceOwnerId ?? process.env.MOYA_WORKSPACE_OWNER_ID;
+  const accountRoot = options.accountWorkspaceRoot ?? process.env.MOYA_ACCOUNT_WORKSPACE_ROOT;
   let attempts = 0;
   let windowStart = Date.now();
   const cookie = (token: string, age: number) => "moya_session=" + token + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + age + (options.origin.startsWith("https:") ? "; Secure" : "");
@@ -56,6 +59,7 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
         method === "GET" &&
         url.pathname === "/api/connectors/mcp-oauth/callback"
       ) {
+        if (accountRoot) return reply(403, "OAuth is not available in isolated workspace mode.", "text/plain; charset=utf-8");
         if (ownerId && store.sessionUser(token)?.id !== ownerId) {
           return reply(403, "Sign in as the workspace owner before completing authorization.", "text/plain; charset=utf-8");
         }
@@ -81,7 +85,7 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
       }
 
       if (method === "GET" && url.pathname === "/api/auth/config") {
-        return reply(200, { workspaceAuthRequired: Boolean(ownerId) });
+        return reply(200, { workspaceAuthRequired: Boolean(ownerId || accountRoot) });
       }
       if (method === "POST" && ["/api/auth/login", "/api/auth/register", "/api/auth/password"].includes(url.pathname)) {
         if (Date.now() - windowStart >= 60000) { attempts = 0; windowStart = Date.now(); }
@@ -93,7 +97,7 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
       }
       if (method === "GET" && url.pathname === "/api/auth/me") {
         const user = store.sessionUser(token);
-        return user ? reply(200, { user, workspaceAllowed: !ownerId || user.id === ownerId }) : reply(401, { error: "Not signed in." });
+        return user ? reply(200, { user, workspaceAllowed: Boolean(accountRoot) || !ownerId || user.id === ownerId }) : reply(401, { error: "Not signed in." });
       }
       if (method === "POST" && url.pathname === "/api/auth/password") {
         if (!store.sessionUser(token)) return reply(401, { error: "Not signed in." });
@@ -107,6 +111,20 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
       if (method === "POST" && url.pathname === "/api/auth/register") {
         const user = await store.registerUser(await req.readJson());
         return user ? reply(201, { user }) : reply(400, { error: "Invalid registration or account already exists." });
+      }
+
+      if (accountRoot) {
+        const user = store.sessionUser(token);
+        if (!user || typeof user.id !== "string") return reply(401, { error: "Sign in to access the workspace." });
+        // Only audited database-only routes are enabled. Shared browser, vault,
+        // connector and other process-global services must remain inaccessible.
+        if (!/^\/api\/profiles(?:\/[0-9a-f-]{36})?$/i.test(url.pathname)) return reply(503, { error: "This feature is not yet available in isolated workspace mode." });
+        const workspace = openAccountWorkspace(accountRoot, user.id);
+        try {
+          return (await handleProfiles({ req, url, store: workspace, profileId: DEFAULT_PROFILE_ID, resumeIdHeader: undefined })) ?? reply(404, { error: "Unknown API route." });
+        } finally {
+          workspace.close();
+        }
       }
 
       if (ownerId) {
