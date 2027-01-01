@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { routes } from "../routes";
 
 const headers = { "x-moya-client": "dashboard" };
@@ -25,10 +25,10 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
   if (state === "loading") return <p>Checking workspace access…</p>;
   if (state === "login") return <Navigate to={routes.login} replace />;
   if (state === "error") return <p>Unable to verify workspace access. Reload to retry.</p>;
-  return <>{state === "allowed" && <button onClick={async () => {
+  return <>{state === "allowed" && <><Link to={routes.changePassword}>Change password</Link><button onClick={async () => {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST", headers });
       if (response.ok) setState("login"); else setState("error");
     } catch { setState("error"); }
-  }}>Sign out</button>}{children}</>;
+  }}>Sign out</button></>}{children}</>;
 }
