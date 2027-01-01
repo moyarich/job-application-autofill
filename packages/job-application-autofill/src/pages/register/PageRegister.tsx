@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from "react";
 
+import { Link } from "react-router";
+import { routes } from "../../routes";
+
 export function PageRegister() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,7 +31,7 @@ export function PageRegister() {
       }
       form.reset();
       setCreated(true);
-      setMessage("Account registered. Sign-in is not yet available.");
+      setMessage("Account registered. You can now sign in.");
     } catch {
       setMessage("Unable to register. Please try again.");
     } finally {
@@ -49,6 +52,7 @@ export function PageRegister() {
         </fieldset>
       </form>
       <p role="status">{message}</p>
+      <Link to={routes.login}>Sign in</Link>
     </main>
   );
 }
