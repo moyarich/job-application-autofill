@@ -21,9 +21,9 @@ let directoryCount = 0;
 vi.mock("node:fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs/promises")>()),
   mkdtemp: vi.fn(async () => "/dev/shm/test-bw-" + ++directoryCount),
-  rm: vi.fn(),
-  writeFile: vi.fn(),
-  unlink: vi.fn(),
+  rm: vi.fn(async () => {}),
+  writeFile: vi.fn(async () => {}),
+  unlink: vi.fn(async () => {}),
 }));
 vi.mock("node:fs", async (importOriginal) => ({ ...(await importOriginal<typeof import("node:fs")>()), rmSync: vi.fn() }));
 
