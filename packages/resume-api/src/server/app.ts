@@ -1,3 +1,4 @@
+import { VaultError } from "@moyarich/job-boards/automation";
 import { routes } from "../api/index.ts";
 import type { ApiRequest, ApiResponse, Store } from "../types/types.ts";
 
@@ -79,7 +80,12 @@ export function createApiHandler(store: Store, options: { origin: string }) {
       }
 
       return reply(404, { error: "Unknown API route." });
-    } catch {
+    } catch (error) {
+      if (error instanceof VaultError)
+        return reply(503, {
+          error:
+            "Vaultwarden unavailable or invalid. Check Connections and verify the saved login in Vaultwarden.",
+        });
       // Validation and downstream exceptions may contain uploaded resume text,
       // names, emails or employer form values. Never echo/log raw exceptions.
       return reply(400, { error: "Request could not be processed." });

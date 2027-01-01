@@ -26,7 +26,7 @@ describe("SQLite schema", () => {
       const db = new DatabaseSync(path);
       try {
         expect(db.prepare("PRAGMA user_version").get()).toMatchObject({
-          user_version: 20,
+          user_version: 21,
         });
         expect(
           db
@@ -73,7 +73,7 @@ describe("SQLite schema", () => {
         db.prepare("SELECT name FROM profiles WHERE id=?").get("test-profile"),
       ).toMatchObject({ name: "Test" });
       expect(db.prepare("PRAGMA user_version").get()).toMatchObject({
-        user_version: 20,
+        user_version: 21,
       });
     } finally {
       db.close();
@@ -118,7 +118,7 @@ it("upgrades account and job details without dropping existing application recor
       details_json: null,
     });
     expect(db.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 20,
+      user_version: 21,
     });
   } finally {
     db.close();
@@ -148,7 +148,7 @@ it("upgrades schema version 3 to the current version without discarding applicat
     );
     initializeDatabase(db);
     expect(db.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 20,
+      user_version: 21,
     });
     expect(
       db
@@ -214,8 +214,32 @@ it("upgrades version 4 while preserving existing application answers", () => {
       db.prepare("SELECT count(*) AS count FROM application_preferences").get(),
     ).toMatchObject({ count: 0 });
     expect(db.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 20,
+      user_version: 21,
     });
+  } finally {
+    db.close();
+  }
+});
+
+it("retires the readiness cache when opening a version 20 database", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    initializeDatabase(db);
+    db.exec(
+      "CREATE TABLE employer_accounts (status TEXT); PRAGMA user_version=20",
+    );
+    initializeDatabase(db);
+    expect(
+      db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE name='employer_accounts'",
+        )
+        .get(),
+    ).toBeUndefined();
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({
+      user_version: 21,
+    });
+    initializeDatabase(db);
   } finally {
     db.close();
   }

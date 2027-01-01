@@ -3,7 +3,7 @@ import { handleChat } from "./chat.ts";
 import { handleConnections } from "./connections.ts";
 import { handleApplicationPreferences } from "./application-preferences.ts";
 import { handleProfiles } from "./profiles.ts";
-import { handleEmployerAccounts } from "./employer-accounts.ts";
+import { handleVault } from "./vault.ts";
 import { handleContacts } from "./contacts.ts";
 import { handleResumes } from "./resumes.ts";
 import { handleJobs } from "./jobs.ts";
@@ -14,7 +14,7 @@ export const routes: readonly RouteHandler[] = [
   handleConnections,
   handleApplicationPreferences,
   handleProfiles,
-  handleEmployerAccounts,
+  handleVault,
   handleContacts,
   handleResumes,
   handleJobs,

@@ -1,3 +1,4 @@
+export { checkVault, vaultMode, VaultError } from "./credential-store.ts";
 import {
   workdayOptions,
   acceptWorkdayCookies,
@@ -9,7 +10,7 @@ import {
   registrationVaultState,
 } from "./registration-observer.ts";
 import { employerAccountIdentity } from "./employer-account.ts";
-import { readEmployerCredentials, vaultEnabled } from "./credential-store.ts";
+import { workdayAccountAction, vaultEnabled } from "./credential-store.ts";
 import { captureEmployerAnswers } from "./answer-capture.ts";
 import { resumeToPlainText } from "./resume-text.ts";
 import { chromium } from "playwright";
@@ -639,12 +640,8 @@ export async function prepareApplication({
     if (adapter?.openApplication)
       await adapter.openApplication(page).catch(() => {});
     const vaultSignup = identity?.provider === "workday" && vaultEnabled();
-    if (
-      vaultSignup &&
-      accountAction === "signup" &&
-      (await readEmployerCredentials(profileId, identity))
-    ) {
-      accountAction = "login";
+    if (vaultSignup) {
+      accountAction = await workdayAccountAction(profileId, identity, accountAction);
     }
     if (accountAction !== "signup" && adapter?.helpSignIn) {
       try {
@@ -654,7 +651,7 @@ export async function prepareApplication({
           session.state = "login_required";
           session.message =
             error instanceof Error && error.message.includes("vault")
-              ? "Unlock Bitwarden and resume autofill."
+              ? "Check Vaultwarden in Connections and resume autofill."
               : "Workday sign-in did not finish. Check the employer browser before retrying.";
           return status(session);
         }

@@ -1,3 +1,4 @@
+import { VaultConnection } from "./VaultConnection";
 import { McpRecordLinks } from "./McpRecordLinks";
 import { McpApplicationImport } from "./McpApplicationImport";
 import { McpApplicationWorkflow } from "./McpApplicationWorkflow";
@@ -645,6 +646,7 @@ export function PageConnections() {
         title="Connections"
         description="Connect external services to your local profile."
       />
+      <VaultConnection key={selection.activeProfileId} profileId={selection.activeProfileId} />
       {selection.message && <p role="alert">{selection.message}</p>}
       {selection.hydrated && (
         <Connections

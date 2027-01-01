@@ -28,6 +28,19 @@ test("manages profile connections without exposing the saved token", async ({
       },
     );
     await page.goto("/connections");
+    await page.getByText("Vaultwarden · Workday credentials").click();
+    await page.route("**/api/vault", (route) =>
+      route.fulfill({ json: { mode: "automatic", connected: false } }),
+    );
+    await page.getByRole("button", { name: "Check connection" }).click();
+    await expect(
+      page.getByText(/Automatic unlock · Unavailable/),
+    ).toBeVisible();
+    await page.route("**/api/vault", (route) =>
+      route.fulfill({ json: { mode: "automatic", connected: true } }),
+    );
+    await page.getByRole("button", { name: "Check connection" }).click();
+    await expect(page.getByText("Automatic unlock · Connected")).toBeVisible();
     await page.getByRole("button", { name: "Add connection" }).click();
     await page.getByLabel("Connection name").fill("Job tracker");
     await page.getByLabel("Personal access token").fill("example-token");

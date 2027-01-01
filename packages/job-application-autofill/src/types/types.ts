@@ -9,8 +9,6 @@ export type EmployerAccount = {
   employerKey: string;
   employerName: string;
   host: string;
-  status: "setup_required" | "ready";
-  updatedAt: string;
 };
 export type SignupPrepared = {
   submitted?: boolean;

@@ -1,4 +1,3 @@
-import { PageEmployerAccounts } from "./pages/accounts/PageEmployerAccounts";
 import { PageLlmManagement } from "./pages/llm/PageLlmManagement";
 import { PageConnections } from "./pages/connections/PageConnections";
 import { PageApplicationPreferenceSchemas } from "./pages/preferences/PageApplicationPreferenceSchemas";
@@ -30,8 +29,6 @@ export function App() {
         <main className="main">
           {applicationId ? (
             <PageApplicationReview />
-          ) : tab === "employerAccounts" ? (
-            <PageEmployerAccounts />
           ) : tab === "llmManagement" ? (
             <PageLlmManagement />
           ) : tab === "connections" ? (

@@ -14,7 +14,6 @@ import { createProfilesStatements } from "./repositories/profiles.ts";
 import { createContactsStatements } from "./repositories/contacts.ts";
 import { createResumesStatements } from "./repositories/resumes.ts";
 import { createApplicationsStatements } from "./repositories/applications.ts";
-import { createEmployerAccountsStatements } from "./repositories/employer-accounts.ts";
 import { randomUUID } from "node:crypto";
 import {
   OPTIONAL_CONTACT_FIELDS,
@@ -93,14 +92,6 @@ function copyContactFields(source: Resume["contact"]): Resume["contact"] {
   for (const key of CONTACT_KEYS) contact[key] = source[key] || "";
   return contact;
 }
-export type EmployerAccount = {
-  provider: string;
-  employerKey: string;
-  employerName: string;
-  host: string;
-  status: "setup_required" | "ready";
-  updatedAt: string;
-};
 type JobRecord = {
   id: string;
   company: string;
@@ -620,77 +611,6 @@ export function openStore(
       resumeId,
       owner,
     );
-  }
-  const {
-    getEmployerAccount,
-    listEmployerAccounts,
-    insertEmployerAccount,
-    updateEmployerAccount,
-  } = createEmployerAccountsStatements(db);
-  function getOrCreateEmployerAccount(
-    profileId: string,
-    identity: {
-      provider: string;
-      employerKey: string;
-      employerName: string;
-      host: string;
-    },
-  ): EmployerAccount {
-    const owner = requireProfile(profileId);
-    if (
-      !/^[a-z-]+$/.test(identity.provider) ||
-      !identity.employerKey ||
-      identity.employerKey.length > 250 ||
-      !identity.employerName?.trim() ||
-      identity.employerName.length > 200 ||
-      !identity.host
-    )
-      throw new Error("Invalid employer account details.");
-    insertEmployerAccount.run(
-      owner,
-      identity.provider,
-      identity.employerKey,
-      identity.employerName,
-      identity.host,
-      now(),
-    );
-    return getEmployerAccount.get(
-      owner,
-      identity.provider,
-      identity.employerKey,
-    ) as EmployerAccount;
-  }
-  function listAccounts(profileId: string): EmployerAccount[] {
-    return listEmployerAccounts.all(
-      requireProfile(profileId),
-    ) as EmployerAccount[];
-  }
-  function setEmployerAccountStatus(
-    profileId: string,
-    provider: string,
-    employerKey: string,
-    status: "setup_required" | "ready",
-    expectedUpdatedAt?: string,
-  ): EmployerAccount {
-    const owner = requireProfile(profileId);
-    if (!["setup_required", "ready"].includes(status))
-      throw new Error("Invalid employer account status.");
-    if (!getEmployerAccount.get(owner, provider, employerKey))
-      throw new Error("Employer account not found.");
-    if (expectedUpdatedAt !== undefined) {
-      const timestamp = new Date(Math.max(Date.now(), Date.parse(expectedUpdatedAt) + 1)).toISOString();
-      const result = db.prepare(
-        "UPDATE employer_accounts SET status=?,updated_at=? WHERE profile_id=? AND provider=? AND employer_key=? AND updated_at=?",
-      ).run(status, timestamp, owner, provider, employerKey, expectedUpdatedAt);
-      if (!result.changes) throw new Error("Employer account changed. Reload before editing.");
-    } else {
-      updateEmployerAccount.run(status, now(), owner, provider, employerKey);
-    }
-    return getEmployerAccount.get(
-      owner,
-      provider,
-      employerKey,
-    ) as EmployerAccount;
   }
   /** Resume content has its own revision, independent of applications. */
   function getResumeContent(profileId = DEFAULT_PROFILE_ID, resumeId?: string) {
@@ -1282,9 +1202,6 @@ export function openStore(
     createResume,
     renameResume,
     deleteResume,
-    getOrCreateEmployerAccount,
-    listAccounts,
-    setEmployerAccountStatus,
     getResumeContent,
     saveResumeContent,
     getJobList,
