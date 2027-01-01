@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/auth/config", (route) =>
+    route.fulfill({ json: { workspaceAuthRequired: false } }),
+  );
+});
+
 test("employer menu follows automation and page changes without reopening", async ({
   page,
 }) => {
