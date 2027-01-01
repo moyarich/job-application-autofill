@@ -3,6 +3,26 @@ import { DatabaseSync } from "node:sqlite";
 import { createUsers } from "../../packages/resume-api/src/database/repositories/users.ts";
 
 describe("user registration", () => {
+  it("verifies credentials and revokes sessions", async () => {
+    const db = new DatabaseSync(":memory:");
+    try {
+      const users = createUsers(db);
+      const password = "a-long-password";
+      const user = await users.registerUser({ username: "candidate", email: "candidate@example.com", password, confirmPassword: password });
+      expect(await users.loginUser({ identifier: "candidate", password: "incorrect" })).toBeNull();
+      const session = await users.loginUser({ identifier: "CANDIDATE@example.com", password });
+      expect(session).not.toBeNull();
+      expect(users.sessionUser(session!.token)).toMatchObject({ id: user!.id });
+      expect(db.prepare("SELECT token_hash FROM user_sessions").get()?.token_hash).not.toBe(session!.token);
+      users.logoutUser(session!.token);
+      expect(users.sessionUser(session!.token)).toBeNull();
+      const next = await users.loginUser({ identifier: "candidate", password });
+      db.prepare("UPDATE user_sessions SET expires_at = 0").run();
+      expect(users.sessionUser(next!.token)).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
   it("requires email, persists unique accounts and never returns passwords", async () => {
     const db = new DatabaseSync(":memory:");
     try {
