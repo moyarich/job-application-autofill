@@ -14,6 +14,7 @@ import { credentialKey, workdayAccountAction, vaultEnabled } from "./credential-
 import { captureEmployerAnswers } from "./answer-capture.ts";
 import { resumeToPlainText } from "./resume-text.ts";
 import { chromium } from "playwright";
+import { openSessionDisplay } from "./session-display.ts";
 import type { Browser, BrowserContext, Page } from "playwright";
 import type { Resume } from "@moyarich/resume";
 import type { ApplicationQuestion } from "./index.ts";
@@ -43,6 +44,7 @@ type ApplicationSession = {
   accountId?: string;
   url: string;
   browser: Browser;
+  display?: Awaited<ReturnType<typeof openSessionDisplay>>;
   context: BrowserContext;
   page: Page;
   directory: string;
@@ -556,8 +558,7 @@ export async function prepareApplication({
   profile,
   applicationPreference,
   resume,
-  launchBrowser = () =>
-    chromium.launch({ headless: true }),
+  launchBrowser,
   accountSetupRequired = false,
   accountAction,
   company = "",
@@ -581,12 +582,20 @@ export async function prepareApplication({
     throw new Error("This application already has an open browser session.");
   launchingJobs.add(sessionKey);
   let browser: Browser | undefined;
+  let display: Awaited<ReturnType<typeof openSessionDisplay>> | undefined;
   let directory: string | undefined;
   let id: string | undefined;
   try {
     id = randomUUID();
     directory = await mkdtemp(join(tmpdir(), "moya-apply-"));
-    browser = await launchBrowser();
+    if (launchBrowser) browser = await launchBrowser();
+    else if (process.env.MOYA_PRIVATE_DISPLAY === "true") {
+      display = await openSessionDisplay();
+      browser = await chromium.launch({
+        headless: false,
+        env: { ...process.env, DISPLAY: display.display, XAUTHORITY: display.authority },
+      });
+    } else browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
       acceptDownloads: false,
@@ -599,6 +608,7 @@ export async function prepareApplication({
       accountId,
       url,
       browser,
+      display,
       context,
       page,
       directory,
@@ -743,6 +753,7 @@ export async function prepareApplication({
     if (id && sessions.has(id)) await closeApplication(id, accountId);
     else {
       if (browser) await browser.close().catch(() => {});
+      await display?.close().catch(() => {});
       if (directory)
         await rm(directory, { recursive: true, force: true }).catch(() => {});
     }
@@ -917,6 +928,7 @@ export async function closeApplication(id: string, accountId?: string) {
   emitApplication(id);
   applicationListeners.delete(id);
   await session.browser.close().catch(() => {});
+  await session.display?.close().catch(() => {});
   await rm(session.directory, { recursive: true, force: true }).catch(() => {});
 
 }
