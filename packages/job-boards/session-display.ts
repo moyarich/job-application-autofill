@@ -80,7 +80,12 @@ export async function openSessionDisplay() {
         const poll = setInterval(async () => {
           try {
             const info = await stat(vncSocket);
-            if (info.isSocket()) finish();
+            if (!info.isSocket()) return;
+            if ((info.mode & 0o777) !== 0o600) {
+              finish(new Error("Unsafe VNC socket permissions."));
+              return;
+            }
+            finish();
           } catch { /* Wait for socket creation. */ }
         }, 50);
         function finish(error?: Error) {
