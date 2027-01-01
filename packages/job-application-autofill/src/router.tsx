@@ -8,13 +8,15 @@ import { PageRegister } from "./pages/register/PageRegister";
 
 import { PageLogin } from "./pages/login/PageLogin";
 
+import { WorkspaceGate } from "./components/WorkspaceGate";
+
 export const router = createBrowserRouter([
   { path: routes.login, element: <PageLogin /> },
   { path: routes.register, element: <PageRegister /> },
-  { path: routes.applicationViewer, element: <ApplicationViewer /> },
+  { path: routes.applicationViewer, element: <WorkspaceGate><ApplicationViewer /></WorkspaceGate> },
   { path: routes.home, element: <Navigate to={routes.applications} replace /> },
-  ...pageRoutes.map((path) => ({ path, element: <App /> })),
-  { path: routes.applicationReview, element: <App /> },
+  ...pageRoutes.map((path) => ({ path, element: <WorkspaceGate><App /></WorkspaceGate> })),
+  { path: routes.applicationReview, element: <WorkspaceGate><App /></WorkspaceGate> },
   {
     path: routes.notFound,
     element: <Navigate to={routes.applications} replace />,
