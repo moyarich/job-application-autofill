@@ -83,7 +83,7 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
       if (method === "GET" && url.pathname === "/api/auth/config") {
         return reply(200, { workspaceAuthRequired: Boolean(ownerId) });
       }
-      if (method === "POST" && ["/api/auth/login", "/api/auth/register"].includes(url.pathname)) {
+      if (method === "POST" && ["/api/auth/login", "/api/auth/register", "/api/auth/password"].includes(url.pathname)) {
         if (Date.now() - windowStart >= 60000) { attempts = 0; windowStart = Date.now(); }
         if (++attempts > 10) return reply(429, { error: "Too many attempts. Try again later." });
       }
@@ -94,6 +94,11 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
       if (method === "GET" && url.pathname === "/api/auth/me") {
         const user = store.sessionUser(token);
         return user ? reply(200, { user, workspaceAllowed: !ownerId || user.id === ownerId }) : reply(401, { error: "Not signed in." });
+      }
+      if (method === "POST" && url.pathname === "/api/auth/password") {
+        if (!store.sessionUser(token)) return reply(401, { error: "Not signed in." });
+        const changed = await store.changePassword(token, await req.readJson());
+        return changed ? { ...reply(200, { ok: true }), setCookie: cookie("", 0) } : reply(400, { error: "Password change failed." });
       }
       if (method === "POST" && url.pathname === "/api/auth/logout") {
         store.logoutUser(token);
