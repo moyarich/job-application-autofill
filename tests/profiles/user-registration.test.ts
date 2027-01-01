@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { createUsers } from "../../packages/resume-api/src/database/repositories/users.ts";
+
+describe("user registration", () => {
+  it("requires email, persists unique accounts and never returns passwords", async () => {
+    const db = new DatabaseSync(":memory:");
+    try {
+      const { registerUser } = createUsers(db);
+      const input = { username: "candidate", email: "Candidate@example.com", password: "a-long-password", confirmPassword: "a-long-password" };
+      expect(await registerUser({ ...input, email: "" })).toBeNull();
+      expect(await registerUser({ ...input, confirmPassword: "different" })).toBeNull();
+      const user = await registerUser(input);
+      expect(user).toMatchObject({ username: "candidate", email: "candidate@example.com" });
+      expect(user).not.toHaveProperty("password");
+      expect(user).not.toHaveProperty("password_hash");
+      const row = db.prepare("SELECT password_hash FROM users").get();
+      expect(row?.password_hash).toMatch(/^[a-f0-9]{32}:[a-f0-9]{128}$/);
+      expect(await registerUser({ ...input, username: "another" })).toBeNull();
+      expect(await registerUser({ ...input, username: "CANDIDATE", email: "other@example.com" })).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+});
