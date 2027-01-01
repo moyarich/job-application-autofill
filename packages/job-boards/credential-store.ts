@@ -90,7 +90,7 @@ async function run(
 
 type Command = (args: string[], input?: string) => Promise<string>;
 const automatic = new Map<string, { directory: string; session: string }>();
-let queue = Promise.resolve();
+const queues = new Map<string, Promise<void>>();
 
 export class VaultError extends Error {}
 
@@ -174,7 +174,7 @@ async function connect(accountId: string): Promise<Command> {
 // Serialize the CLI cache and the find-before-create check. Only retry
 // authentication, never replay a write whose outcome is unknown.
 function withVault<T>(accountId: string, operation: (bw: Command) => Promise<T>): Promise<T> {
-  const result = queue.then(async () => {
+  const result = (queues.get(accountId) ?? Promise.resolve()).then(async () => {
     const reuse = vaultMode() === "automatic" && automatic.has(accountId);
     try {
       let bw: Command;
@@ -196,10 +196,11 @@ function withVault<T>(accountId: string, operation: (bw: Command) => Promise<T>)
       );
     }
   });
-  queue = result.then(
-    () => {},
-    () => {},
-  );
+  const tail = result.then(() => {}, () => {});
+  queues.set(accountId, tail);
+  void tail.then(() => {
+    if (queues.get(accountId) === tail) queues.delete(accountId);
+  });
   return result;
 }
 
