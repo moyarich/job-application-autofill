@@ -54,12 +54,14 @@ export function createNodeServer(
           return;
         }
         const identity = await handler({ ...req, url: new URL("/api/auth/me", req.url) });
-        const accountId = (identity.body as { user?: { id?: string } } | null)?.user?.id;
-        if (identity.status !== 200 || !accountId) {
+        const principal = identity.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null;
+        const accountId = principal?.user?.id;
+        if (identity.status !== 200 || !accountId || principal?.workspaceAllowed !== true) {
           response.writeHead(401, { "Cache-Control": "no-store" });
           response.end();
           return;
         }
+        if (response.destroyed) return;
         let closed = false;
         // Ownership must be checked before committing the HTTP response.
         const unsubscribe = subscribeApplication(stream[1], () => {
@@ -87,7 +89,7 @@ export function createNodeServer(
           try {
             const current = await handler({ ...req, url: new URL("/api/auth/me", req.url) });
             const user = (current.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null);
-            if (current.status !== 200 || user?.user?.id !== accountId || user.workspaceAllowed === false) {
+            if (current.status !== 200 || user?.user?.id !== accountId || user.workspaceAllowed !== true) {
               finish();
               return;
             }
@@ -101,7 +103,8 @@ export function createNodeServer(
         }, 5000);
         // IncomingMessage can close as soon as the GET request is read;
         // only the outgoing response close indicates the stream ended.
-        response.on("close", finish);
+        response.once("close", finish);
+        if (response.destroyed) finish();
         return;
       }
       const result = await handler(req);
