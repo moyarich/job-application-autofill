@@ -34,6 +34,9 @@ function singleHeader(headers: Headers, name: string, label: string) {
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
 export function createApiHandler(store: Store, options: { origin: string }) {
+  // Existing installations are local single-owner workspaces. Never grant a
+  // newly registered account access to legacy data merely because it signed in.
+  const ownerId = process.env.MOYA_WORKSPACE_OWNER_ID;
   let attempts = 0;
   let windowStart = Date.now();
   const cookie = (token: string, age: number) => "moya_session=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + age + (options.origin.startsWith("https:") ? "; Secure" : "");
@@ -72,6 +75,9 @@ export function createApiHandler(store: Store, options: { origin: string }) {
         });
       }
 
+      if (method === "GET" && url.pathname === "/api/auth/config") {
+        return reply(200, { workspaceAuthRequired: Boolean(ownerId) });
+      }
       const token = typeof headers.cookie === "string" ? (headers.cookie.match(/(?:^|;\s*)moya_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? "") : "";
       if (method === "POST" && ["/api/auth/login", "/api/auth/register"].includes(url.pathname)) {
         if (Date.now() - windowStart >= 60000) { attempts = 0; windowStart = Date.now(); }
@@ -92,6 +98,12 @@ export function createApiHandler(store: Store, options: { origin: string }) {
       if (method === "POST" && url.pathname === "/api/auth/register") {
         const user = await store.registerUser(await req.readJson());
         return user ? reply(201, { user }) : reply(400, { error: "Invalid registration or account already exists." });
+      }
+
+      if (ownerId) {
+        const user = store.sessionUser(token);
+        if (!user) return reply(401, { error: "Sign in to access the workspace." });
+        if (user.id !== ownerId) return reply(403, { error: "This account does not own the workspace." });
       }
 
       const profileId =
