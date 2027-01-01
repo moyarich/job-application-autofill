@@ -11,7 +11,7 @@ import {
 
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
 vi.mock("node:fs/promises", () => ({
-  mkdtemp: async () => "/dev/shm/fake-bw-test",
+  mkdtemp: vi.fn(async () => "/dev/shm/fake-bw-test-" + Math.random()),
   rm: vi.fn(),
   readFile: async (path: string) => "fixture-" + path.split("/").pop(),
 }));
@@ -76,13 +76,13 @@ afterEach(() => {
 });
 
 it("shares a single unlock, keeps secrets out of arguments and renews a locked session", async () => {
-  await Promise.all([checkVault(), checkVault()]);
+  await Promise.all([checkVault(account), checkVault(account)]);
   expect(calls.filter((c) => c.args[0] === "login").length).toBeLessThanOrEqual(
     1,
   );
   calls.length = 0;
   locked = true;
-  await checkVault();
+  await checkVault(account);
   expect(calls.filter((c) => c.args[0] === "login")).toHaveLength(1);
   expect(calls.find((c) => c.args[0] === "login")?.env).toMatchObject({
     BW_CLIENTID: "fixture-bw_client_id",
@@ -130,7 +130,7 @@ it("does not replace existing credentials or try API login in manual mode", asyn
     }, account),
   ).rejects.toThrow();
   locked = true;
-  await expect(checkVault()).rejects.toThrow();
+  await expect(checkVault(account)).rejects.toThrow();
   expect(
     calls.some((c) => ["login", "unlock", "create"].includes(c.args[0])),
   ).toBe(false);
@@ -143,6 +143,8 @@ it("separates account credentials even when profile and employer identifiers mat
   expect(await workdayAccountAction("a", identity, "signup", a)).toBe("login");
   expect(await workdayAccountAction("a", identity, "signup", b)).toBe("signup");
   expect(credentialKey("a", identity, a)).not.toBe(credentialKey("a", identity, b));
+  expect(calls.filter(c => c.args[0] === "list").map(c => c.env.BITWARDENCLI_APPDATA_DIR).filter(Boolean).length).toBe(2);
+  expect(new Set(calls.filter(c => c.args[0] === "list").map(c => c.env.BITWARDENCLI_APPDATA_DIR)).size).toBe(2);
   expect(() => credentialKey("a", identity, "../legacy")).toThrow();
 });
 
