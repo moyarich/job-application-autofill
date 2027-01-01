@@ -25,6 +25,7 @@ export async function helpWorkdaySignUp(
       url.protocol === "https:" &&
       url.hostname === expectedHost &&
       /^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/i.test(expectedHost) &&
+      !url.port &&
       !url.username &&
       !url.password
     );
@@ -46,9 +47,15 @@ export async function helpWorkdaySignUp(
   if (!allowed()) return { state: "unavailable", emailFilled: false };
   if (!(await heading.isVisible().catch(() => false)))
     return { state: "not_sign_up", emailFilled: false };
-  const email = page.getByLabel(/email(?: address)?/i).first();
+  const labeledEmail = page.getByLabel(/email(?: address)?/i).first();
+  let email = labeledEmail;
+  if (!(await email.isVisible().catch(() => false))) {
+    email = page.locator(
+      'input[type="email"]:visible, input[autocomplete="email"]:visible, input[data-automation-id="email"]:visible, input[data-automation-id="emailAddress"]:visible',
+    ).first();
+  }
   let emailFilled = false;
-  if (emailAddress && (await email.isVisible().catch(() => false))) {
+  if ((await email.isVisible().catch(() => false)) && allowed()) {
     await email.fill(emailAddress);
     emailFilled = true;
   }
