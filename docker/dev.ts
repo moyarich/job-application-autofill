@@ -90,7 +90,7 @@ export function credentialEnvironment(
   if (!existsSync(filename)) return { ...inherited };
   const content = readFileSync(filename, "utf8");
   const resolved = { ...inherited };
-  for (const key of ["WORKDAY_PASSWORD", "RESUME_SITE_PASSWORD", "MOYA_COMPOSE_OVERRIDE"] as const) {
+  for (const key of ["WORKDAY_PASSWORD", "RESUME_SITE_PASSWORD"] as const) {
     if (Object.prototype.hasOwnProperty.call(inherited, key)) continue;
     const lines = [
       ...content.matchAll(
@@ -183,7 +183,6 @@ export function main() {
       "docker-compose.yml",
       "-f",
       "docker-compose.dev.yml",
-      ...(composeEnv.MOYA_COMPOSE_OVERRIDE ? ["-f", composeEnv.MOYA_COMPOSE_OVERRIDE] : []),
     ];
     // Docker Compose tries to pull a locally named image before building it
     // when a service has both image: and build:. Resolve the configured images
