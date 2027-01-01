@@ -25,8 +25,8 @@ import {
   executeJobSiteMenuItem,
 } from "./core/orchestrator.ts";
 import { detectCurrentPage } from "./core/state-machine.ts";
-import { mkdtemp, rm, mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { adapterForUrl, formState } from "./index.ts";
@@ -734,7 +734,6 @@ export async function prepareApplication({
     emitApplication(id);
     session.message =
       "Fields prepared. Inspect the real employer form, complete missing questions and verify the destination before submitting.";
-    await mkdir(resolve("screenshots"), { recursive: true });
     await refreshScreenshot(id, {}, session.accountId);
     return status(session);
   } catch (error) {
@@ -847,11 +846,15 @@ export async function refreshScreenshot(
 ) {
   const session = requireOwnedSession(id, accountId);
   if (focus) await session.page.bringToFront();
-  const path = resolve("screenshots", id + ".png");
-  await mkdir(resolve("screenshots"), { recursive: true });
+  const path = join(session.directory, "screenshot.png");
   await session.page.screenshot({ path, fullPage: false });
   session.screenshot = "/api/apply/" + id + "/screenshot";
   return status(session);
+}
+
+export async function readApplicationScreenshot(id: string, accountId: string) {
+  const session = requireOwnedSession(id, accountId);
+  return readFile(join(session.directory, "screenshot.png"));
 }
 
 export async function submitApplication(id: string, accountId?: string) {
@@ -914,7 +917,5 @@ export async function closeApplication(id: string, accountId?: string) {
   applicationListeners.delete(id);
   await session.browser.close().catch(() => {});
   await rm(session.directory, { recursive: true, force: true }).catch(() => {});
-  await rm(resolve("screenshots", id + ".png"), { force: true }).catch(
-    () => {},
-  );
+
 }
