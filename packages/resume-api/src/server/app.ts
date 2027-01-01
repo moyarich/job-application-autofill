@@ -89,7 +89,7 @@ export function createApiHandler(store: Store, options: { origin: string }) {
       }
       if (method === "GET" && url.pathname === "/api/auth/me") {
         const user = store.sessionUser(token);
-        return user ? reply(200, { user }) : reply(401, { error: "Not signed in." });
+        return user ? reply(200, { user, workspaceAllowed: !ownerId || user.id === ownerId }) : reply(401, { error: "Not signed in." });
       }
       if (method === "POST" && url.pathname === "/api/auth/logout") {
         store.logoutUser(token);
