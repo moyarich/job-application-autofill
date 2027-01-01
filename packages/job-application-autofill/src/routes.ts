@@ -5,6 +5,7 @@ export const routes = {
   home: "/",
   register: "/register",
   login: "/login",
+  changePassword: "/account/password",
   applications: "/applications",
   applicationReview: "/apply/:applicationId",
   applicationViewer: "/application-viewer",
