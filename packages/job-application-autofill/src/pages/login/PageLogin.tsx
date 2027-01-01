@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { routes } from "../../routes";
 
 export function PageLogin() {
+  const navigate = useNavigate();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -17,7 +18,7 @@ export function PageLogin() {
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
       });
       setMessage(response.ok ? "Signed in. Workspace access is not yet isolated by account." : "Unable to sign in. Check credentials or try again later.");
-      if (response.ok) form.reset();
+      if (response.ok) { form.reset(); navigate(routes.applications); }
     } catch {
       setMessage("Unable to sign in.");
     } finally { setBusy(false); }
