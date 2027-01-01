@@ -49,6 +49,9 @@ export function createUsers(db: DatabaseSync) {
       });
     });
     if (!timingSafeEqual(hash, Buffer.from(expected, "hex")) || !row) return null;
+    // A concurrent password change may have occurred during scrypt verification.
+    const current = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(row.id);
+    if (current?.password_hash !== row.password_hash) return null;
     const token = randomBytes(32).toString("hex");
     db.prepare("DELETE FROM user_sessions WHERE expires_at <= ?").run(Date.now());
     db.prepare("INSERT INTO user_sessions VALUES (?, ?, ?)").run(digest(token), row.id, Date.now() + 86400000);
