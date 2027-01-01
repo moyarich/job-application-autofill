@@ -77,7 +77,7 @@ export function createApplicationPreferences(
     db.prepare("DELETE FROM workspace_preference_schemas WHERE profile_id=?").run(owner);
   }
   function listApplicationPreferenceSchemas(profileId?: string) {
-    if (!profileId) return schemas.map((entry) => ({ ...entry, revision: 1 }));
+    if (!profileId) return schemas.map((entry) => ({ ...entry, id: null, revision: 1 }));
     const owner = requireProfile(profileId);
     seedWorkspace(owner);
     return db.prepare(`SELECT i.id,v.job_board AS jobBoard,b.label,v.revision,v.schema_json AS schemaJson
