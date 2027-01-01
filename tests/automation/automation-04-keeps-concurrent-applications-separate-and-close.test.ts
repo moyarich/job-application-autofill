@@ -8,6 +8,8 @@ import {
   refreshApplicationState,
 } from "../../packages/job-boards/automation.ts";
 
+const accountId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
 it("keeps concurrent applications separate and closes only the requested session", async () => {
   function browserFor(url: string): Browser {
     const page = {
@@ -31,12 +33,14 @@ it("keeps concurrent applications separate and closes only the requested session
   try {
     [first, second] = await Promise.all([
       prepareApplication({
+        accountId,
         jobId: firstJob,
         jobUrl: firstUrl,
         profile: emptyCandidate,
         launchBrowser: async () => browserFor(firstUrl),
       }),
       prepareApplication({
+        accountId,
         jobId: secondJob,
         jobUrl: secondUrl,
         profile: emptyCandidate,
@@ -44,21 +48,22 @@ it("keeps concurrent applications separate and closes only the requested session
       }),
     ]);
     expect(first.id).not.toBe(second.id);
-    expect(getActiveApplication(firstJob)?.id).toBe(first.id);
-    expect(getActiveApplication(secondJob)?.id).toBe(second.id);
+    expect(getActiveApplication(firstJob, undefined, accountId)?.id).toBe(first.id);
+    expect(getActiveApplication(secondJob, undefined, accountId)?.id).toBe(second.id);
     await expect(
       prepareApplication({
+        accountId,
         jobId: firstJob,
         jobUrl: firstUrl,
         profile: emptyCandidate,
       }),
     ).rejects.toThrow("already has an open");
-    await closeApplication(first.id);
-    expect(getActiveApplication(firstJob)).toBeNull();
-    expect(getActiveApplication(secondJob)?.id).toBe(second.id);
+    await closeApplication(first.id, accountId);
+    expect(getActiveApplication(firstJob, undefined, accountId)).toBeNull();
+    expect(getActiveApplication(secondJob, undefined, accountId)?.id).toBe(second.id);
   } finally {
-    if (first) await closeApplication(first.id);
-    if (second) await closeApplication(second.id);
+    if (first) await closeApplication(first.id, accountId);
+    if (second) await closeApplication(second.id, accountId);
   }
 });
 
@@ -77,6 +82,7 @@ it("refreshes status after manual sign-in without running automation", async () 
     close: async () => {},
   } as unknown as Browser;
   const session = await prepareApplication({
+    accountId,
     jobId: "manual-login",
     jobUrl: url,
     profile: emptyCandidate,
@@ -85,16 +91,16 @@ it("refreshes status after manual sign-in without running automation", async () 
   try {
     expect(session.state).toBe("login_required");
     text = "My Information\nApplication";
-    const refreshed = await refreshApplicationState(session.id);
+    const refreshed = await refreshApplicationState(session.id, accountId);
     expect(refreshed.state).toBe("ready_for_review");
     expect(refreshed.message).toContain("current page");
     expect(refreshed.filled).toEqual([]);
     text = "Create an account to continue";
-    expect((await refreshApplicationState(session.id)).state).toBe(
+    expect((await refreshApplicationState(session.id, accountId)).state).toBe(
       "login_required",
     );
   } finally {
-    await closeApplication(session.id);
+    await closeApplication(session.id, accountId);
   }
 });
 
@@ -123,24 +129,26 @@ it.each(["page", "browser"])(
     let reopened;
     try {
       const first = await prepareApplication({
+        accountId,
         jobId,
         jobUrl: url,
         profile: emptyCandidate,
         launchBrowser,
       });
       closed = true;
-      expect(getActiveApplication(jobId)).toBeNull();
+      expect(getActiveApplication(jobId, undefined, accountId)).toBeNull();
       closed = false;
       reopened = await prepareApplication({
+        accountId,
         jobId,
         jobUrl: url,
         profile: emptyCandidate,
         launchBrowser,
       });
       expect(reopened.id).not.toBe(first.id);
-      expect(getActiveApplication(jobId)?.id).toBe(reopened.id);
+      expect(getActiveApplication(jobId, undefined, accountId)?.id).toBe(reopened.id);
     } finally {
-      if (reopened) await closeApplication(reopened.id);
+      if (reopened) await closeApplication(reopened.id, accountId);
     }
   },
 );
