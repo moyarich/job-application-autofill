@@ -62,5 +62,35 @@ export function createUsers(db: DatabaseSync) {
   function logoutUser(token: string) {
     db.prepare("DELETE FROM user_sessions WHERE token_hash = ?").run(digest(token));
   }
-  return { registerUser, loginUser, sessionUser, logoutUser };
+  async function changePassword(token: string, raw: unknown) {
+    const user = sessionUser(token);
+    if (!user || !raw || typeof raw !== "object") return false;
+    const { currentPassword, password, confirmPassword } = raw as Record<string, unknown>;
+    if (typeof currentPassword !== "string" || currentPassword.length > 128 ||
+        typeof password !== "string" || password.length < 12 || password.length > 128 ||
+        password !== confirmPassword) return false;
+    const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string } | undefined;
+    if (!row) return false;
+    const [salt, expected] = row.password_hash.split(":");
+    const derive = (value: string, salt: Buffer) => new Promise<Buffer>((resolve, reject) => {
+      scrypt(value, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (error, key) => {
+        if (error) reject(error); else resolve(key);
+      });
+    });
+    if (!timingSafeEqual(await derive(currentPassword, Buffer.from(salt, "hex")), Buffer.from(expected, "hex"))) return false;
+    const nextSalt = randomBytes(16);
+    const nextHash = await derive(password, nextSalt);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const updated = db.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ? AND EXISTS (SELECT 1 FROM user_sessions WHERE token_hash = ? AND user_id = ? AND expires_at > ?)")
+        .run(nextSalt.toString("hex") + ":" + nextHash.toString("hex"), user.id, row.password_hash, digest(token), user.id, Date.now());
+      if (updated.changes) db.prepare("DELETE FROM user_sessions WHERE user_id = ?").run(user.id);
+      db.exec("COMMIT");
+      return Boolean(updated.changes);
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  return { registerUser, loginUser, sessionUser, logoutUser, changePassword };
 }
