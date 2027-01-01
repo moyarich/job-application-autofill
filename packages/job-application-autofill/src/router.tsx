@@ -4,7 +4,10 @@ import { App } from "./App";
 import { ApplicationViewer } from "./components/ApplicationViewer/ApplicationViewer";
 import { routes, pageRoutes } from "./routes";
 
+import { PageRegister } from "./pages/register/PageRegister";
+
 export const router = createBrowserRouter([
+  { path: routes.register, element: <PageRegister /> },
   { path: routes.applicationViewer, element: <ApplicationViewer /> },
   { path: routes.home, element: <Navigate to={routes.applications} replace /> },
   ...pageRoutes.map((path) => ({ path, element: <App /> })),
