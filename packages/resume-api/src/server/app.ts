@@ -69,6 +69,11 @@ export function createApiHandler(store: Store, options: { origin: string }) {
         });
       }
 
+      if (method === "POST" && url.pathname === "/api/auth/register") {
+        const user = await store.registerUser(await req.readJson());
+        return user ? reply(201, { user }) : reply(400, { error: "Invalid registration or account already exists." });
+      }
+
       const profileId =
         singleHeader(headers, "x-profile-id", "profile") ?? DEFAULT_PROFILE_ID;
       const resumeIdHeader = singleHeader(headers, "x-resume-id", "resume");
