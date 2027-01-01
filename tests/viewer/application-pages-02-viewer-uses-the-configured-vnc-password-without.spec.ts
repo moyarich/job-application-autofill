@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/auth/config", (route) =>
+    route.fulfill({ json: { workspaceAuthRequired: false } }),
+  );
+});
+
 test("viewer connects through the session-scoped proxy without receiving an environment password", async ({
   page,
 }) => {
