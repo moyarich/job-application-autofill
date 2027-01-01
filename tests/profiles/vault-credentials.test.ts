@@ -76,7 +76,7 @@ beforeEach(() => {
         child.stdout.write(JSON.stringify(items.filter((item) => item.name === search)));
       }
       child.stdout.end();
-      child.emit("close", command === "sync" && offline ? 1 : 0);
+      setImmediate(() => child.emit("close", command === "sync" && offline ? 1 : 0));
     });
     return child;
   }) as unknown as typeof spawn);
