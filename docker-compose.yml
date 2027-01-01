@@ -104,6 +104,20 @@ services:
     volumes:
       - vaultwarden-data:/data
 
+  db-viewer:
+    image: coleifer/sqlite-web
+    profiles: ["db-viewer"]
+    ports:
+      - "127.0.0.1:${MOYA_DB_VIEWER_PORT:-8081}:8080"
+    volumes:
+      - ./sqlite-data:/data:ro
+    environment:
+      SQLITE_DATABASE: workspace-v22.sqlite
+    command: ["-r"]
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   screenshots:
   vaultwarden-data:

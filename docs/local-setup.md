@@ -56,6 +56,16 @@ SQLite schema 22 starts fresh. Docker uses `./sqlite-data/workspace-v22.sqlite`.
 
 Stop the API before copying the database and its WAL files. Protect backups like the original database. Registration is open to anyone who can reach the dashboard, so keep the service on localhost.
 
+### Database viewer
+
+Start the optional read-only SQLite viewer:
+
+```sh
+docker compose --profile db-viewer up -d db-viewer
+````
+
+Open http://localhost:8081 to inspect tables and run read-only queries. Set `MOYA_DB_VIEWER_PORT` to override the port. Stop it with `docker compose --profile db-viewer stop db-viewer` when finished. The viewer bypasses application account permissions and exposes all users' records to anyone with local access; never publish it externally. It is disabled by default.
+
 ## Application pages and viewer connection
 
 Apply opens a dedicated page identified by the saved application UUID. New IDs use
