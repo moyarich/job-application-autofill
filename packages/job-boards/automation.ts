@@ -147,10 +147,11 @@ function status(session: ApplicationSession) {
 export function getActiveApplication(
   jobId?: string | null,
   profileId = "00000000-0000-4000-8000-000000000001",
+  accountId?: string,
 ) {
   pruneClosedSessions();
   const session = [...sessions.values()].find(
-    (item) => item.profileId === profileId && (!jobId || item.jobId === jobId),
+    (item) => item.accountId === accountId && item.profileId === profileId && (!jobId || item.jobId === jobId),
   );
   return session ? status(session) : null;
 }
