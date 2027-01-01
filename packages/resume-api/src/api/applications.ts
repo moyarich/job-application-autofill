@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { employerAccountIdentity } from "@moyarich/job-boards/employer-account";
 import {
   pasteApplicationText,
@@ -13,6 +11,7 @@ import {
   answerApplicationQuestions,
   snapshotEmployerAnswers,
   refreshScreenshot,
+  readApplicationScreenshot,
   submitApplication,
   prepareApplicationAccount,
   closeApplication,
@@ -292,8 +291,8 @@ export const handleApplications: RouteHandler = async ({
       return reply(200, { closed: true });
     }
     if (req.method === "GET" && action === "screenshot") {
-      getApplication(id, accountId); // Verify session exists.
-      const file = await readFile(resolve("screenshots", id + ".png"));
+      if (!accountId) return reply(401, { error: "Authentication required." });
+      const file = await readApplicationScreenshot(id, accountId);
       return reply(200, file, "image/png");
     }
   }
