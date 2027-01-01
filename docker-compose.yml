@@ -18,9 +18,6 @@ services:
       DISPLAY: ":99"
       BROWSER_REVIEW_URL: "http://localhost:${MOYA_WEB_PORT:-5173}/application-viewer"
       WEB_VNC_PASSWORD: "${WEB_VNC_PASSWORD:?Set WEB_VNC_PASSWORD in .env before starting Docker Compose}"
-      EMPLOYER_CREDENTIAL_STORE: "${EMPLOYER_CREDENTIAL_STORE:-env}"
-      BITWARDENCLI_APPDATA_DIR: /app/bitwarden
-      BW_SESSION: "${BW_SESSION:-}"
       RESUME_LLM_URL: "${RESUME_LLM_URL:-}"
       RESUME_LLM_PROVIDER: "${RESUME_LLM_PROVIDER:-local}"
       RESUME_LLM_MODEL: "${RESUME_LLM_MODEL:-}"
@@ -55,7 +52,6 @@ services:
     volumes:
       - screenshots:/app/screenshots
       - ./sqlite-data:/app/data
-      - bitwarden-cli-data:/app/bitwarden
 
   web:
     image: job-application-autofill-web:local
@@ -124,7 +120,6 @@ services:
 volumes:
   screenshots:
   vaultwarden-data:
-  bitwarden-cli-data:
   llm-models:
 
 secrets:

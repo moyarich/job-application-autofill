@@ -51,6 +51,8 @@ Open http://localhost:5173.
 
 The development launcher provisions `.secrets/encryption_key` automatically. For manual Compose startup, run `npm run secrets:setup` first. The key is excluded from Git and Docker builds and mounted only in the API container. Back it up separately from the database. If the key is missing while a workspace database exists, restore it rather than generating a replacement. This provisions the key for future per-user vault encryption; it does not yet change vault authentication.
 
+Each signed-in account can connect its own Vaultwarden credentials in **Connections**. The API encrypts optional automatic-unlock credentials with the local key; manual-unlock secrets are not persisted. The legacy shared vault Compose override is removed. See [Workday accounts](workday.md).
+
 ## Accounts and storage
 
 Create an account with a username and a password of 15–256 characters. The first account can start and stop the local model. Every account owns exactly one profile. Rename the display name on **Profile**. To change users, sign out in the sidebar. Save your password in a password manager. There is currently no password recovery option.

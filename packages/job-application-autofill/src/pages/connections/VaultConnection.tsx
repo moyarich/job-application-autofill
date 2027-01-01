@@ -1,59 +1,196 @@
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { requestApi } from "../../api/client";
+import { workspaceFetch } from "../../auth/client";
 
 type VaultStatus = {
   mode: "disabled" | "manual" | "automatic";
+  configured: boolean;
   connected?: boolean;
+  autoUnlock: boolean;
+  serverUrl: string;
+};
+
+const initial: VaultStatus = {
+  mode: "disabled",
+  configured: false,
+  autoUnlock: false,
+  serverUrl: "http://vaultwarden",
 };
 
 export function VaultConnection({ profileId }: { profileId: string }) {
+  const [status, setStatus] = useState<VaultStatus>(initial);
+  const [serverUrl, setServerUrl] = useState(initial.serverUrl);
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [masterPassword, setMasterPassword] = useState("");
+  const [autoUnlock, setAutoUnlock] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const read = async () => {
+      try {
+        const response = await workspaceFetch("/api/vault", {
+          headers: { "X-Moya-Client": "dashboard", "X-Profile-Id": profileId },
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("Could not load connection.");
+        const data = (await response.json()) as VaultStatus;
+        if (active) {
+          setStatus(data);
+          setServerUrl(data.serverUrl);
+          setAutoUnlock(data.autoUnlock);
+        }
+      } catch {
+        if (active) setMessage("Could not load this account's vault settings.");
+      }
+    };
+    void read();
+    return () => { active = false; };
+  }, [profileId]);
+
+  async function connect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      const data = await requestApi<VaultStatus>(
+        "/api/vault/connect",
+        { serverUrl, clientId, clientSecret, masterPassword, autoUnlock },
+        profileId,
+      );
+      setStatus(data);
+      setClientId("");
+      setClientSecret("");
+      setMasterPassword("");
+      setMessage(
+        autoUnlock
+          ? "Connected. Your encrypted credentials will support automatic unlock."
+          : "Connected for this session. Reconnect after signing out or restarting.",
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Vault connection failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function check() {
     setBusy(true);
     try {
-      const { mode, connected } = await requestApi<VaultStatus>(
-        "/api/vault",
-        {},
-        profileId,
-      );
+      const data = await requestApi<VaultStatus>("/api/vault/check", {}, profileId);
+      setStatus(data);
       setMessage(
-        mode === "disabled"
-          ? "Disabled. Enable the Bitwarden credential store in the API settings."
-          : (mode === "automatic" ? "Automatic unlock" : "Manual unlock") +
-              (connected
-                ? " · Connected"
-                : " · Unavailable. Check the server and unlock settings."),
+        data.connected
+          ? "Connected to your Vaultwarden account."
+          : "Not unlocked. Reconnect with your Vaultwarden credentials.",
       );
     } catch {
-      setMessage("Could not reach the local API.");
+      setMessage("Could not check Vaultwarden.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    setBusy(true);
+    try {
+      const response = await workspaceFetch("/api/vault", {
+        method: "DELETE",
+        headers: { "X-Moya-Client": "dashboard", "X-Profile-Id": profileId },
+      });
+      if (!response.ok) throw new Error("Could not disconnect.");
+      setStatus(initial);
+      setServerUrl(initial.serverUrl);
+      setAutoUnlock(false);
+      setClientId("");
+      setClientSecret("");
+      setMasterPassword("");
+      setMessage("Disconnected. Your remote Vaultwarden account and items are unchanged.");
+    } catch {
+      setMessage("Could not disconnect your Vaultwarden account.");
+    } finally {
+      setConfirmDisconnect(false);
       setBusy(false);
     }
   }
 
   return (
     <details className="panel">
-      <summary>Vaultwarden · Workday credentials</summary>
+      <summary>Vaultwarden · Private Workday credentials</summary>
       <p>
-        All profiles use the same vault connection. Logins are matched by
-        profile and employer. Choose Auto on an application to use a saved login
-        or start registration.
+        Each signed-in application user connects their own Vaultwarden account.
+        Your employer logins are never shared with other application users.
       </p>
-      <p>
-        For automatic unlock, configure the API with docker-compose.vault.yml
-        and a dedicated vault account. Keep API keys and the master password in
-        Docker secrets.
+      <p role="status" aria-live="polite">
+        {status.configured
+          ? `Saved connection · ${status.autoUnlock ? "Automatic" : "Temporary"} unlock · ${status.serverUrl}`
+          : "No saved vault connection."}
       </p>
-      <button
-        type="button"
-        className="secondary"
-        disabled={busy}
-        onClick={check}
-      >
-        {busy ? "Checking…" : "Check connection"}
-      </button>
-      <p role="status">{message}</p>
+      {status.configured && (
+        <div className="actions">
+          <button type="button" className="secondary" onClick={check} disabled={busy}>
+            {busy ? "Checking…" : "Check connection"}
+          </button>
+          {!confirmDisconnect ? (
+            <button type="button" className="secondary" disabled={busy}
+              onClick={() => setConfirmDisconnect(true)}>Disconnect</button>
+          ) : (
+            <>
+              <button type="button" disabled={busy} onClick={disconnect}>
+                Confirm disconnect
+              </button>
+              <button type="button" className="secondary" disabled={busy}
+                onClick={() => setConfirmDisconnect(false)}>Cancel</button>
+            </>
+          )}
+        </div>
+      )}
+      <form className="connections-form" onSubmit={connect}>
+        <strong>{status.configured ? "Replace or unlock connection" : "Connect your vault"}</strong>
+        <label>
+          Vaultwarden server URL
+          <input type="url" required value={serverUrl} maxLength={2048}
+            onChange={(event) => setServerUrl(event.target.value)} disabled={busy}/>
+        </label>
+        <p>
+          For the bundled Docker service, use http://vaultwarden.
+          Open the web vault at <a href="http://localhost:8222" target="_blank"
+          rel="noreferrer">localhost:8222</a>.
+        </p>
+        <label>
+          Personal API client ID
+          <input value={clientId} onChange={(event) => setClientId(event.target.value)}
+            required maxLength={1024} autoComplete="off" spellCheck={false} disabled={busy}/>
+        </label>
+        <label>
+          Personal API client secret
+          <input type="password" value={clientSecret}
+            onChange={(event) => setClientSecret(event.target.value)}
+            required maxLength={2048} autoComplete="off" disabled={busy}/>
+        </label>
+        <label>
+          Vault master password
+          <input type="password" value={masterPassword}
+            onChange={(event) => setMasterPassword(event.target.value)}
+            required maxLength={1024} autoComplete="off" disabled={busy}/>
+        </label>
+        <label className="connections-checkbox">
+          <input type="checkbox" checked={autoUnlock}
+            onChange={(event) => setAutoUnlock(event.target.checked)} disabled={busy}/>
+          Remember encrypted credentials for automatic unlock
+        </label>
+        <p>
+          When unchecked, credentials are held only in API memory and cleared at sign-out.
+          When checked, they are encrypted using the local installation key.
+        </p>
+        <button type="submit" disabled={busy}>
+          {busy ? "Connecting…" : "Connect and verify"}
+        </button>
+      </form>
+      {message && <p role="status">{message}</p>}
     </details>
   );
 }

@@ -96,3 +96,9 @@
   min-height: 100px;
   box-sizing: border-box;
 }
+
+/* Personal vault connection form shares the Connections field spacing. */
+.panel > .connections-form { max-width: 740px; }
+.panel > .connections-form input[type="url"],
+.panel > .connections-form input[type="password"],
+.panel > .connections-form input:not([type]) { width: 100%; box-sizing: border-box; }
