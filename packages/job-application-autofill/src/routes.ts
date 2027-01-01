@@ -4,6 +4,7 @@ import { Cpu, BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, Slid
 export const routes = {
   home: "/",
   register: "/register",
+  login: "/login",
   applications: "/applications",
   applicationReview: "/apply/:applicationId",
   applicationViewer: "/application-viewer",
