@@ -10,7 +10,10 @@ import { PageLogin } from "./pages/login/PageLogin";
 
 import { WorkspaceGate } from "./components/WorkspaceGate";
 
+import { PageChangePassword } from "./pages/account/PageChangePassword";
+
 export const router = createBrowserRouter([
+  { path: routes.changePassword, element: <PageChangePassword /> },
   { path: routes.login, element: <PageLogin /> },
   { path: routes.register, element: <PageRegister /> },
   { path: routes.applicationViewer, element: <WorkspaceGate><ApplicationViewer /></WorkspaceGate> },
