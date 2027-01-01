@@ -32,6 +32,8 @@ export function createDesktop() {
     }
   }
   function end() {
+    for (const close of tunnels) close();
+    tunnels.clear();
     ending = true;
     void release();
   }

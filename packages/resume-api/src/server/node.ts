@@ -186,7 +186,9 @@ export function createNodeServer(
         return;
       }
       socket.once("close", () => handler.desktop.detach(close));
-      const { cookie: _cookie, ...forwarded } = request.headers;
+      const forwarded = { ...request.headers };
+      delete forwarded.cookie;
+      delete forwarded.authorization;
       const upstream = httpRequest({
         hostname: "127.0.0.1",
         port: 6080,

@@ -48,7 +48,7 @@ Open http://localhost:5173.
 
 ## Accounts and storage
 
-Create an account with a username and a password of 15–256 characters. The first account can start and stop the local model. Every account owns exactly one profile. Rename the display name on **Profile**. To change users, sign out in the sidebar.
+Create an account with a username and a password of 15–256 characters. The first account can start and stop the local model. Every account owns exactly one profile. Rename the display name on **Profile**. To change users, sign out in the sidebar. Save your password in a password manager. There is currently no password recovery option.
 
 The API stores Argon2id password hashes and keeps sessions in memory. Restarting it signs everyone out. Sessions expire after 30 minutes of inactivity. After five minutes, sensitive actions such as deletion and submitting applications require password confirmation. Only one session at a time can use the shared employer desktop. Close your application browser or sign out to release it.
 
