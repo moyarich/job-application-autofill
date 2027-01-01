@@ -1,5 +1,5 @@
 import { subscribeApplication } from "@moyarich/job-boards/automation";
-import { createServer, request as httpRequest } from "node:http";
+import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { ApiRequest, ApiResponse } from "../types/types.ts";
 
@@ -29,31 +29,10 @@ export function createNodeServer(
       readJson: () => readNodeJson(request),
     };
     try {
-      // Only the Node server may reach the internal noVNC static asset server.
-      if (req.method === "GET" && req.url.pathname.startsWith("/vnc/")) {
-        const upstream = httpRequest(
-          {
-            hostname: "127.0.0.1",
-            port: 6080,
-            path: req.url.pathname.slice(4),
-            method: "GET",
-          },
-          (source) => {
-            response.writeHead(source.statusCode ?? 502, {
-              "Content-Type":
-                source.headers["content-type"] ?? "application/octet-stream",
-              "Cache-Control": "no-store",
-              "Referrer-Policy": "no-referrer",
-              "X-Content-Type-Options": "nosniff",
-            });
-            source.pipe(response);
-          },
-        );
-        upstream.on("error", () => {
-          if (!response.headersSent) response.writeHead(502);
-          response.end();
-        });
-        upstream.end();
+      // Block the entire shared desktop proxy, including HTTP paths.
+      if (req.url.pathname.startsWith("/vnc/") || req.url.pathname === "/vnc") {
+        response.writeHead(503, { "Cache-Control": "no-store" });
+        response.end();
         return;
       }
       // Authenticate through the existing API handler before attaching a stream.
@@ -81,6 +60,11 @@ export function createNodeServer(
           response.end();
           return;
         }
+        let closed = false;
+        // Ownership must be checked before committing the HTTP response.
+        const unsubscribe = subscribeApplication(stream[1], () => {
+          if (!closed) response.write("event: update\ndata: {}\n\n");
+        }, accountId);
         response.writeHead(200, {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
@@ -89,7 +73,6 @@ export function createNodeServer(
           "X-Content-Type-Options": "nosniff",
         });
         response.write("event: update\ndata: {}\n\n");
-        let closed = false;
         const finish = () => {
           if (closed) return;
           closed = true;
@@ -97,9 +80,6 @@ export function createNodeServer(
           clearInterval(heartbeat);
           response.end();
         };
-        const unsubscribe = subscribeApplication(stream[1], () => {
-          if (!closed) response.write("event: update\ndata: {}\n\n");
-        }, accountId);
         const heartbeat = setInterval(() => {
           if (!closed) response.write(": heartbeat\n\n");
         }, 25000);
@@ -125,6 +105,7 @@ export function createNodeServer(
         throw new Error("Unsupported response body.");
       response.end(body);
     } catch {
+      if (response.headersSent) { response.end(); return; }
       response.writeHead(400, {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
