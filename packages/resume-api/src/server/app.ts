@@ -34,6 +34,9 @@ function singleHeader(headers: Headers, name: string, label: string) {
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
 export function createApiHandler(store: Store, options: { origin: string }) {
+  let attempts = 0;
+  let windowStart = Date.now();
+  const cookie = (token: string, age: number) => "moya_session=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + age + (options.origin.startsWith("https:") ? "; Secure" : "");
   return async (req: ApiRequest): Promise<ApiResponse> => {
     try {
       const { url, method, headers } = req;
@@ -69,6 +72,23 @@ export function createApiHandler(store: Store, options: { origin: string }) {
         });
       }
 
+      const token = typeof headers.cookie === "string" ? (headers.cookie.match(/(?:^|;\s*)moya_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? "") : "";
+      if (method === "POST" && ["/api/auth/login", "/api/auth/register"].includes(url.pathname)) {
+        if (Date.now() - windowStart >= 60000) { attempts = 0; windowStart = Date.now(); }
+        if (++attempts > 10) return reply(429, { error: "Too many attempts. Try again later." });
+      }
+      if (method === "POST" && url.pathname === "/api/auth/login") {
+        const session = await store.loginUser(await req.readJson());
+        return session ? { ...reply(200, { user: session.user }), setCookie: cookie(session.token, 86400) } : reply(401, { error: "Invalid credentials." });
+      }
+      if (method === "GET" && url.pathname === "/api/auth/me") {
+        const user = store.sessionUser(token);
+        return user ? reply(200, { user }) : reply(401, { error: "Not signed in." });
+      }
+      if (method === "POST" && url.pathname === "/api/auth/logout") {
+        store.logoutUser(token);
+        return { ...reply(200, { ok: true }), setCookie: cookie("", 0) };
+      }
       if (method === "POST" && url.pathname === "/api/auth/register") {
         const user = await store.registerUser(await req.readJson());
         return user ? reply(201, { user }) : reply(400, { error: "Invalid registration or account already exists." });
