@@ -4,6 +4,9 @@ import type { ApiRequest, ApiResponse, Store } from "../types/types.ts";
 
 import { openAccountWorkspace } from "../database/account-workspaces.ts";
 import { handleProfiles } from "../api/profiles.ts";
+import { handleContacts } from "../api/contacts.ts";
+import { handleResumes } from "../api/resumes.ts";
+import { handleJobs } from "../api/jobs.ts";
 import { DEFAULT_PROFILE_ID } from "../database/store.ts";
 import { reply } from "./reply.ts";
 
@@ -118,10 +121,18 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
         if (!user || typeof user.id !== "string") return reply(401, { error: "Sign in to access the workspace." });
         // Only audited database-only routes are enabled. Shared browser, vault,
         // connector and other process-global services must remain inaccessible.
-        if (!/^\/api\/profiles(?:\/[0-9a-f-]{36})?$/i.test(url.pathname)) return reply(503, { error: "This feature is not yet available in isolated workspace mode." });
+        const path = url.pathname;
+        const route = /^\/api\/profiles(?:\/[0-9a-f-]{36})?$/i.test(path) ? handleProfiles
+          : /^\/api\/profile-contacts(?:\/import|\/[0-9a-f-]{36}(?:\/default)?)?$/i.test(path) ? handleContacts
+          : /^\/api\/resumes(?:\/import|\/[0-9a-f-]{36}(?:\/content)?)?$/i.test(path) ? handleResumes
+          : /^\/api\/jobs(?:\/[0-9a-f-]{36}(?:\/status)?)?$/i.test(path) ? handleJobs
+          : undefined;
+        if (!route) return reply(503, { error: "This feature is not yet available in isolated workspace mode." });
+        const profileId = singleHeader(headers, "x-profile-id", "profile") ?? DEFAULT_PROFILE_ID;
+        const resumeIdHeader = singleHeader(headers, "x-resume-id", "resume");
         const workspace = openAccountWorkspace(accountRoot, user.id);
         try {
-          return (await handleProfiles({ req, url, store: workspace, profileId: DEFAULT_PROFILE_ID, resumeIdHeader: undefined })) ?? reply(404, { error: "Unknown API route." });
+          return (await route({ req, url, store: workspace, profileId, resumeIdHeader })) ?? reply(404, { error: "Unknown API route." });
         } finally {
           workspace.close();
         }
