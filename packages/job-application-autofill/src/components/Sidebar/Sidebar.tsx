@@ -25,7 +25,7 @@ export function Sidebar({ menuGroups, routes }: SidebarProps) {
   const location = useLocation();
   const resize = useSidebarResize();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [closedGroups, setClosedGroups] = useState<string[]>(["Configuration"]);
   // Only profile/resume selection belongs across the application and resume pages.
   // Don't propagate unrelated route parameters to other pages.
   const currentParams = new URLSearchParams(location.search);
