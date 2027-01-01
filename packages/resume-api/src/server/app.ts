@@ -39,7 +39,7 @@ export function createApiHandler(store: Store, options: { origin: string }) {
   const ownerId = process.env.MOYA_WORKSPACE_OWNER_ID;
   let attempts = 0;
   let windowStart = Date.now();
-  const cookie = (token: string, age: number) => "moya_session=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + age + (options.origin.startsWith("https:") ? "; Secure" : "");
+  const cookie = (token: string, age: number) => "moya_session=" + token + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + age + (options.origin.startsWith("https:") ? "; Secure" : "");
   return async (req: ApiRequest): Promise<ApiResponse> => {
     try {
       const { url, method, headers } = req;
@@ -49,11 +49,16 @@ export function createApiHandler(store: Store, options: { origin: string }) {
         return reply(200, { ok: true });
       }
 
-      // OAuth callback is authenticated by one-time state, PKCE and issuer checks.
+      const token = typeof headers.cookie === "string" ? (headers.cookie.match(/(?:^|;\s*)moya_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? "") : "";
+
+      // OAuth callback also requires the workspace owner when authentication is enabled.
       if (
         method === "GET" &&
         url.pathname === "/api/connectors/mcp-oauth/callback"
       ) {
+        if (ownerId && store.sessionUser(token)?.id !== ownerId) {
+          return reply(403, "Sign in as the workspace owner before completing authorization.", "text/plain; charset=utf-8");
+        }
         try {
           await store.completeMcpOAuth(url.searchParams);
           return reply(
@@ -78,7 +83,6 @@ export function createApiHandler(store: Store, options: { origin: string }) {
       if (method === "GET" && url.pathname === "/api/auth/config") {
         return reply(200, { workspaceAuthRequired: Boolean(ownerId) });
       }
-      const token = typeof headers.cookie === "string" ? (headers.cookie.match(/(?:^|;\s*)moya_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? "") : "";
       if (method === "POST" && ["/api/auth/login", "/api/auth/register"].includes(url.pathname)) {
         if (Date.now() - windowStart >= 60000) { attempts = 0; windowStart = Date.now(); }
         if (++attempts > 10) return reply(429, { error: "Too many attempts. Try again later." });
