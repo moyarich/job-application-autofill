@@ -1,6 +1,5 @@
 import { subscribeApplication } from "@moyarich/job-boards/automation";
 import { createServer, request as httpRequest } from "node:http";
-import type { IncomingHttpHeaders } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { ApiRequest, ApiResponse } from "../types/types.ts";
 
@@ -20,7 +19,7 @@ export async function readNodeJson(req: IncomingMessage): Promise<unknown> {
 /** This is the sole node:http adapter. Swap this file for Express/Fastify. */
 export function createNodeServer(
   handler: (req: ApiRequest) => Promise<ApiResponse>,
-  allowedOrigin = "http://localhost:5173",
+  _allowedOrigin = "http://localhost:5173",
 ) {
   const server = createServer(async (request, response) => {
     const req: ApiRequest = {
@@ -75,6 +74,13 @@ export function createNodeServer(
           response.end(JSON.stringify(verified.body));
           return;
         }
+        const identity = await handler({ ...req, url: new URL("/api/auth/me", req.url) });
+        const accountId = (identity.body as { user?: { id?: string } } | null)?.user?.id;
+        if (identity.status !== 200 || !accountId) {
+          response.writeHead(401, { "Cache-Control": "no-store" });
+          response.end();
+          return;
+        }
         response.writeHead(200, {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
@@ -93,7 +99,7 @@ export function createNodeServer(
         };
         const unsubscribe = subscribeApplication(stream[1], () => {
           if (!closed) response.write("event: update\ndata: {}\n\n");
-        });
+        }, accountId);
         const heartbeat = setInterval(() => {
           if (!closed) response.write(": heartbeat\n\n");
         }, 25000);
@@ -129,64 +135,10 @@ export function createNodeServer(
       response.end(JSON.stringify({ error: "Invalid request." }));
     }
   });
-  // A WebSocket cannot supply dashboard headers. Validate the browser origin
-  // and existing application session before tunneling to loopback websockify.
-  server.on("upgrade", (request, socket, head) => {
-    void (async () => {
-      const url = new URL(request.url ?? "/", "http://localhost");
-      const session = url.searchParams.get("session");
-      const profile = url.searchParams.get("profile");
-      const validId = (id: string | null) =>
-        !!id && /^[0-9a-f-]{36}$/i.test(id);
-      if (
-        url.pathname !== "/vnc/websockify" ||
-        request.headers.origin !== allowedOrigin ||
-        request.headers["sec-fetch-site"] === "cross-site" ||
-        !validId(session) ||
-        !validId(profile)
-      ) {
-        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-        return;
-      }
-      const verified = await handler({
-        method: "GET",
-        url: new URL("/api/apply/" + session, "http://localhost"),
-        headers: {
-          ...request.headers,
-          "x-moya-client": "dashboard",
-          "x-profile-id": profile!,
-        },
-        readJson: async () => undefined,
-      });
-      if (verified.status !== 200) {
-        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-        return;
-      }
-      const upstream = httpRequest({
-        hostname: "127.0.0.1",
-        port: 6080,
-        path: "/websockify",
-        headers: {
-          ...(request.headers as IncomingHttpHeaders),
-          host: "127.0.0.1:6080",
-        },
-      });
-      upstream.once("upgrade", (reply, tunnel, tunnelHead) => {
-        socket.write(
-          `HTTP/1.1 101 Switching Protocols\r\n${reply.rawHeaders.reduce((lines, value, index, array) => (index % 2 === 0 ? lines + value + ": " + array[index + 1] + "\r\n" : lines), "")}\r\n`,
-        );
-        if (head.length) tunnel.write(head);
-        if (tunnelHead.length) socket.write(tunnelHead);
-        socket.on("error", () => tunnel.destroy());
-        tunnel.on("error", () => socket.destroy());
-        socket.pipe(tunnel);
-        tunnel.pipe(socket);
-      });
-      upstream.once("response", () => socket.destroy());
-      upstream.once("error", () => socket.destroy());
-      socket.once("close", () => upstream.destroy());
-      upstream.end();
-    })().catch(() => socket.destroy());
+  // Never tunnel an authenticated account into a shared desktop.
+  // Re-enable only with a session-owned desktop endpoint.
+  server.on("upgrade", (_request, socket) => {
+    socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
   });
   return server;
 }
