@@ -40,6 +40,7 @@ type ApplicationSession = {
   id: string;
   jobId: string;
   profileId: string;
+  accountId?: string;
   url: string;
   browser: Browser;
   context: BrowserContext;
@@ -68,6 +69,7 @@ type ApplicationPreparation = {
   jobUrl: string;
   jobId: string;
   profileId?: string;
+  accountId?: string;
   profile: Resume;
   applicationPreference?: import("./types.ts").JobSiteStepContext["applicationPreference"];
   resume?: ResumeAttachment;
@@ -483,6 +485,7 @@ export async function prepareApplicationAccount(
       password,
       submitConfigured: true,
       profileId: session.profileId,
+      accountId: session.accountId,
     },
   );
   session.signupPrepared = result;
@@ -546,6 +549,7 @@ export async function prepareApplication({
   jobUrl,
   jobId,
   profileId = "00000000-0000-4000-8000-000000000001",
+  accountId,
   profile,
   applicationPreference,
   resume,
@@ -585,6 +589,7 @@ export async function prepareApplication({
       id,
       jobId,
       profileId,
+      accountId,
       url,
       browser,
       context,
@@ -620,7 +625,7 @@ export async function prepareApplication({
 
     const identity = employerAccountIdentity(url, company);
     if (identity?.provider === "workday" && vaultEnabled()) {
-      await observeRegistration(page, profileId, identity);
+      await observeRegistration(page, profileId, identity, accountId);
     }
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
     // Account sign-in/SSO may redirect to an identity provider. Do not
@@ -641,7 +646,7 @@ export async function prepareApplication({
       await adapter.openApplication(page).catch(() => {});
     const vaultSignup = identity?.provider === "workday" && vaultEnabled();
     if (vaultSignup) {
-      accountAction = await workdayAccountAction(profileId, identity, accountAction);
+      accountAction = await workdayAccountAction(profileId, identity, accountAction, accountId);
     }
     if (accountAction !== "signup" && adapter?.helpSignIn) {
       try {
@@ -682,6 +687,7 @@ export async function prepareApplication({
             .communications,
           submitConfigured: true,
           profileId,
+          accountId,
         },
       ).catch((error) => {
         if (vaultSignup) throw error;
