@@ -1,4 +1,4 @@
-import { subscribeApplication } from "@moyarich/job-boards/automation";
+import { getApplication, subscribeApplication } from "@moyarich/job-boards/automation";
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { ApiRequest, ApiResponse } from "../types/types.ts";
@@ -80,9 +80,25 @@ export function createNodeServer(
           clearInterval(heartbeat);
           response.end();
         };
-        const heartbeat = setInterval(() => {
-          if (!closed) response.write(": heartbeat\n\n");
-        }, 25000);
+        let checking = false;
+        const heartbeat = setInterval(async () => {
+          if (closed || checking) return;
+          checking = true;
+          try {
+            const current = await handler({ ...req, url: new URL("/api/auth/me", req.url) });
+            const user = (current.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null);
+            if (current.status !== 200 || user?.user?.id !== accountId || user.workspaceAllowed === false) {
+              finish();
+              return;
+            }
+            getApplication(stream[1], accountId);
+            if (!closed) response.write(": heartbeat\n\n");
+          } catch {
+            finish();
+          } finally {
+            checking = false;
+          }
+        }, 5000);
         // IncomingMessage can close as soon as the GET request is read;
         // only the outgoing response close indicates the stream ended.
         response.on("close", finish);
