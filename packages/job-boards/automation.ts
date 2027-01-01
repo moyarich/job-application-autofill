@@ -149,6 +149,7 @@ export function getActiveApplication(
   profileId = "00000000-0000-4000-8000-000000000001",
   accountId?: string,
 ) {
+  if (!accountId) throw new Error("Authenticated account identifier required.");
   pruneClosedSessions();
   const session = [...sessions.values()].find(
     (item) => item.accountId === accountId && item.profileId === profileId && (!jobId || item.jobId === jobId),
@@ -567,7 +568,9 @@ export async function prepareApplication({
     throw new Error("A job identifier is required.");
   const identity = employerAccountIdentity(url, company);
   if (vaultEnabled() && identity) credentialKey(profileId, identity, accountId);
-  const sessionKey = JSON.stringify([accountId ?? null, profileId, jobId]);
+  if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId))
+    throw new Error("Authenticated account identifier required.");
+  const sessionKey = JSON.stringify([accountId, profileId, jobId]);
   pruneClosedSessions();
   if (
     launchingJobs.has(sessionKey) ||
@@ -751,7 +754,7 @@ export async function prepareApplication({
 
 function requireOwnedSession(id: string, accountId?: string) {
   const session = sessions.get(id);
-  if (!session || session.accountId !== accountId)
+  if (!accountId || !session || session.accountId !== accountId)
     throw new Error("Unknown or expired application session.");
   return session;
 }
