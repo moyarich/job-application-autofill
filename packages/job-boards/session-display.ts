@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -30,8 +30,15 @@ export async function openSessionDisplay() {
   const exited = new Promise<void>((resolve) => {
     child.once("close", () => resolve());
   });
+  let vnc: ReturnType<typeof spawn> | undefined;
+  let vncExited: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
   const close = () => closing ??= (async () => {
+    if (vnc) {
+      vnc.kill("SIGTERM");
+      const timeout = setTimeout(() => vnc?.kill("SIGKILL"), 2000);
+      try { await vncExited; } finally { clearTimeout(timeout); }
+    }
     child.kill("SIGTERM");
     const timer = setTimeout(() => child.kill("SIGKILL"), 2000);
     try { await exited; } finally {
@@ -56,7 +63,36 @@ export async function openSessionDisplay() {
         }
       });
     });
-    return { display, authority, close };
+    // A Unix socket avoids exposing an unauthenticated TCP VNC listener.
+    // The directory is private to the service UID; only the authenticated
+    // application proxy should connect to this socket.
+    const vncSocket = join(directory, "vnc.sock");
+    if (process.env.MOYA_PRIVATE_VNC === "true") {
+      vnc = spawn("x11vnc", [
+        "-display", display, "-auth", authority,
+        "-rfbunixpath", vncSocket, "-rfbunixmode", "0600",
+        "-rfbport", "0", "-no6", "-forever", "-shared", "-nopw",
+      ], { stdio: "ignore" });
+      vncExited = new Promise<void>((resolve) => vnc!.once("close", () => resolve()));
+      const server = vnc;
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => finish(new Error("VNC startup timed out.")), 10000);
+        const poll = setInterval(async () => {
+          try {
+            const info = await stat(vncSocket);
+            if (info.isSocket()) finish();
+          } catch { /* Wait for socket creation. */ }
+        }, 50);
+        function finish(error?: Error) {
+          clearTimeout(timer);
+          clearInterval(poll);
+          if (error) reject(error); else resolve();
+        }
+        server.on("error", finish);
+        server.once("exit", () => finish(new Error("VNC server exited.")));
+      });
+    }
+    return { display, authority, close, vncSocket: vnc ? vncSocket : undefined };
   } catch (error) {
     await close();
     throw error;
