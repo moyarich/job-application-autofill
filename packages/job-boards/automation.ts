@@ -10,7 +10,7 @@ import {
   registrationVaultState,
 } from "./registration-observer.ts";
 import { employerAccountIdentity } from "./employer-account.ts";
-import { workdayAccountAction, vaultEnabled } from "./credential-store.ts";
+import { credentialKey, workdayAccountAction, vaultEnabled } from "./credential-store.ts";
 import { captureEmployerAnswers } from "./answer-capture.ts";
 import { resumeToPlainText } from "./resume-text.ts";
 import { chromium } from "playwright";
@@ -563,12 +563,14 @@ export async function prepareApplication({
   const adapter = adapterForUrl(url);
   if (typeof jobId !== "string" || !jobId.trim())
     throw new Error("A job identifier is required.");
-  const sessionKey = profileId + ":" + jobId;
+  const identity = employerAccountIdentity(url, company);
+  if (vaultEnabled() && identity) credentialKey(profileId, identity, accountId);
+  const sessionKey = JSON.stringify([accountId ?? null, profileId, jobId]);
   pruneClosedSessions();
   if (
     launchingJobs.has(sessionKey) ||
     [...sessions.values()].some(
-      (item) => item.profileId === profileId && item.jobId === jobId,
+      (item) => item.accountId === accountId && item.profileId === profileId && item.jobId === jobId,
     )
   )
     throw new Error("This application already has an open browser session.");
@@ -623,7 +625,6 @@ export async function prepareApplication({
         void closeApplication(session.id);
       });
 
-    const identity = employerAccountIdentity(url, company);
     if (identity?.provider === "workday" && vaultEnabled()) {
       await observeRegistration(page, profileId, identity, accountId);
     }
