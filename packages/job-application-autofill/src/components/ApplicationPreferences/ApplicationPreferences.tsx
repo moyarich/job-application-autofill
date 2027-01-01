@@ -30,7 +30,11 @@ const validator = customizeValidator<PreferenceFormData>({ ajvOptionsOverrides: 
 
 
 type SchemaPresentation = {
-  groups?: { title: string; fields: string[] }[];
+  groups?: {
+    title: string;
+    fields: string[];
+    when?: { field: string; equals: string };
+  }[];
   widget?: string;
 };
 
@@ -55,13 +59,19 @@ function PreferenceDetails({
   preference: ApplicationPreference;
   boardSchema?: BoardPreferenceSchema;
 }) {
+  const groups = (boardSchema?.schema as (RJSFSchema & { "x-ui"?: SchemaPresentation }) | undefined)?.["x-ui"]?.groups ?? [];
+  const hidden = new Set(
+    groups
+      .filter(({ when }) => when && preference.data[when.field] !== when.equals)
+      .flatMap(({ fields }) => fields),
+  );
   const labels = boardSchema
-    ? Object.entries(boardSchema.schema.properties ?? {}).map(
-        ([key, field]) => [
+    ? Object.entries(boardSchema.schema.properties ?? {})
+        .filter(([key]) => !hidden.has(key) && (preference.jobBoard !== "workday" || preference.data[key] !== undefined))
+        .map(([key, field]) => [
           key,
           typeof field === "object" ? (field.title ?? key) : key,
-        ],
-      )
+        ])
     : Object.keys(preference.data).map((key) => [key, key]);
   return (
     <dl className="preference-details">
@@ -115,7 +125,14 @@ function PreferenceEditor({
     setData((event.formData ?? {}) as PreferenceData);
   };
   const onFormSubmit = (event: IChangeEvent<PreferenceFormData>) => {
-    void save((event.formData ?? {}) as PreferenceData);
+    const savedData: PreferenceData = { ...((event.formData ?? {}) as PreferenceData) };
+    const groups = (boardSchema as (RJSFSchema & { "x-ui"?: SchemaPresentation }) | undefined)?.["x-ui"]?.groups ?? [];
+    // Do not persist a previous tenant's answers when the hostname changes.
+    for (const { fields, when } of groups) {
+      if (when && savedData[when.field] !== when.equals)
+        for (const key of fields) delete savedData[key];
+    }
+    void save(savedData);
   };
   function setData(value: PreferenceData) {
     setDrafts((current) => ({ ...current, [jobBoard ?? ""]: value }));
@@ -135,6 +152,7 @@ function PreferenceEditor({
         {
           name,
           data: formData,
+          schemaId: schemas.find(entry => entry.jobBoard === jobBoard)?.id,
           jobBoard,
           isDefault,
           revision: preference?.revision,
@@ -255,6 +273,7 @@ export function ApplicationPreferences({
 }: {
   profileId: string;
   applicationId?: string;
+  applicationUrl?: string;
 }) {
   const [schemas, setSchemas] = useState<BoardPreferenceSchema[]>([]);
   const [applicationBoard, setApplicationBoard] = useState<string | null>();
@@ -274,6 +293,7 @@ export function ApplicationPreferences({
       preferenceRequest<{
         preferences: ApplicationPreference[];
         schemas: BoardPreferenceSchema[];
+        availableBoards: {jobBoard: string; label: string}[];
       }>(profileId, "application-preferences"),
       applicationId
         ? preferenceRequest<PreferenceSelection>(profileId, selectionPath)
@@ -348,7 +368,7 @@ export function ApplicationPreferences({
       )}
       <div className="preference-list">
         {pagination.rows.map((item) => {
-          const schema = schemas.find((entry) => entry.jobBoard === item.jobBoard);
+          const schema = schemas.find((entry) => item.schemaId ? entry.id === item.schemaId : entry.jobBoard === item.jobBoard);
           const active = Boolean(applicationId && (selectedId ?? defaultPreference?.id) === item.id);
           return (
             <article className="preference-record" key={item.id}>

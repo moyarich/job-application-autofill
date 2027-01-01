@@ -1,3 +1,5 @@
+import { checkAccentureConsent } from "./boards/workday/automatic.ts";
+import { randomBytes } from "node:crypto";
 import type { Page, Locator } from "playwright";
 import type { Resume } from "@moyarich/resume";
 import { adapterForUrl } from "./index.ts";
@@ -10,7 +12,7 @@ export type AccountSetupResult = {
   filled: string[];
   missing: string[];
   submitted?: boolean;
-  credentialSource?: "configured" | "provided" | "none";
+  credentialSource?: "generated" | "configured" | "provided" | "none";
 };
 
 /**
@@ -27,11 +29,13 @@ export async function prepareEmployerSignUp(
     openRegistration = true,
     password,
     submitConfigured = false,
+    communications = false,
     profileId,
   }: {
     openRegistration?: boolean;
     password?: string;
     submitConfigured?: boolean;
+    communications?: boolean;
     profileId?: string;
   } = {},
 ): Promise<AccountSetupResult> {
@@ -47,6 +51,7 @@ export async function prepareEmployerSignUp(
       const url = new URL(page.url());
       return (
         url.protocol === "https:" &&
+        !url.port &&
         url.hostname.toLowerCase() === identity.host &&
         !url.username &&
         !url.password
@@ -57,14 +62,32 @@ export async function prepareEmployerSignUp(
   };
   if (!safe()) return unavailable;
   const adapter = adapterForUrl(jobUrl);
-  const override = profileId ? await readEmployerCredentials(profileId, identity) : null;
-  const configured = override ?? adapter?.accountCredentials?.(page.url(), identity.host);
+  const override = profileId
+    ? await readEmployerCredentials(profileId, identity)
+    : null;
+  const useVault =
+    identity.provider === "workday" && profileId && vaultEnabled();
+  // Never register an existing vault login or reuse a shared environment password.
+  if (useVault && override)
+    return { state: "not_required", filled: [], missing: [] };
+  const generated =
+    useVault && submitConfigured && !password && profile.contact.email?.trim()
+      ? {
+          email: profile.contact.email.trim(),
+          password: randomBytes(15).toString("base64url") + "aA7!",
+        }
+      : null;
+  const configured = useVault
+    ? generated
+    : (override ?? adapter?.accountCredentials?.(page.url(), identity.host));
   const signupPassword = password ?? configured?.password;
   const credentialSource = password
     ? ("provided" as const)
-    : configured
-      ? ("configured" as const)
-      : ("none" as const);
+    : generated
+      ? ("generated" as const)
+      : configured
+        ? ("configured" as const)
+        : ("none" as const);
   const visible = async (locator: Locator) =>
     locator.isVisible({ timeout: 500 }).catch(() => false);
   const signupPage = async () => {
@@ -173,6 +196,7 @@ export async function prepareEmployerSignUp(
     !password &&
     !override &&
     safe() &&
+    filled.includes("email") &&
     filled.includes("password") &&
     filled.includes("confirmPassword") &&
     !missing.length
@@ -188,6 +212,15 @@ export async function prepareEmployerSignUp(
       (await createAccountConsent.isEnabled().catch(() => false))
     ) {
       await createAccountConsent.check({ timeout: 3000 });
+    }
+    if (
+      identity.provider === "workday" &&
+      identity.host === "accenture.wd103.myworkdayjobs.com"
+    ) {
+      if (!safe() || !(await checkAccentureConsent(page, communications))) {
+        missing.push("Accenture communications consent");
+        return { state: "manual_required", filled, missing, credentialSource };
+      }
     }
     const consent = page
       .locator(
@@ -214,20 +247,25 @@ export async function prepareEmployerSignUp(
         (await visible(submit)) &&
         (await submit.isEnabled().catch(() => false))
       ) {
+        if (!safe()) return unavailable;
         await submit.click({ timeout: 5000 });
-        await page
+        const advanced = await page
           .getByRole("heading", {
             name: /^(?:create (?:an? |your )?account|sign up|register(?: an account)?)$/i,
           })
           .first()
           .waitFor({ state: "hidden", timeout: 10000 })
-          .catch(() => {});
+          .then(
+            () => true,
+            () => false,
+          );
+        if (!advanced) missing.push("registration validation or verification");
         return {
           state: "manual_required",
           filled,
           missing,
           credentialSource,
-          submitted: true,
+          submitted: advanced,
         };
       }
     }

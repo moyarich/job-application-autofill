@@ -39,7 +39,6 @@ describe("application transfer", () => {
       values: {
         saved: "New",
         in_progress: "Working",
-        ready_for_review: "Review",
         submitted: "Applied",
         interview: "Interviewing",
         rejected: "Declined",
@@ -51,6 +50,16 @@ describe("application transfer", () => {
     });
     expect(decodeStatus(parseStatusMapping(status, []), "Applied")).toBe(
       "submitted",
+    );
+    const legacy = {
+      ...status,
+      values: { ...status.values, ready_for_review: "Review" },
+    };
+    const converted = parseStatusMapping(legacy, []);
+    expect(converted).toEqual({ ...status, legacyReview: "Review" });
+    expect(decodeStatus(converted, "Review")).toBe("in_progress");
+    expect(parseMapping({ ...mapping, status: legacy }).status).toEqual(
+      converted,
     );
     expect(
       decodeStatus(parseStatusMapping(status, []), "Unknown"),

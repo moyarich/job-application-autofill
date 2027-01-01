@@ -1,3 +1,4 @@
+import { statusLabels } from "../../constants/fields";
 import { ApplicationPreferences } from "../ApplicationPreferences/ApplicationPreferences";
 import { useEffect, useRef } from "react";
 import {
@@ -72,6 +73,14 @@ function ApplicationHeading({
       </div>
 
       <div className="application-context">
+        {job && (
+          <span>
+            Application status:
+            <span className="application-state" data-state={job.status}>
+              {statusLabels[job.status]}
+            </span>
+          </span>
+        )}
         {job?.url && (
           <a href={job.url} target="_blank" rel="noopener noreferrer">
             View job posting <ArrowUpRight size={14} />
@@ -181,6 +190,7 @@ export function ApplicationReview({
             key={activeProfileId + applicationId}
             profileId={activeProfileId}
             applicationId={applicationId}
+            applicationUrl={job.url}
           />
         </details>
       )}

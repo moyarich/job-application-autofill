@@ -1,20 +1,3 @@
-import ashbyPreferences from "./ashby/application_preferences_schema.json" with { type: "json" };
-import greenhousePreferences from "./greenhouse/application_preferences_schema.json" with { type: "json" };
-import leverPreferences from "./lever/application_preferences_schema.json" with { type: "json" };
-import smartRecruitersPreferences from "./smart-recruiters/application_preferences_schema.json" with { type: "json" };
-import workdayPreferences from "./workday/application_preferences_schema.json" with { type: "json" };
-
-export const applicationPreferenceSchemas = {
-  ashby: { label: "Ashby", schema: ashbyPreferences },
-  greenhouse: { label: "Greenhouse", schema: greenhousePreferences },
-  lever: { label: "Lever", schema: leverPreferences },
-  "smart-recruiters": {
-    label: "SmartRecruiters",
-    schema: smartRecruitersPreferences,
-  },
-  workday: { label: "Workday", schema: workdayPreferences },
-};
-
 import type { JobSiteAdapter } from "../types.ts";
 import greenhouse from "./greenhouse/index.ts";
 import rippling from "./rippling/index.ts";

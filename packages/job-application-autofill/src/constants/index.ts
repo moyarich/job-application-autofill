@@ -4,7 +4,6 @@ import { ApplicationStatus } from "../types/job-application";
 export const STATUSES: readonly ApplicationStatus[] = [
   "saved",
   "in_progress",
-  "ready_for_review",
   "submitted",
   "interview",
   "rejected",

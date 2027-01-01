@@ -29,7 +29,6 @@ export const fields: {
 export const statusLabels: Record<ApplicationStatus, string> = {
   saved: "Saved",
   in_progress: "In progress",
-  ready_for_review: "Ready for review",
   submitted: "Submitted",
   interview: "Interview",
   rejected: "Rejected",

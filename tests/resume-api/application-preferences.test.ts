@@ -179,3 +179,61 @@ it("validates board data and applies only the corresponding board's default", ()
     store.close();
   }
 });
+
+it("versions, deletes and recreates workspace schemas without affecting other workspaces", () => {
+  const store = openStore(":memory:");
+  try {
+    const other = store.createProfile("Other schema owner");
+    const original = store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")!;
+    const custom = { type: "object", properties: { reusable: { type: "string" } }, additionalProperties: false };
+    store.saveApplicationPreferenceSchema(owner, "workday", custom, original.revision);
+    expect(store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")?.schema).toEqual(custom);
+    expect(store.listApplicationPreferenceSchemas(other.id).find(s => s.jobBoard === "workday")?.schema).toEqual(original.schema);
+    expect(() => store.saveApplicationPreferenceSchema(owner, "workday", custom, original.revision)).toThrow(/changed/);
+    store.saveApplicationPreferenceSchema(owner, "workday", null, original.revision + 1);
+    expect(store.listApplicationPreferenceSchemas(owner).some(s => s.jobBoard === "workday")).toBe(false);
+    store.saveApplicationPreferenceSchema(owner, "workday", original.schema, original.revision + 2);
+    expect(store.listApplicationPreferenceSchemaVersions(owner, "workday").map(v => v.revision)).toEqual([4,3,2,1]);
+  } finally {
+    store.close();
+  }
+});
+
+it("resets only the selected schema and retains revision history and preference values", () => {
+  const store = openStore(":memory:");
+  try {
+    const original = store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")!;
+    const other = store.createProfile("Reset isolation");
+    const otherSchemas = store.listApplicationPreferenceSchemas(other.id);
+    const custom = { type: "object", properties: { custom: { type: "string" } }, additionalProperties: false };
+    store.saveApplicationPreferenceSchema(owner, "workday", custom, original.revision);
+    const preference = store.saveApplicationPreference(owner, null, {name:"Custom",jobBoard:"workday",isDefault:true,data:{custom:"keep"}});
+    expect(() => store.resetApplicationPreferenceSchema(owner,"workday",2)).toThrow(/conflicts/);
+    expect(store.listApplicationPreferences(owner)).toContainEqual(preference);
+    store.saveApplicationPreference(owner, preference.id, {...preference,data:{}});
+    store.resetApplicationPreferenceSchema(owner,"workday",2);
+    expect(store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")?.schema).toEqual(original.schema);
+    expect(store.listApplicationPreferenceSchemaVersions(owner,"workday").map(v => v.revision)).toEqual([3,2,1]);
+    expect(store.listApplicationPreferenceSchemas(other.id)).toEqual(otherSchemas);
+    expect(store.listApplicationPreferences(owner)[0].id).toBe(preference.id);
+  } finally {
+    store.close();
+  }
+});
+
+it("associates preference data with a stable workspace schema identity", () => {
+  const store = openStore(":memory:");
+  try {
+    const schema = store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")!;
+    const other = store.createProfile("Other schema identity");
+    const otherSchema = store.listApplicationPreferenceSchemas(other.id).find(s => s.jobBoard === "workday")!;
+    expect(schema).toHaveProperty("id");
+    expect(otherSchema).not.toEqual(schema);
+    const id = "id" in schema ? schema.id : undefined;
+    const preference = store.saveApplicationPreference(owner,null,{name:"Workday",schemaId:id,isDefault:true,data:{}});
+    expect(preference.schemaId).toBe(id);
+    store.resetApplicationPreferenceSchema(owner,"workday",schema.revision);
+    expect(store.listApplicationPreferences(owner)[0].schemaId).toBe(id);
+    expect(store.listApplicationPreferenceSchemas(owner).find(s => s.jobBoard === "workday")).toMatchObject({id});
+  } finally { store.close(); }
+});

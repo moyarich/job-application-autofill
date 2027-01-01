@@ -48,6 +48,7 @@ test("application controls are grouped and secondary actions appear in one menu"
   await expect(page.locator("#add-application")).toHaveCount(0);
 
   const row = page.locator(".job").filter({ hasText: "Senior Engineer" });
+  await expect(row.locator(".job-info")).toContainText("Status: In progress");
   await expect(row.locator(".job-apply-card")).toBeVisible();
   await expect(
     row.locator(".job-apply-card").getByLabel(/Resume for Senior Engineer/),
@@ -58,7 +59,7 @@ test("application controls are grouped and secondary actions appear in one menu"
       .getByLabel(/Account action for Senior Engineer/),
   ).toBeVisible();
   await expect(
-    row.locator(".job-apply-card").getByRole("button", { name: "Apply" }),
+    row.locator(".job-apply-card").getByRole("button", { name: "Continue application" }),
   ).toBeVisible();
   await expect(
     row.getByRole("button", { name: "Job description" }),
@@ -116,4 +117,9 @@ test("application controls are grouped and secondary actions appear in one menu"
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  await row.locator("summary").click();
+  await menu.getByRole("link", { name: "View application" }).click();
+  await expect(page.locator(".application-context .application-state")).toContainText(
+    "In progress",
+  );
 });

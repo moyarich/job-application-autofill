@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "referralSource": {
+      "title": "How did you hear about us?",
+      "description": "Enter the exact source listed by the employer. Leave blank if unknown.",
+      "type": "string",
+      "maxLength": 120
+    },
+    "age18": {
+      "type": "string",
+      "title": "Are you at least 18 years of age?",
+      "enum": [
+        "Yes",
+        "No"
+      ]
+    },
+    "usWorkAuthorization": {
+      "type": "string",
+      "title": "Are you legally authorized to work in the United States?",
+      "enum": [
+        "Yes",
+        "No"
+      ]
+    },
+    "visaSponsorship": {
+      "type": "string",
+      "title": "Will you now or in the future require sponsorship or support for employment visa status?",
+      "enum": [
+        "Yes",
+        "No"
+      ]
+    },
+    "employmentAgreements": {
+      "type": "string",
+      "title": "Have you entered into any non-disclosure, non-solicit or non-compete agreement or understanding?",
+      "enum": [
+        "Yes",
+        "No"
+      ]
+    },
+    "governmentEmployment": {
+      "type": "string",
+      "title": "In the past five years, have you been employed by or interned with a state-owned entity, government or military?",
+      "enum": [
+        "Yes",
+        "No"
+      ]
+    },
+    "interviewAccommodation": {
+      "type": "string",
+      "title": "Do you require reasonable accommodations to participate in the interview process?",
+      "enum": [
+        "Yes",
+        "No"
+      ]
+    }
+  },
+  "title": "Workday application preferences"
+}

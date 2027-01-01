@@ -1,7 +1,0 @@
-{
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "type": "object",
-  "description": "No verified provider-owned preference fields are currently supported. Employer-specific questions are handled separately.",
-  "additionalProperties": false,
-  "properties": {}
-}

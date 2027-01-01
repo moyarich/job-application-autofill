@@ -12,6 +12,7 @@ export async function prepareRegistration(
     openRegistration?: boolean;
     password?: string;
     submitConfigured?: boolean;
+    communications?: boolean;
     profileId?: string;
   } = {},
 ) {
