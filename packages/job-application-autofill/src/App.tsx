@@ -1,6 +1,7 @@
 import { PageEmployerAccounts } from "./pages/accounts/PageEmployerAccounts";
 import { PageLlmManagement } from "./pages/llm/PageLlmManagement";
 import { PageConnections } from "./pages/connections/PageConnections";
+import { PageApplicationPreferenceSchemas } from "./pages/preferences/PageApplicationPreferenceSchemas";
 import { PageApplicationPreferences } from "./pages/preferences/PageApplicationPreferences";
 import "./App.css";
 import { GlobalChat } from "./components/GlobalChat/GlobalChat";
@@ -35,6 +36,8 @@ export function App() {
             <PageLlmManagement />
           ) : tab === "connections" ? (
             <PageConnections />
+          ) : tab === "preferenceSchemas" ? (
+            <PageApplicationPreferenceSchemas />
           ) : tab === "preferences" ? (
             <PageApplicationPreferences />
           ) : tab === "applications" ? (

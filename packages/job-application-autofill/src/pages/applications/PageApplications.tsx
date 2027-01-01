@@ -19,7 +19,7 @@ export function PageApplications() {
   });
   const tracker = useJobTracker({ ...selection, ...applications });
   const prepareJob = async (job: (typeof applications.jobs)[number]) => {
-    const started = ["in_progress", "ready_for_review"].includes(job.status);
+    const started = job.status === "in_progress";
     if (!job.resumeId && !started) {
       selection.setMessage(
         "Choose a resume for this application before applying.",

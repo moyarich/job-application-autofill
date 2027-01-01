@@ -1,9 +1,15 @@
+import { pendingRegistrationLogin } from "../../registration-observer.ts";
 import type { Page, Locator } from "playwright";
-import { readEmployerCredentials } from "../../credential-store.ts";
+import {
+  readEmployerCredentials,
+  vaultEnabled,
+} from "../../credential-store.ts";
 import { employerAccountIdentity } from "../../employer-account.ts";
 import { helpWorkdaySignUp } from "./workday-sign-up.ts";
 /** Return a provider-specific explanation only for recognized Workday login failures. */
 export function workdayLoginFailureMessage(text: string): string | null {
+  if (/verify your account before|resend account verification/i.test(text))
+    return "Verify your Workday account by email, then resume autofill.";
   return /wrong email address or password|account (?:may|might) be locked/i.test(
     text,
   )
@@ -25,6 +31,7 @@ export function workdayCredentials(
     /^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/i.test(destination.hostname);
   if (
     destination.protocol !== "https:" ||
+    destination.port ||
     !authorized ||
     !destination.hostname.endsWith(".myworkdayjobs.com") ||
     destination.username ||
@@ -38,39 +45,67 @@ export function workdayCredentials(
   return { email, password };
 }
 
+/** Prefer structured resume autofill over Workday's document parser. */
+export async function chooseWorkdayManualApplication(page: Page) {
+  const manual = page.getByRole("button", { name: /^apply manually$/i }).first();
+  await manual.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  if (!(await manual.isVisible().catch(() => false))) return false;
+  await manual.click({ timeout: 5000 });
+  return true;
+}
+
 export async function openWorkdayApplication(page: Page) {
   if (!new URL(page.url()).hostname.endsWith(".myworkdayjobs.com")) return;
-  const apply = page
-    .getByRole("button", { name: "Apply", exact: true })
-    .first();
+  const apply = page.getByRole("button", { name: "Apply", exact: true }).first();
   await apply.waitFor({ state: "visible", timeout: 12000 }).catch(() => {});
-  if (!(await apply.isVisible().catch(() => false))) return;
-  await apply.click();
-  const autofill = page
-    .getByRole("button", { name: "Autofill with Resume", exact: true })
-    .first();
-  await autofill.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
-  if (await autofill.isVisible().catch(() => false)) {
-    await autofill.click();
-    await page
-      .getByRole("button", { name: "Sign in with email", exact: true })
-      .waitFor({ state: "visible", timeout: 10000 })
-      .catch(() => {});
-  }
+  if (await apply.isVisible().catch(() => false)) await apply.click();
+  if (await chooseWorkdayManualApplication(page))
+    await page.getByRole("button", { name: "Sign in with email", exact: true })
+      .waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
 }
 
 export async function helpWorkdaySignIn(
-  session: { page: Page; loginAttempted?: boolean; url?: string; profileId?: string },
+  session: {
+    page: Page;
+    loginAttempted?: boolean;
+    url?: string;
+    profileId?: string;
+  },
   env: NodeJS.ProcessEnv = process.env,
 ) {
-  if (session.loginAttempted) return;
   const page = session.page;
+  if (session.loginAttempted) return;
   const employerHost = new URL(session.url ?? page.url()).hostname;
-  const identity = employerAccountIdentity(session.url ?? page.url(), employerHost);
-  const override = session.profileId && identity
-    ? await readEmployerCredentials(session.profileId, identity)
-    : null;
-  const effectiveEnv = override ? { ...env, WORKDAY_USERNAME: override.email, WORKDAY_PASSWORD: override.password } : env;
+  const identity = employerAccountIdentity(
+    session.url ?? page.url(),
+    employerHost,
+  );
+  const pending =
+    session.profileId && vaultEnabled()
+      ? pendingRegistrationLogin(page, session.profileId, employerHost)
+      : undefined;
+  if (
+    pending &&
+    !(await page
+      .getByRole("heading", { name: /^sign in$/i })
+      .first()
+      .isVisible()
+      .catch(() => false))
+  )
+    return;
+  const override =
+    pending ??
+    (session.profileId && identity
+      ? await readEmployerCredentials(session.profileId, identity)
+      : null);
+  if (session.profileId && vaultEnabled() && !override) return;
+  const effectiveEnv = override
+    ? {
+        ...env,
+        WORKDAY_USERNAME: override.email,
+        WORKDAY_PASSWORD: override.password,
+      }
+    : env;
   const credentialsForPage = () =>
     workdayCredentials(page.url(), effectiveEnv, { employerHost });
   if (
@@ -110,10 +145,7 @@ export async function helpWorkdaySignIn(
     .first();
   if (await visible(apply)) {
     await apply.click();
-    const autofill = page
-      .getByRole("button", { name: "Autofill with Resume", exact: true })
-      .first();
-    if (await visible(autofill)) await autofill.click();
+    await chooseWorkdayManualApplication(page);
   }
   const emailSignIn = page
     .getByRole("button", { name: "Sign in with email", exact: true })
@@ -150,7 +182,12 @@ export async function helpWorkdaySignIn(
     const workdaySubmit = page
       .locator('[data-automation-id="signInSubmitButton"]')
       .last();
-    if (await visible(workdaySubmit)) submit = workdaySubmit;
+    // Accenture places a clickable sibling above the aria-hidden native button.
+    const overlay = page.locator(
+      '[data-automation-id="click_filter"][role="button"]:has(+ [data-automation-id="signInSubmitButton"])',
+    );
+    if (await visible(overlay)) submit = overlay;
+    else if (await visible(workdaySubmit)) submit = workdaySubmit;
     else if (await form.count())
       submit = form.getByRole("button", { name: /^sign in$/i }).first();
     else submit = page.getByRole("button", { name: /^sign in$/i }).last();
@@ -163,6 +200,7 @@ export async function helpWorkdaySignIn(
     return;
   session.loginAttempted = true;
   await email.fill(credentials.email);
+  if (!credentialsForPage()) return;
   await password.fill(credentials.password);
   // Fail closed if the employer form modifies the credential as it is entered.
   // Never log or return any portion of the password.
@@ -176,6 +214,15 @@ export async function helpWorkdaySignIn(
   }
   // Recheck the tenant immediately before submitting existing-account credentials.
   if (!credentialsForPage()) return;
-  await submit.click();
+  await submit.click({ timeout: 5000 });
   await password.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
+  if (
+    pending &&
+    credentialsForPage() &&
+    (await visible(password)) &&
+    /verify your account before/i.test(await page.locator("body").innerText())
+  ) {
+    // Only a user-initiated resume can retry after email verification.
+    session.loginAttempted = false;
+  }
 }

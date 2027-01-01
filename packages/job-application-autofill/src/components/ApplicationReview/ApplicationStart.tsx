@@ -4,10 +4,7 @@ import { ResumeVersion } from "../../types/api-types";
 
 import { JobApplication } from "../../types/job-application";
 
-const RESUMABLE_STATUSES = ["in_progress", "ready_for_review"];
-
-const isResumable = (job?: JobApplication) =>
-  !!job && RESUMABLE_STATUSES.includes(job.status);
+const isResumable = (job?: JobApplication) => job?.status === "in_progress";
 
 export interface ApplicationStartProps {
   job?: JobApplication;

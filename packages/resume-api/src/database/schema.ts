@@ -1,9 +1,9 @@
-import { applicationPreferenceSchemas } from "@moyarich/job-boards";
+import { applicationPreferenceSchemas } from "./seeds/application-preferences/index.ts";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 
-const CURRENT_SCHEMA_VERSION = 18;
+const CURRENT_SCHEMA_VERSION = 20;
 const initialTables = [
   "profiles.sql",
   "profile-contact.sql",
@@ -33,8 +33,7 @@ function initializePreferenceSchemas(db: DatabaseSync) {
   const upsert = db.prepare(`
     INSERT INTO application_preference_schemas(job_board, label, schema_json)
     VALUES (?, ?, ?)
-    ON CONFLICT(job_board) DO UPDATE SET label=excluded.label, schema_json=excluded.schema_json
-    WHERE label<>excluded.label OR schema_json<>excluded.schema_json
+    ON CONFLICT(job_board) DO NOTHING
   `);
   for (const [board, { label, schema }] of Object.entries(
     applicationPreferenceSchemas,
@@ -68,6 +67,52 @@ function migratePreferenceBoards(db: DatabaseSync) {
       ON application_preferences(profile_id,job_board) WHERE is_default=1 AND job_board IS NOT NULL;
   `);
   initializePreferenceSchemas(db);
+}
+
+/** Keep the legacy table's CHECK constraint safe without rebuilding referenced rows.
+ * Migrating in place preserves screening answers, preferences, connection links,
+ * and revision history, including databases with active foreign keys.
+ */
+function migrateApplicationStatuses(db: DatabaseSync) {
+  db.exec(`
+    UPDATE applications
+    SET status='in_progress',revision=revision+1
+    WHERE status='ready_for_review';
+
+    CREATE TRIGGER IF NOT EXISTS applications_valid_status_insert
+    BEFORE INSERT ON applications
+    WHEN NEW.status NOT IN ('saved','in_progress','submitted','interview','rejected')
+    BEGIN SELECT RAISE(ABORT, 'Invalid application status'); END;
+
+    CREATE TRIGGER IF NOT EXISTS applications_valid_status_update
+    BEFORE UPDATE OF status ON applications
+    WHEN NEW.status NOT IN ('saved','in_progress','submitted','interview','rejected')
+    BEGIN SELECT RAISE(ABORT, 'Invalid application status'); END;
+  `);
+}
+
+/** Preserve removed employer-specific settings without exposing or executing them. */
+function migrateWorkdayPreferences(db: DatabaseSync) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS legacy_workday_preferences (
+      preference_id TEXT PRIMARY KEY REFERENCES application_preferences(id) ON DELETE CASCADE,
+      data_json TEXT NOT NULL CHECK(json_valid(data_json))
+    );
+    CREATE TABLE IF NOT EXISTS workspace_preference_schemas (
+      profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      job_board TEXT NOT NULL,
+      schema_json TEXT NOT NULL,
+      PRIMARY KEY(profile_id, job_board)
+    );
+    INSERT OR IGNORE INTO legacy_workday_preferences(preference_id,data_json)
+      SELECT id,data_json FROM application_preferences
+      WHERE job_board='workday'
+      AND NOT EXISTS (SELECT 1 FROM workspace_preference_schemas s WHERE s.profile_id=application_preferences.profile_id AND s.job_board='workday')
+      AND EXISTS (SELECT 1 FROM json_each(data_json) WHERE key IN ('employerHost','acceptCookies','accentureCommunications','accentureFormerEmployee','automaticRequisition','accentureProject','accentureContractor','accentureRestrictions','onsiteRequirements','accentureAiScreening'));
+    UPDATE application_preferences
+      SET data_json=json_remove(data_json,'$.employerHost','$.acceptCookies','$.accentureCommunications','$.accentureFormerEmployee','$.automaticRequisition','$.accentureProject','$.accentureContractor','$.accentureRestrictions','$.onsiteRequirements','$.accentureAiScreening'),revision=revision+1
+      WHERE id IN (SELECT preference_id FROM legacy_workday_preferences);
+  `);
 }
 
 /** Initialize current tables or upgrade an existing database without discarding data. */
@@ -108,6 +153,8 @@ export function initializeDatabase(db: DatabaseSync): void {
       db.exec(tableSql("connection-mcp-links.sql"));
       db.exec(tableSql("connection-mcp-resolution.sql"));
       db.exec(tableSql("connection-mcp-schedules.sql"));
+      migrateApplicationStatuses(db);
+    migrateWorkdayPreferences(db);
       db.exec("PRAGMA user_version = " + CURRENT_SCHEMA_VERSION);
       db.exec("COMMIT");
     } catch (error) {
@@ -133,6 +180,8 @@ export function initializeDatabase(db: DatabaseSync): void {
       db.exec(tableSql(table));
     }
     migratePreferenceBoards(db);
+    migrateApplicationStatuses(db);
+    migrateWorkdayPreferences(db);
     db.exec("PRAGMA user_version = " + CURRENT_SCHEMA_VERSION);
     db.exec("COMMIT");
   } catch (error) {

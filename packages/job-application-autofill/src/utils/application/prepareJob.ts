@@ -87,12 +87,7 @@ export function createPrepareJob(context: ApplicationReviewActionsContext) {
       );
       setSession(result);
       setReviewed(false);
-      changeJob(
-        job.id,
-        result.state === "ready_for_review"
-          ? "ready_for_review"
-          : "in_progress",
-      );
+      changeJob(job.id, result.state === "submitted" ? "submitted" : "in_progress");
       setMessage(result.message);
     } catch (error) {
       setMessage(

@@ -1,3 +1,4 @@
+import { handleApplicationPreferenceSchemas } from "./application-preference-schemas.ts";
 import type { RouteHandler } from "../types/types.ts";
 import { reply } from "../server/reply.ts";
 import { record } from "./record.ts";
@@ -8,11 +9,14 @@ export const handleApplicationPreferences: RouteHandler = async ({
   store,
   profileId,
 }) => {
+  const schemaResponse = await handleApplicationPreferenceSchemas({req,url,store,profileId} as Parameters<RouteHandler>[0]);
+  if (schemaResponse !== undefined) return schemaResponse;
   const path = "/api/application-preferences";
   if (url.pathname === path && req.method === "GET")
     return reply(200, {
       preferences: store.listApplicationPreferences(profileId),
-      schemas: store.listApplicationPreferenceSchemas(),
+      schemas: store.listApplicationPreferenceSchemas(profileId),
+      availableBoards: store.listApplicationPreferenceSchemas().map(({jobBoard,label}) => ({jobBoard,label})),
     });
   if (url.pathname === path && req.method === "POST")
     return reply(

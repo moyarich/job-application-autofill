@@ -30,7 +30,11 @@ describe("application safety", () => {
       getByLabel: vi.fn((pattern: RegExp) =>
         pattern.test("First Name") ? target : missing,
       ),
-      getByPlaceholder: vi.fn(() => ({ first: () => missing })),
+      locator: vi.fn(() => missing),
+      getByRole: vi.fn(() => missing),
+      getByText: vi.fn(() => ({
+        first: () => ({ isVisible: vi.fn().mockResolvedValue(false) }),
+      })),
     };
     const profile = {
       ...structuredClone(emptyCandidate),

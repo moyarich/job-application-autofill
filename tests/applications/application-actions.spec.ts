@@ -119,7 +119,7 @@ test("application controls are grouped and secondary actions appear in one menu"
   ).toBe(true);
   await row.locator("summary").click();
   await menu.getByRole("link", { name: "View application" }).click();
-  await expect(page.locator(".application-context")).toContainText(
-    "Status: In progress",
+  await expect(page.locator(".application-context .application-state")).toContainText(
+    "In progress",
   );
 });

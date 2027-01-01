@@ -129,6 +129,8 @@ export const handleApplications: RouteHandler = async ({
       resumeIdHeader,
       record(await req.readJson()),
     );
+    if (result.ok && result.data.state === "submitted")
+      store.setJobStatus(profileId, result.data.jobId, "submitted");
     return result.ok
       ? reply(200, result.data)
       : reply(400, { error: result.error });
@@ -217,16 +219,29 @@ export const handleApplications: RouteHandler = async ({
           getApplication(id).jobId,
           captured,
         );
-      return reply(
-        200,
-        await continueApplication(
-          id,
-          resumeIdHeader
-            ? (store.getResumeContent(profileId, resumeIdHeader).profile ??
-                undefined)
-            : undefined,
-        ),
+      const session = getApplication(id);
+      const job = store
+        .getJobList(profileId)
+        .jobs.find((item) => item.id === session.jobId);
+      if (!job || job.url !== session.url)
+        throw new Error("Application changed. Reopen the saved job.");
+      const resumeId = job.resumeId ?? resumeIdHeader;
+      const preference = store.getApplicationPreference(
+        profileId,
+        job.id,
+      ).preference;
+      const result = await continueApplication(
+        id,
+        resumeId
+          ? (store.getResumeContent(profileId, resumeId).profile ?? undefined)
+          : undefined,
+        preference?.jobBoard
+          ? { jobBoard: preference.jobBoard, data: preference.data }
+          : null,
       );
+      if (result.state === "submitted")
+        store.setJobStatus(profileId, result.jobId, "submitted");
+      return reply(200, result);
     }
     if (req.method === "POST" && action === "paste") {
       const body = record(await req.readJson());

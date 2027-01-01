@@ -47,6 +47,12 @@ export function EmployerAccountSetup({
           </button>
         </div>
       </div>
+      {signup?.credentialSource === "generated" && (
+        <p className="account-prepared-note">
+          A unique password was generated for {account.host}. Keep this session
+          open through verification so the app can save the login to your vault.
+        </p>
+      )}
       {signup?.credentialSource === "configured" && (
         <p className="account-prepared-note">
           Configured account details filled on {account.host}.
