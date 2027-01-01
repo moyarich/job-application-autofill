@@ -152,7 +152,7 @@ export function createApiHandler(store: Store, options: { origin: string; worksp
         singleHeader(headers, "x-profile-id", "profile") ?? DEFAULT_PROFILE_ID;
       const resumeIdHeader = singleHeader(headers, "x-resume-id", "resume");
 
-      const context = { req, url, store, profileId, resumeIdHeader };
+      const context = { req, url, store, accountId: store.sessionUser(token)?.id, profileId, resumeIdHeader };
       for (const route of routes) {
         const result = await route(context);
         if (result !== undefined) return result;
