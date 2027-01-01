@@ -31,12 +31,14 @@ export async function prepareEmployerSignUp(
     submitConfigured = false,
     communications = false,
     profileId,
+    accountId,
   }: {
     openRegistration?: boolean;
     password?: string;
     submitConfigured?: boolean;
     communications?: boolean;
     profileId?: string;
+    accountId?: string;
   } = {},
 ): Promise<AccountSetupResult> {
   const identity = employerAccountIdentity(jobUrl, company);
@@ -62,8 +64,8 @@ export async function prepareEmployerSignUp(
   };
   if (!safe()) return unavailable;
   const adapter = adapterForUrl(jobUrl);
-  const override = profileId
-    ? await readEmployerCredentials(profileId, identity)
+  const override = profileId && vaultEnabled()
+    ? await readEmployerCredentials(profileId, identity, accountId)
     : null;
   const useVault =
     identity.provider === "workday" && profileId && vaultEnabled();
@@ -79,7 +81,7 @@ export async function prepareEmployerSignUp(
       : null;
   const configured = useVault
     ? generated
-    : (override ?? adapter?.accountCredentials?.(page.url(), identity.host));
+    : (accountId ? null : (override ?? adapter?.accountCredentials?.(page.url(), identity.host)));
   const signupPassword = password ?? configured?.password;
   const credentialSource = password
     ? ("provided" as const)
@@ -142,7 +144,7 @@ export async function prepareEmployerSignUp(
   if (!(await signupPage()))
     return { state: "not_required", filled: [], missing: [] };
   if (profileId && identity.provider === "workday" && vaultEnabled()) {
-    await observeRegistration(page, profileId, identity);
+    await observeRegistration(page, profileId, identity, accountId);
   }
   const fields: Array<[string, RegExp, string]> = [
     ["firstName", /first.?name/i, profile.contact.firstName],
