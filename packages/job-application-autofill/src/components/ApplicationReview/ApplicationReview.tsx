@@ -1,3 +1,4 @@
+import { statusLabels } from "../../constants/fields";
 import { ApplicationPreferences } from "../ApplicationPreferences/ApplicationPreferences";
 import { useEffect, useRef } from "react";
 import {
@@ -72,6 +73,7 @@ function ApplicationHeading({
       </div>
 
       <div className="application-context">
+        {job && <span>Status: {statusLabels[job.status]}</span>}
         {job?.url && (
           <a href={job.url} target="_blank" rel="noopener noreferrer">
             View job posting <ArrowUpRight size={14} />

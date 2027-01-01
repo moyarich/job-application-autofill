@@ -328,6 +328,7 @@ export function Opportunities({
                 </div>
                 <div className="job-info">
                   <strong>{job.role}</strong>
+                  <span>Status: {statusLabels[job.status]}</span>
                   <span>
                     {job.company} ·{" "}
                     {new Date(job.createdAt).toLocaleDateString()}
