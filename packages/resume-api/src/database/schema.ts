@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 const CURRENT_SCHEMA_VERSION = 22;
 const initialTables = [
   "profiles.sql",
+  "vault-connections.sql",
   "profile-contact.sql",
   "resumes.sql",
   "applications.sql",
@@ -43,6 +44,8 @@ function initializePreferenceSchemas(db: DatabaseSync) {
 export function initializeDatabase(db: DatabaseSync): void {
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
   if (version === CURRENT_SCHEMA_VERSION) {
+    // Schema 22 is unreleased; provision its account-owned vault table on existing preview databases.
+    db.exec(tableSql("vault-connections.sql"));
     initializePreferenceSchemas(db);
     return;
   }

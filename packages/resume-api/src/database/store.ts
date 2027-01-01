@@ -14,7 +14,9 @@ import { createProfilesStatements } from "./repositories/profiles.ts";
 import { createContactsStatements } from "./repositories/contacts.ts";
 import { createResumesStatements } from "./repositories/resumes.ts";
 import { createApplicationsStatements } from "./repositories/applications.ts";
-import { randomUUID } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   OPTIONAL_CONTACT_FIELDS,
   validateResume,
@@ -306,6 +308,83 @@ export function openStore(
   function listResumes(profileId: string): ResumeVersion[] {
     return listResumeRows.all(requireProfile(profileId)) as ResumeVersion[];
   }
+
+  type VaultRow = {
+    serverUrl: string;
+    autoUnlock: number;
+    ciphertext: string | null;
+    nonce: string | null;
+    tag: string | null;
+  };
+  type VaultSecrets = {
+    serverUrl: string;
+    clientId: string;
+    clientSecret: string;
+    masterPassword: string;
+    autoUnlock: boolean;
+  };
+  const selectVault = db.prepare(
+    "SELECT server_url AS serverUrl,auto_unlock AS autoUnlock,encrypted_credentials AS ciphertext,nonce,auth_tag AS tag FROM vault_connections WHERE profile_id=?",
+  );
+  const upsertVault = db.prepare(
+    `INSERT INTO vault_connections(profile_id,server_url,auto_unlock,encrypted_credentials,nonce,auth_tag,updated_at)
+     VALUES(?,?,?,?,?,?,?)
+     ON CONFLICT(profile_id) DO UPDATE SET server_url=excluded.server_url,
+     auto_unlock=excluded.auto_unlock,encrypted_credentials=excluded.encrypted_credentials,
+     nonce=excluded.nonce,auth_tag=excluded.auth_tag,updated_at=excluded.updated_at`,
+  );
+  function encryptionKey(): Buffer {
+    const path = process.env.MOYA_ENCRYPTION_KEY_FILE || resolve(".secrets/encryption_key");
+    const key = Buffer.from(readFileSync(path, "utf8").trim(), "base64");
+    if (key.length !== 32) throw new Error("Invalid local encryption key.");
+    return key;
+  }
+  function getVaultConnection(profileId: string) {
+    const row = selectVault.get(requireProfile(profileId)) as VaultRow | undefined;
+    return row ? { serverUrl: row.serverUrl, autoUnlock: Boolean(row.autoUnlock) } : null;
+  }
+  function getVaultCredentials(profileId: string): VaultSecrets | null {
+    const row = selectVault.get(requireProfile(profileId)) as VaultRow | undefined;
+    if (!row?.autoUnlock) return null;
+    if (!row.ciphertext || !row.nonce || !row.tag)
+      throw new Error("Incomplete vault configuration.");
+    const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(row.nonce, "base64"));
+    decipher.setAAD(Buffer.from("vault-connection:" + profileId + ":v1"));
+    decipher.setAuthTag(Buffer.from(row.tag, "base64"));
+    const json = Buffer.concat([
+      decipher.update(Buffer.from(row.ciphertext, "base64")),
+      decipher.final(),
+    ]).toString("utf8");
+    const secret = JSON.parse(json) as { clientId: string; clientSecret: string; masterPassword: string };
+    return { serverUrl: row.serverUrl, ...secret, autoUnlock: true };
+  }
+  function saveVaultConnection(profileId: string, config: VaultSecrets) {
+    const owner = requireProfile(profileId);
+    const nonce = config.autoUnlock ? randomBytes(12) : null;
+    let ciphertext: string | null = null;
+    let tag: string | null = null;
+    if (nonce) {
+      const cipher = createCipheriv("aes-256-gcm", encryptionKey(), nonce);
+      cipher.setAAD(Buffer.from("vault-connection:" + owner + ":v1"));
+      ciphertext = Buffer.concat([
+        cipher.update(JSON.stringify({
+          clientId: config.clientId,
+          clientSecret: config.clientSecret,
+          masterPassword: config.masterPassword,
+        }), "utf8"),
+        cipher.final(),
+      ]).toString("base64");
+      tag = cipher.getAuthTag().toString("base64");
+    }
+    upsertVault.run(owner, config.serverUrl, config.autoUnlock ? 1 : 0,
+      ciphertext, nonce?.toString("base64") ?? null, tag, now());
+    return getVaultConnection(owner);
+  }
+  function deleteVaultConnection(profileId: string) {
+    db.prepare("DELETE FROM vault_connections WHERE profile_id=?").run(requireProfile(profileId));
+    return { disconnected: true };
+  }
+
   function registerUser(username: string, passwordHash: string, id = String(randomUUID())) {
     insertProfile.run(id, name(username), now(), username, passwordHash);
     return id;
@@ -1169,6 +1248,10 @@ export function openStore(
     ...createApplicationPreferences(db, requireProfile),
     listProfiles,
     registerUser,
+    getVaultConnection,
+    getVaultCredentials,
+    saveVaultConnection,
+    deleteVaultConnection,
     findUser,
     getProfile: (id:string) => selectProfile.get(requireProfile(id)) as LocalProfile,
     renameProfile,
