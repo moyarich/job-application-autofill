@@ -11,12 +11,12 @@ export async function authorizeVnc(
   resolveSocket: ResolveSocket,
 ): Promise<{ accountId: string; applicationId: string; socketPath: string } | null> {
   const match = req.url.pathname.match(/^\/api\/apply\/([0-9a-f-]{36})\/vnc$/i);
-  if (!match || req.method !== "GET" || req.headers.origin !== allowedOrigin) return null;
+  if (!match || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(match[1]) || req.method !== "GET" || req.headers.origin !== allowedOrigin) return null;
   try {
     const identity = await handler({ ...req, url: new URL("/api/auth/me", req.url) });
     const principal = identity.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null;
     const accountId = principal?.user?.id;
-    if (identity.status !== 200 || !accountId || principal?.workspaceAllowed !== true) return null;
+    if (identity.status !== 200 || !accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId) || principal?.workspaceAllowed !== true) return null;
     const applicationId = match[1];
     const access = await handler({ ...req, url: new URL("/api/apply/" + applicationId, req.url) });
     if (access.status !== 200) return null;
