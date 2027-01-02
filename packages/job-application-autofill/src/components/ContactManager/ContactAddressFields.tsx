@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import Select from "react-select";
 import CreatableSelect from "react-select/creatable";
 import { CountryLite, StateLite, CityLite } from "country-state-city-js";
 import type { Contact } from "@moyarich/resume";
