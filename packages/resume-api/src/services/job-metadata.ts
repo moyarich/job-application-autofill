@@ -234,7 +234,7 @@ export function postingUrl(raw: string): URL {
       const destination = jobUrl(new URL(redirect, url).href);
       if (
         destination.origin !== url.origin ||
-        !destination.pathname.includes("/job/")
+        !/\/(?:job|details)\//.test(destination.pathname)
       )
         throw new Error(
           "The application link must point to a job on the same employer website.",
@@ -439,7 +439,8 @@ export function parseJobMetadata(html: string): JobMetadata {
       Array.isArray(posting?.employmentType)
         ? posting.employmentType.join(", ")
         : posting?.employmentType,
-    ) || text(rippling?.jobPost?.employmentType?.id);
+    ) || text(rippling?.jobPost?.employmentType?.id) ||
+    text($("[data-automation-id='timeType']").first().text());
   const descriptionHtml = $(
     "[data-automation-id='jobPostingDescription'],[itemprop='description'],.job__description",
   )
@@ -475,14 +476,19 @@ export async function lookupJobMetadata(raw: unknown): Promise<JobMetadata> {
   if (typeof raw !== "string" || raw.length > 4000)
     throw new Error("A job posting URL is required.");
   const url = postingUrl(raw);
-  const metadata = parseJobMetadata(await renderedPosting(url));
+  let metadata: JobMetadata;
+  try {
+    metadata = parseJobMetadata(await renderedPosting(url));
+  } catch {
+    metadata = parseJobMetadata((await readResource(url)).body.toString("utf8"));
+  }
   let canonical = url;
   if (metadata.details?.postingUrl) {
     try {
       const candidate = jobUrl(new URL(metadata.details.postingUrl, url).href);
       if (
         candidate.origin === url.origin &&
-        candidate.pathname.includes("/job/")
+        /\/(?:job|details)\//.test(candidate.pathname)
       )
         canonical = candidate;
     } catch {

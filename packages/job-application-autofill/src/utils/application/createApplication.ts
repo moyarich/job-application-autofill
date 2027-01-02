@@ -7,7 +7,7 @@ export function createApplication(
   url: string,
 ): JobApplication {
   const trimmedUrl = url.trim();
-  if (!company.trim() || !role.trim())
+  if (!trimmedUrl && (!company.trim() || !role.trim()))
     throw new Error("Company and role are required");
   if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl))
     throw new Error("Job URL must begin with http:// or https://");

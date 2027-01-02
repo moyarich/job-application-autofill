@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseJobMetadata } from "../../packages/resume-api/src/services/job-metadata.ts";
+import { parseJobMetadata, postingUrl } from "../../packages/resume-api/src/services/job-metadata.ts";
 
 describe("job posting details", () => {
   it("reads title and hiring employer from schema.org JobPosting JSON-LD", () => {
@@ -83,4 +83,13 @@ it("imports the employer and job details from a Rippling posting", () => {
       description: "Build APIs.",
     },
   });
+});
+
+it("accepts Workday details links and removes search parameters", () => {
+  expect(postingUrl("https://kcura.wd1.myworkdayjobs.com/en-US/External_Career_Site/details/Software-Engineer_26-0246?q=engineer").href)
+    .toBe("https://kcura.wd1.myworkdayjobs.com/en-US/External_Career_Site/details/Software-Engineer_26-0246");
+});
+
+it("reads Workday time type from rendered posting markup", () => {
+  expect(parseJobMetadata('<h1 data-automation-id="jobPostingHeader">Engineer</h1><div data-automation-id="timeType">Full time</div>').details?.employmentType).toBe("Full time");
 });
