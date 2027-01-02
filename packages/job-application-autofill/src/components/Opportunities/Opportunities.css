@@ -62,38 +62,77 @@
 }
 .detected-job-summary {
   grid-column: 1 / -1;
-  border-top: 1px solid var(--line);
-  padding-top: 15px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
 }
-.detected-job-facts {
+.detected-job-summary > summary,
+.detected-description > summary {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
-  color: var(--muted);
-  font-size: 12px;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink);
+  font-size: 13px;
 }
-.detected-job-facts > span,
-.job-location {
+.detected-job-summary summary::-webkit-details-marker,
+.detected-description summary::-webkit-details-marker {
+  display: none;
+}
+.detected-job-summary summary:focus-visible,
+.detected-description summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.detected-job-summary > summary:hover,
+.detected-description > summary:hover {
+  background: var(--canvas);
+}
+.detected-job-heading {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
+  font-weight: 650;
 }
-.detected-job-summary details {
-  margin-top: 14px;
-  font-size: 12px;
+.detected-job-heading svg {
+  transition: transform 150ms ease;
 }
-.detected-job-summary summary {
-  cursor: pointer;
-  color: var(--accent);
+.detected-job-summary[open] > summary .detected-job-heading svg,
+.detected-description[open] > summary .detected-job-heading svg {
+  transform: rotate(90deg);
 }
-.detected-job-summary > p {
-  max-height: 280px;
-  overflow: auto;
-  margin-bottom: 0;
-  white-space: pre-line;
-  line-height: 1.7;
+.detected-job-hint {
   color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.detected-job-content {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border-top: 1px solid var(--line);
+}
+.detected-description {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.detected-description-editor {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.detected-description-editor .rich-text-content,
+.detected-description-editor .rich-text-source {
+  min-height: 180px;
+  max-height: 340px;
+  overflow-y: auto;
 }
 .job-metadata-status {
   margin: 9px 0 0;
