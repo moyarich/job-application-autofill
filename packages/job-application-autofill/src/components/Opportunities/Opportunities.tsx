@@ -18,7 +18,6 @@ import {
   Trash2,
   Link2,
   MapPin,
-  BriefcaseBusiness,
   LoaderCircle,
   ChevronDown,
   ExternalLink,
@@ -47,6 +46,7 @@ export function Opportunities({
     newJob,
     setNewJob,
     jobDetails,
+    setJobDetails,
     metadataBusy,
     metadataError,
     jobs,
@@ -205,7 +205,7 @@ export function Opportunities({
               />
             </label>
             <label>
-              Company
+              Company {!metadataBusy && newJob.url && !newJob.company.trim() && <small>Not detected</small>}
               <input
                 required
                 value={newJob.company}
@@ -216,7 +216,7 @@ export function Opportunities({
               />
             </label>
             <label>
-              Role
+              Role {!metadataBusy && newJob.url && !newJob.role.trim() && <small>Not detected</small>}
               <input
                 required
                 value={newJob.role}
@@ -234,34 +234,40 @@ export function Opportunities({
               )}{" "}
               {metadataBusy ? "Reading posting…" : "Add application"}
             </button>
-            {jobDetails && (jobDetails.location || jobDetails.description) && (
+            {newJob.url && !metadataBusy && (
               <div className="detected-job-summary">
-                <div className="detected-job-facts">
-                  {jobDetails.location && (
-                    <span>
-                      <MapPin size={14} />
-                      {jobDetails.location}
-                    </span>
-                  )}
-                  {jobDetails.employmentType && (
-                    <span>
-                      <BriefcaseBusiness size={14} />
-                      {jobDetails.employmentType.replaceAll("_", " ")}
-                    </span>
-                  )}
-                  {jobDetails.requisitionId && (
-                    <span>{jobDetails.requisitionId}</span>
-                  )}
-                  {jobDetails.salary && (
-                    <span className="job-salary">{jobDetails.salary}</span>
-                  )}
+                <h3>Review job details</h3>
+                <div className="application-edit-fields">
+                  {([
+                    ["location", "Location"],
+                    ["employmentType", "Employment type"],
+                    ["requisitionId", "Requisition ID"],
+                    ["salary", "Salary"],
+                  ] as const).map(([key, label]) => (
+                    <label key={key}>
+                      {label}
+                      <input
+                        value={jobDetails?.[key] ?? ""}
+                        placeholder="Not detected"
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setJobDetails((old) => ({ ...old, [key]: value }));
+                        }}
+                      />
+                    </label>
+                  ))}
+                  <label>
+                    Job description
+                    <textarea
+                      value={jobDetails?.description ?? ""}
+                      placeholder="Not detected"
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setJobDetails((old) => ({ ...old, description: value }));
+                      }}
+                    />
+                  </label>
                 </div>
-                {jobDetails.description && (
-                  <details>
-                    <summary>View job description</summary>
-                    <JobDescription content={jobDetails.description} />
-                  </details>
-                )}
               </div>
             )}
           </form>
