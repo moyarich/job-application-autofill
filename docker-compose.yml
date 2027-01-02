@@ -112,14 +112,12 @@ services:
     ports:
       - "127.0.0.1:${MOYA_DB_VIEWER_PORT:-8081}:8080"
     volumes:
-      - ./sqlite-data:/data:ro
-    command: ["serve", "/data/workspace-v22.sqlite", "--host", "0.0.0.0", "--port", "8080"]
+      - ./sqlite-data:/data:${MOYA_DB_VIEWER_ACCESS:-ro}
+    environment:
+      MOYA_DB_VIEWER_PASSWORD: "${MOYA_DB_VIEWER_PASSWORD:-}"
     depends_on:
       api:
         condition: service_healthy
-    read_only: true
-    tmpfs:
-      - /tmp
 
 
 volumes:
