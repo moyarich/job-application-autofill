@@ -1,18 +1,16 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CreatableSelect from "react-select/creatable";
-import { CountryLite, StateLite, CityLite } from "country-state-city-js";
+import { getCountries, getStatesByShort, getCities } from "countrycitystatejson/client";
 import type { Contact } from "@moyarich/resume";
 import "./ContactAddressFields.css";
 
 type Option = { label: string; value: string };
-type CountryRecord = { name: string; code: string };
-type StateRecord = { name: string; iso: string };
 
 const same = (a: string, b: string) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
-const countryOptions: Option[] = (CountryLite() as CountryRecord[])
-  .map(({ name, code }) => ({ label: name, value: code }))
+const countryOptions: Option[] = getCountries()
+  .map(({ name, shortName }) => ({ label: name, value: shortName }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
 function selected(options: Option[], value: string): Option | null {
@@ -36,20 +34,34 @@ export function ContactAddressFields({
   );
   const states = useMemo<Option[]>(() => {
     if (!country) return [];
-    return (StateLite(country.value) as StateRecord[])
-      .map(({ name, iso }) => ({ label: name, value: iso }))
+    return (getStatesByShort(country.value) ?? [])
+      .map((name) => ({ label: name, value: name }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [country?.value]);
   const state = states.find(
     (option) => same(option.label, contact.state ?? "") ||
       same(option.value, contact.state ?? ""),
   );
-  const cities = useMemo<Option[]>(() => {
-    if (!country || !state) return [];
-    return (CityLite(country.value, state.value) as string[])
-      .map((name) => ({ label: name, value: name }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [country?.value, state?.value]);
+  const countryCode = country?.value;
+  const stateName = state?.value;
+  const [cityData, setCityData] = useState<{ key: string; options: Option[] }>({ key: "", options: [] });
+  const cityKey = JSON.stringify([countryCode, stateName]);
+  useEffect(() => {
+    if (!countryCode || !stateName) return;
+    let cancelled = false;
+    void getCities(countryCode, stateName)
+      .then((names) => {
+        if (!cancelled) setCityData({
+          key: cityKey,
+          options: [...new Set(names ?? [])].sort((a, b) => a.localeCompare(b)).map((name) => ({ label: name, value: name })),
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setCityData({ key: cityKey, options: [] });
+      });
+    return () => { cancelled = true; };
+  }, [countryCode, stateName, cityKey]);
+  const cities = cityData.key === cityKey ? cityData.options : [];
 
   const common = {
     isClearable: true,
