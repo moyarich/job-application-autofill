@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
+import { unlink, writeFile } from "node:fs/promises";
 import {
   checkVault,
   credentialKey,
@@ -9,13 +10,16 @@ import {
   saveEmployerCredentials,
   configureVaultConnectionResolver,
   clearVaultSession,
+  setTemporaryVaultConnection,
+  vaultMode,
 } from "../../packages/job-boards/credential-store.ts";
 
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
 vi.mock("node:fs/promises", () => ({
   mkdtemp: vi.fn(async () => "/dev/shm/fake-bw-test-" + Math.random()),
-  rm: vi.fn(),
-  readFile: async (path: string) => "fixture-" + path.split("/").pop(),
+  rm: vi.fn().mockResolvedValue(undefined),
+  writeFile: vi.fn().mockResolvedValue(undefined),
+  unlink: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("node:fs", () => ({ rmSync: vi.fn() }));
 
@@ -26,6 +30,14 @@ const identity = {
   host: "example.wd1.myworkdayjobs.com",
 };
 const account = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const otherAccount = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const connection = {
+  serverUrl: "http://vaultwarden",
+  clientId: "fixture-bw_client_id",
+  clientSecret: "fixture-bw_client_secret",
+  masterPassword: "fixture-master-password",
+  autoUnlock: true,
+};
 const item = {
   type: 1,
   name: credentialKey("a", identity, account),
@@ -37,16 +49,10 @@ let offline = false;
 let items = [item];
 
 beforeEach(() => {
-  configureVaultConnectionResolver(() => ({
-    serverUrl: "http://vaultwarden",
-    clientId: "fixture-bw_client_id",
-    clientSecret: "fixture-bw_client_secret",
-    masterPassword: "fixture-master-password",
-    autoUnlock: true,
-  }));
-  vi.stubEnv("EMPLOYER_CREDENTIAL_STORE", "bitwarden");
-  vi.stubEnv("MOYA_VAULT_AUTO", "true");
-  vi.stubEnv("MOYA_VAULT_SERVER", "http://vaultwarden");
+  vi.clearAllMocks();
+  configureVaultConnectionResolver((id) =>
+    id === account || id === otherAccount ? connection : null,
+  );
   vi.stubEnv("BW_SESSION", "stale");
   vi.mocked(spawn).mockImplementation(((
     _command: string,
@@ -79,7 +85,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   clearVaultSession(account);
-  clearVaultSession("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+  clearVaultSession(otherAccount);
   configureVaultConnectionResolver(() => null);
   vi.unstubAllEnvs();
   calls.length = 0;
@@ -89,9 +95,7 @@ afterEach(() => {
 
 it("shares a single unlock, keeps secrets out of arguments and renews a locked session", async () => {
   await Promise.all([checkVault(account), checkVault(account)]);
-  expect(calls.filter((c) => c.args[0] === "login").length).toBeLessThanOrEqual(
-    1,
-  );
+  expect(calls.filter((c) => c.args[0] === "login")).toHaveLength(1);
   calls.length = 0;
   locked = true;
   await checkVault(account);
@@ -100,9 +104,13 @@ it("shares a single unlock, keeps secrets out of arguments and renews a locked s
     BW_CLIENTID: "fixture-bw_client_id",
     BW_CLIENTSECRET: "fixture-bw_client_secret",
   });
-  expect(calls.find((c) => c.args[0] === "unlock")?.args).toContain(
-    "--passwordfile",
-  );
+  const unlock = calls.find((c) => c.args[0] === "unlock")?.args;
+  expect(unlock).toEqual(["unlock", "--passwordfile", expect.any(String), "--raw"]);
+  expect(writeFile).toHaveBeenCalledWith(unlock?.[2], connection.masterPassword, {
+    mode: 0o600,
+    flag: "wx",
+  });
+  expect(unlink).toHaveBeenCalledWith(unlock?.[2]);
   expect(calls.at(-1)?.env.BW_SESSION).toBe("fixture-session");
   expect(JSON.stringify(calls.map((c) => c.args))).not.toContain("fixture");
   expect(
@@ -124,33 +132,54 @@ it("isolates profiles and tenants, including jobs previously defaulted to signup
 it("never treats failed sync, duplicate or incomplete credentials as missing", async () => {
   offline = true;
   await expect(workdayAccountAction("a", identity, undefined, account)).rejects.toThrow(/vault/i);
+  expect(calls.some((c) => c.args[0] === "sync")).toBe(true);
   expect(calls.some((c) => c.args[0] === "list")).toBe(false);
   offline = false;
   items = [item, item];
   await expect(workdayAccountAction("a", identity, undefined, account)).rejects.toThrow(/vault/i);
+  expect(calls.filter((c) => c.args[0] === "list")).toHaveLength(1);
   items = [{ ...item, login: { username: "", password: "" } }];
   await expect(workdayAccountAction("a", identity, undefined, account)).rejects.toThrow(/vault/i);
+  expect(calls.filter((c) => c.args[0] === "list")).toHaveLength(2);
   expect(calls.some((c) => c.args[0] === "create")).toBe(false);
 });
 
-it("does not replace existing credentials or try API login in manual mode", async () => {
-  vi.stubEnv("MOYA_VAULT_AUTO", "false");
+it("does not replace existing employer credentials", async () => {
   await expect(
     saveEmployerCredentials("a", identity, {
       email: "other@example.com",
       password: "fixture",
     }, account),
-  ).rejects.toThrow();
-  locked = true;
-  await expect(checkVault(account)).rejects.toThrow();
-  expect(
-    calls.some((c) => ["login", "unlock", "create"].includes(c.args[0])),
-  ).toBe(false);
+  ).rejects.toThrow(/vault/i);
+  expect(calls.some((c) => c.args[0] === "list")).toBe(true);
+  expect(calls.some((c) => c.args[0] === "create")).toBe(false);
+});
+
+it("requires explicit reconnection after a temporary vault session is cleared", async () => {
+  configureVaultConnectionResolver(() => null);
+  vi.stubEnv("EMPLOYER_CREDENTIAL_STORE", "bitwarden");
+  vi.stubEnv("MOYA_VAULT_AUTO", "false");
+  vi.stubEnv("MOYA_VAULT_SERVER", "http://vaultwarden");
+
+  expect(vaultMode(account)).toBe("disabled");
+  await expect(checkVault(account)).rejects.toThrow(/vault/i);
+  expect(calls).toHaveLength(0);
+
+  setTemporaryVaultConnection(account, { ...connection, autoUnlock: false });
+  expect(vaultMode(account)).toBe("manual");
+  await checkVault(account);
+  expect(calls.filter((c) => c.args[0] === "login")).toHaveLength(1);
+
+  clearVaultSession(account);
+  calls.length = 0;
+  expect(vaultMode(account)).toBe("disabled");
+  await expect(checkVault(account)).rejects.toThrow(/vault/i);
+  expect(calls).toHaveLength(0);
 });
 
 it("separates account credentials even when profile and employer identifiers match", async () => {
-  const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const b = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const a = account;
+  const b = otherAccount;
   items = [{ ...item, name: "job-application-autofill/a/workday/example/example.wd1.myworkdayjobs.com" }, { ...item, name: credentialKey("a", identity, a) }];
   expect(await workdayAccountAction("a", identity, "signup", a)).toBe("login");
   expect(await workdayAccountAction("a", identity, "signup", b)).toBe("signup");
