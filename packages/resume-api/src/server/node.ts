@@ -60,6 +60,7 @@ export function createNodeServer(
       if (stream && req.method === "GET") {
         const verified = await handler({
           ...req,
+          headers: { ...req.headers, "x-moya-client": "dashboard" },
           url: new URL("/api/apply/" + stream[1], req.url),
         });
         if (verified.status !== 200) {
@@ -70,7 +71,7 @@ export function createNodeServer(
           response.end(JSON.stringify(verified.body));
           return;
         }
-        const identity = await handler({ ...req, url: new URL("/api/auth/me", req.url) });
+        const identity = await handler({ ...req, headers: { ...req.headers, "x-moya-client": "dashboard" }, url: new URL("/api/auth/me", req.url) });
         const principal = identity.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null;
         const accountId = principal?.user?.id;
         if (identity.status !== 200 || !accountId || principal?.workspaceAllowed !== true) {
@@ -104,7 +105,7 @@ export function createNodeServer(
           if (closed || checking) return;
           checking = true;
           try {
-            const current = await handler({ ...req, url: new URL("/api/auth/me", req.url) });
+            const current = await handler({ ...req, headers: { ...req.headers, "x-moya-client": "dashboard" }, url: new URL("/api/auth/me", req.url) });
             const user = (current.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null);
             if (current.status !== 200 || user?.user?.id !== accountId || user.workspaceAllowed !== true) {
               finish();
