@@ -105,6 +105,7 @@ services:
 
   db-viewer:
     image: coleifer/sqlite-web
+    platform: linux/amd64
     profiles: ["db-viewer"]
     ports:
       - "127.0.0.1:${MOYA_DB_VIEWER_PORT:-8081}:8080"
@@ -112,7 +113,8 @@ services:
       - ./sqlite-data:/data:ro
     environment:
       SQLITE_DATABASE: workspace-v22.sqlite
-    command: ["-r"]
+    entrypoint: ["sqlite_web"]
+    command: ["-H", "0.0.0.0", "-p", "8080", "-r", "/data/workspace-v22.sqlite"]
     depends_on:
       api:
         condition: service_healthy

@@ -1,6 +1,7 @@
 import {
   VaultError,
   clearVaultSession,
+  configureVaultConnectionResolver,
 } from "@moyarich/job-boards/automation";
 import { routes } from "../api/index.ts";
 import type { ApiRequest, ApiResponse, Store } from "../types/types.ts";
@@ -38,6 +39,7 @@ function singleHeader(headers: Headers, name: string, label: string) {
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
 export function createApiHandler(store: Store, options: { origin: string }) {
+  configureVaultConnectionResolver((accountId) => store.getVaultCredentials(accountId));
   const auth = createAuth(store, options.origin, clearVaultSession);
   const desktop = createDesktop();
   const dispatch = async (req: ApiRequest): Promise<ApiResponse> => {

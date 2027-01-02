@@ -1,4 +1,4 @@
-export { checkVault, clearVaultSession, vaultMode, VaultError } from "./credential-store.ts";
+export { checkVault, clearVaultSession, vaultMode, VaultError, configureVaultConnectionResolver, setTemporaryVaultConnection, validateVaultConnection, verifyVaultConnection } from "./credential-store.ts";
 import {
   workdayOptions,
   acceptWorkdayCookies,
@@ -568,7 +568,7 @@ export async function prepareApplication({
   if (typeof jobId !== "string" || !jobId.trim())
     throw new Error("A job identifier is required.");
   const identity = employerAccountIdentity(url, company);
-  if (vaultEnabled() && identity) credentialKey(profileId, identity, accountId);
+  if (vaultEnabled(accountId) && identity) credentialKey(profileId, identity, accountId);
   if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId))
     throw new Error("Authenticated account identifier required.");
   const sessionKey = JSON.stringify([accountId, profileId, jobId]);
@@ -640,7 +640,7 @@ export async function prepareApplication({
         void closeApplication(session.id, session.accountId);
       });
 
-    if (identity?.provider === "workday" && vaultEnabled()) {
+    if (identity?.provider === "workday" && vaultEnabled(accountId)) {
       await observeRegistration(page, profileId, identity, accountId);
     }
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
@@ -660,7 +660,7 @@ export async function prepareApplication({
       await acceptWorkdayCookies(page, url);
     if (adapter?.openApplication)
       await adapter.openApplication(page).catch(() => {});
-    const vaultSignup = identity?.provider === "workday" && vaultEnabled();
+    const vaultSignup = identity?.provider === "workday" && vaultEnabled(accountId);
     if (vaultSignup) {
       accountAction = await workdayAccountAction(profileId, identity, accountAction, accountId);
     }

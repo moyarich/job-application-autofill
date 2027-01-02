@@ -64,11 +64,11 @@ export async function prepareEmployerSignUp(
   };
   if (!safe()) return unavailable;
   const adapter = adapterForUrl(jobUrl);
-  const override = profileId && vaultEnabled()
+  const override = profileId && vaultEnabled(accountId)
     ? await readEmployerCredentials(profileId, identity, accountId)
     : null;
   const useVault =
-    identity.provider === "workday" && profileId && vaultEnabled();
+    identity.provider === "workday" && profileId && vaultEnabled(accountId);
   // Never register an existing vault login or reuse a shared environment password.
   if (useVault && override)
     return { state: "not_required", filled: [], missing: [] };
@@ -143,7 +143,7 @@ export async function prepareEmployerSignUp(
   }
   if (!(await signupPage()))
     return { state: "not_required", filled: [], missing: [] };
-  if (profileId && identity.provider === "workday" && vaultEnabled()) {
+  if (profileId && identity.provider === "workday" && vaultEnabled(accountId)) {
     await observeRegistration(page, profileId, identity, accountId);
   }
   const fields: Array<[string, RegExp, string]> = [
