@@ -11,6 +11,7 @@ import * as vault from "../../packages/job-boards/credential-store.ts";
 vi.mock("../../packages/job-boards/credential-store.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof vault>()),
   readEmployerCredentials: vi.fn(),
+  vaultEnabled: vi.fn(),
 }));
 
 const accountId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -28,6 +29,7 @@ it.each(["disabled", "empty", "stored"] as const)(
     vi.stubEnv("WORKDAY_USERNAME", "shared-fixture@example.com");
     vi.stubEnv("WORKDAY_USER_EMAIL", "shared-fixture@example.com");
     vi.stubEnv("WORKDAY_PASSWORD", "shared-fixture-password");
+    vi.mocked(vault.vaultEnabled).mockReturnValue(vaultState !== "disabled");
     vi.mocked(vault.readEmployerCredentials).mockReset();
     vi.mocked(vault.readEmployerCredentials).mockImplementation(async (profile, _identity, owner) =>
       vaultState === "stored" && profile === profileId && owner === accountId
