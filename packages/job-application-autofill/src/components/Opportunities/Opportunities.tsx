@@ -104,8 +104,8 @@ export function Opportunities({
     const company = editDraft.company.trim(),
       role = editDraft.role.trim(),
       url = editDraft.url.trim();
-    if (!company || !role || !/^https?:\/\/\S+$/i.test(url)) {
-      setEditError("Company, role, and a valid job posting URL are required.");
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+      setEditError("A valid job posting URL is required.");
       return;
     }
     if (editDraft.postingUrl.trim() && !/^https?:\/\/\S+$/i.test(editDraft.postingUrl.trim())) {
@@ -207,7 +207,6 @@ export function Opportunities({
             <label>
               Company {!metadataBusy && newJob.url && !newJob.company.trim() && <small>Not detected</small>}
               <input
-                required
                 value={newJob.company}
                 onChange={(e) =>
                   setNewJob((x) => ({ ...x, company: e.target.value }))
@@ -218,7 +217,6 @@ export function Opportunities({
             <label>
               Role {!metadataBusy && newJob.url && !newJob.role.trim() && <small>Not detected</small>}
               <input
-                required
                 value={newJob.role}
                 onChange={(e) =>
                   setNewJob((x) => ({ ...x, role: e.target.value }))
@@ -333,10 +331,10 @@ export function Opportunities({
                   {job.company.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="job-info">
-                  <strong>{job.role}</strong>
+                  <strong>{job.role || "Role not detected"}</strong>
                   <span>Status: {statusLabels[job.status]}</span>
                   <span>
-                    {job.company} ·{" "}
+                    {job.company || "Company not detected"} ·{" "}
                     {new Date(job.createdAt).toLocaleDateString()}
                   </span>
                   {job.details?.location && (
@@ -533,7 +531,6 @@ export function Opportunities({
                       <label>
                         Company
                         <input
-                          required
                           maxLength={500}
                           value={editDraft.company}
                           onChange={(event) =>
@@ -547,7 +544,6 @@ export function Opportunities({
                       <label>
                         Role
                         <input
-                          required
                           maxLength={500}
                           value={editDraft.role}
                           onChange={(event) =>
