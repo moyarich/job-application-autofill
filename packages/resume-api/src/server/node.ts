@@ -1,6 +1,8 @@
 import { attachPrivateVnc } from "./vnc-proxy.ts";
 import { getApplicationVncSocket, getApplication, subscribeApplication } from "@moyarich/job-boards/automation";
 import { createServer } from "node:http";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import type { ApiRequest, ApiResponse } from "../types/types.ts";
 
@@ -30,7 +32,21 @@ export function createNodeServer(
       readJson: () => readNodeJson(request),
     };
     try {
-      // Block the entire shared desktop proxy, including HTTP paths.
+      // Serve only the installed, read-only noVNC client assets. Never proxy a shared desktop.
+      if (req.url.pathname.startsWith("/vnc/") && req.method === "GET") {
+        const path = req.url.pathname.slice("/vnc/".length);
+        if (/^(?:core|vendor)\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(path) && !path.split("/").includes("..")) {
+          const asset = "/usr/share/novnc/" + path;
+          try {
+            const info = await stat(asset);
+            if (info.isFile() && info.size <= 2_000_000) {
+              response.writeHead(200, { "Content-Type": path.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+              createReadStream(asset).on("error", () => response.destroy()).pipe(response);
+              return;
+            }
+          } catch { /* Asset is not available in this deployment. */ }
+        }
+      }
       if (req.url.pathname.startsWith("/vnc/") || req.url.pathname === "/vnc") {
         response.writeHead(503, { "Cache-Control": "no-store" });
         response.end();

@@ -49,6 +49,8 @@ export function attachPrivateVnc(
       }
       wss.handleUpgrade(request, socket, head, (peer) => {
         const upstream = createConnection({ path: access.socketPath });
+        // Do not emit any VNC bytes until the private socket is connected.
+        upstream.pause();
         let closed = false;
         let checking = false;
         const finish = () => {
@@ -68,6 +70,7 @@ export function attachPrivateVnc(
           } catch { finish(); }
           finally { checking = false; }
         }, 5000);
+        upstream.on("connect", () => upstream.resume());
         upstream.on("error", finish);
         upstream.on("close", finish);
         peer.on("error", finish);
