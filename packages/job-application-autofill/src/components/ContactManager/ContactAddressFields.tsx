@@ -10,7 +10,7 @@ const same = (a: string, b: string) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
 const countryOptions: Option[] = getCountries()
-  .map(({ name, shortName }) => ({ label: name, value: shortName }))
+  .map(({ name, shortName }) => ({ label: name?.trim() || shortName, value: shortName }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
 function selected(options: Option[], value: string): Option | null {
