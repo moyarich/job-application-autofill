@@ -7,6 +7,8 @@ import {
   credentialKey,
   workdayAccountAction,
   saveEmployerCredentials,
+  configureVaultConnectionResolver,
+  clearVaultSession,
 } from "../../packages/job-boards/credential-store.ts";
 
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
@@ -35,6 +37,13 @@ let offline = false;
 let items = [item];
 
 beforeEach(() => {
+  configureVaultConnectionResolver(() => ({
+    serverUrl: "http://vaultwarden",
+    clientId: "fixture-bw_client_id",
+    clientSecret: "fixture-bw_client_secret",
+    masterPassword: "fixture-master-password",
+    autoUnlock: true,
+  }));
   vi.stubEnv("EMPLOYER_CREDENTIAL_STORE", "bitwarden");
   vi.stubEnv("MOYA_VAULT_AUTO", "true");
   vi.stubEnv("MOYA_VAULT_SERVER", "http://vaultwarden");
@@ -69,6 +78,9 @@ beforeEach(() => {
   }) as unknown as typeof spawn);
 });
 afterEach(() => {
+  clearVaultSession(account);
+  clearVaultSession("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+  configureVaultConnectionResolver(() => null);
   vi.unstubAllEnvs();
   calls.length = 0;
   locked = offline = false;
