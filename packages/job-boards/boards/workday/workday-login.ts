@@ -56,7 +56,9 @@ export async function chooseWorkdayManualApplication(page: Page) {
 
 export async function openWorkdayApplication(page: Page) {
   if (!new URL(page.url()).hostname.endsWith(".myworkdayjobs.com")) return;
-  const apply = page.getByRole("button", { name: "Apply", exact: true }).first();
+  if (/\/apply(?:\/|$)/i.test(new URL(page.url()).pathname)) return;
+  const apply = page.getByRole("button", { name: "Apply", exact: true })
+    .or(page.getByRole("link", { name: "Apply", exact: true })).first();
   await apply.waitFor({ state: "visible", timeout: 12000 }).catch(() => {});
   if (await apply.isVisible().catch(() => false)) await apply.click();
   if (await chooseWorkdayManualApplication(page))

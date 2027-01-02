@@ -63,15 +63,25 @@ export async function helpWorkdaySignUp(
 }
 
 export async function openWorkdayRegistrationGateway(page: Page) {
-  const emailGateway = page
-    .getByRole("button", { name: "Sign in with email", exact: true })
-    .last();
-  if (!(await emailGateway.isVisible().catch(() => false))) return;
-  await emailGateway.click({ timeout: 5000 });
-  await page
-    .getByRole("link", { name: /^create (?:an? )?account$/i })
-    .or(page.getByRole("button", { name: /^create (?:an? )?account$/i }))
-    .first()
-    .waitFor({ state: "visible", timeout: 5000 })
-    .catch(() => {});
+  const origin = new URL(page.url()).origin;
+  const create = /^(?:create (?:an? |your )?account|sign up|register)$/i;
+  const registration = page.getByRole("link", { name: create })
+    .or(page.getByRole("button", { name: create }))
+    .or(page.getByRole("heading", { name: create })).first();
+  const email = page.getByRole("button", { name: /^sign in with email$/i }).last();
+  const signIn = page.getByRole("button", { name: /^sign in$/i })
+    .or(page.getByRole("link", { name: /^sign in$/i })).first();
+  const ready = registration.or(email).first();
+  await ready.waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
+  if (!(await ready.isVisible()) && await signIn.isVisible() &&
+      !(await page.locator('input[type="password"]:visible, input[type="email"]:visible').count()) &&
+      new URL(page.url()).origin === origin) {
+    await signIn.click({ timeout: 3000 });
+    await ready.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  }
+  if (!(await registration.isVisible()) && await email.isVisible() &&
+      new URL(page.url()).origin === origin) {
+    await email.click({ timeout: 5000 });
+    await registration.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  }
 }

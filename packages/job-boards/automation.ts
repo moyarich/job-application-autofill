@@ -5,6 +5,7 @@ import {
   advanceWorkday,
 } from "./boards/workday/automatic.ts";
 import {
+  chooseRegistrationCredentialSave,
   flushRegistrationCredentials,
   observeRegistration,
   registrationVaultState,
@@ -477,6 +478,17 @@ export async function prepareApplicationAccount(
       password.length > 128)
   )
     throw new Error("Account password must contain 8–128 characters.");
+  const adapter = adapterForUrl(session.url);
+  if (adapter?.id === "workday") {
+    const current = await detectCurrentPage(session.page, adapter, new URL(session.url).hostname);
+    if (current.kind === "challenge") {
+      session.state = "manual_intervention";
+      session.message = "Complete the Workday security check in the browser viewer, then retry account setup.";
+      return status(session);
+    }
+    if (current.kind !== "external" && /\/details\//i.test(new URL(current.url).pathname))
+      await adapter.openApplication?.(session.page);
+  }
   // The destination is compared to the original employer's exact tenant host.
   const result = await prepareRegistration(
     session.page,
@@ -507,6 +519,17 @@ export async function prepareApplicationAccount(
       "No registration form was found. Continue in the employer browser or sign in to an existing account.";
   }
   await refreshScreenshot(id, {}, session.accountId).catch(() => {});
+  return status(session);
+}
+
+export async function saveApplicationRegistrationCredentials(
+  id: string,
+  save: boolean,
+  accountId?: string,
+) {
+  const session = requireOwnedSession(id, accountId);
+  await chooseRegistrationCredentialSave(session.page, save);
+  emitApplication(id);
   return status(session);
 }
 
@@ -640,7 +663,7 @@ export async function prepareApplication({
         void closeApplication(session.id, session.accountId);
       });
 
-    if (identity?.provider === "workday" && vaultEnabled(accountId)) {
+    if (identity && vaultEnabled(accountId)) {
       await observeRegistration(page, profileId, identity, accountId);
     }
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
@@ -658,6 +681,12 @@ export async function prepareApplication({
       workdayOptions(applicationPreference, url).acceptCookies
     )
       await acceptWorkdayCookies(page, url);
+    if (adapter?.id === "workday" &&
+        (await detectCurrentPage(page, adapter, new URL(url).hostname)).kind === "challenge") {
+      session.state = "manual_intervention";
+      session.message = "Complete the Workday security check in the browser viewer, then retry account setup or resume autofill.";
+      return status(session);
+    }
     if (adapter?.openApplication)
       await adapter.openApplication(page).catch(() => {});
     const vaultSignup = identity?.provider === "workday" && vaultEnabled(accountId);

@@ -14,6 +14,8 @@ services:
       AUTOFILL_PORT: "4177"
       AUTOFILL_HOST: "0.0.0.0"
       AUTOFILL_ORIGIN: "http://localhost:${JAA_WEB_PORT:-5173}"
+      JAA_PRIVATE_DISPLAY: "true"
+      JAA_PRIVATE_VNC: "true"
       HEADLESS: "false"
       DISPLAY: ":99"
       BROWSER_REVIEW_URL: "http://localhost:${JAA_WEB_PORT:-5173}/application-viewer"

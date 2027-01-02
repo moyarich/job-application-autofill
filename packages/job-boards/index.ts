@@ -36,7 +36,7 @@ export function adapterForUrl(url: string) {
 
 export function formState(text: string, url = "") {
   if (
-    /captcha|verify you are human|security challenge|cloudflare check/i.test(
+    /captcha|verify you are human|security challenge|^\s*security check\b|cloudflare check/i.test(
       text,
     )
   )

@@ -14,6 +14,7 @@ import {
   readApplicationScreenshot,
   submitApplication,
   prepareApplicationAccount,
+  saveApplicationRegistrationCredentials,
   closeApplication,
 } from "@moyarich/job-boards/automation";
 
@@ -138,7 +139,7 @@ export const handleApplications: RouteHandler = async ({
       : reply(400, { error: result.error });
   }
   const match = url.pathname.match(
-    /^\/api\/apply\/([0-9a-f-]+)(?:\/(submit|close|screenshot|snapshot|save-answers|continue|pause|answers|account-signup|focus|paste|menu))?$/,
+    /^\/api\/apply\/([0-9a-f-]+)(?:\/(submit|close|screenshot|snapshot|save-answers|continue|pause|answers|account-signup|vault-save|focus|paste|menu))?$/,
   );
   if (match) {
     const [, id, action] = match;
@@ -182,6 +183,15 @@ export const handleApplications: RouteHandler = async ({
         ...updated,
         employerAccount: identity,
       });
+    }
+    if (req.method === "POST" && action === "vault-save") {
+      const body = record(await req.readJson());
+      if (typeof body.save !== "boolean")
+        throw new Error("Choose whether to save this employer login.");
+      return reply(
+        200,
+        await saveApplicationRegistrationCredentials(id, body.save, accountId),
+      );
     }
     if (req.method === "GET" && action === "save-answers")
       return reply(200, {
