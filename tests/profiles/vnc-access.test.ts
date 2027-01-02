@@ -11,10 +11,13 @@ const request: ApiRequest = {
   headers: { origin }, readJson: async () => ({}),
 };
 function handler(accountId: string | null, workspaceAllowed = true) {
-  return async (req: ApiRequest): Promise<ApiResponse> =>
-    req.url.pathname === "/api/auth/me"
-      ? { status: accountId ? 200 : 401, body: { user: { id: accountId }, workspaceAllowed } }
-      : { status: accountId === owner ? 200 : 404, body: {} };
+  const dispatch = async (req: ApiRequest): Promise<ApiResponse> =>
+    req.headers["x-profile-id"] === owner && accountId === owner
+      ? { status: 200, body: {} }
+      : { status: 404, body: {} };
+  return Object.assign(dispatch, { auth: { current: () =>
+    accountId && workspaceAllowed ? { profileId: accountId } : undefined,
+  } });
 }
 function socket(applicationId: string, accountId: string) {
   if (applicationId !== id || accountId !== owner) throw new Error("Unknown application");

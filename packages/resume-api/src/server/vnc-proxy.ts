@@ -2,8 +2,8 @@ import { createRequire } from "node:module";
 import { createConnection } from "node:net";
 import type { Server, IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
-import type { ApiRequest, ApiResponse } from "../types/types.ts";
-import { authorizeVnc } from "./vnc-access.ts";
+import type { ApiRequest } from "../types/types.ts";
+import { authorizeVnc, type AuthenticatedApiHandler } from "./vnc-access.ts";
 
 interface Peer {
   bufferedAmount: number;
@@ -22,7 +22,7 @@ const LIMIT = 4 * 1024 * 1024;
 
 export function attachPrivateVnc(
   server: Server,
-  handler: (req: ApiRequest) => Promise<ApiResponse>,
+  handler: AuthenticatedApiHandler,
   allowedOrigin: string,
   resolveSocket: (id: string, accountId: string) => string,
 ) {

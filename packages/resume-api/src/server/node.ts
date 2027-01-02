@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
-import type { ApiRequest, ApiResponse } from "../types/types.ts";
+import type { ApiRequest } from "../types/types.ts";
+import type { createApiHandler } from "./app.ts";
 
 const MAX_BODY = 15 * 1024 * 1024;
 export async function readNodeJson(req: IncomingMessage): Promise<unknown> {
@@ -21,7 +22,7 @@ export async function readNodeJson(req: IncomingMessage): Promise<unknown> {
 
 /** This is the sole node:http adapter. Swap this file for Express/Fastify. */
 export function createNodeServer(
-  handler: (req: ApiRequest) => Promise<ApiResponse>,
+  handler: ReturnType<typeof createApiHandler>,
   allowedOrigin = "http://localhost:5173",
 ) {
   const server = createServer(async (request, response) => {
@@ -71,10 +72,9 @@ export function createNodeServer(
           response.end(JSON.stringify(verified.body));
           return;
         }
-        const identity = await handler({ ...req, headers: { ...req.headers, "x-moya-client": "dashboard" }, url: new URL("/api/auth/me", req.url) });
-        const principal = identity.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null;
-        const accountId = principal?.user?.id;
-        if (identity.status !== 200 || !accountId || principal?.workspaceAllowed !== true) {
+        const principal = handler.auth.current(req.headers);
+        const accountId = principal?.profileId;
+        if (!accountId) {
           response.writeHead(401, { "Cache-Control": "no-store" });
           response.end();
           return;
@@ -105,9 +105,7 @@ export function createNodeServer(
           if (closed || checking) return;
           checking = true;
           try {
-            const current = await handler({ ...req, headers: { ...req.headers, "x-moya-client": "dashboard" }, url: new URL("/api/auth/me", req.url) });
-            const user = (current.body as { user?: { id?: string }; workspaceAllowed?: boolean } | null);
-            if (current.status !== 200 || user?.user?.id !== accountId || user.workspaceAllowed !== true) {
+            if (handler.auth.current(req.headers) !== principal) {
               finish();
               return;
             }
@@ -154,5 +152,8 @@ export function createNodeServer(
     }
   });
   attachPrivateVnc(server, handler, allowedOrigin, getApplicationVncSocket);
+  const expiry = setInterval(handler.auth.expire, 1000);
+  expiry.unref();
+  server.once("close", () => clearInterval(expiry));
   return server;
 }
