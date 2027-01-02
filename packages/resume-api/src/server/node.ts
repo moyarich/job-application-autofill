@@ -1,4 +1,5 @@
-import { getApplication, subscribeApplication } from "@moyarich/job-boards/automation";
+import { attachPrivateVnc } from "./vnc-proxy.ts";
+import { getApplicationVncSocket, getApplication, subscribeApplication } from "@moyarich/job-boards/automation";
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { ApiRequest, ApiResponse } from "../types/types.ts";
@@ -135,14 +136,6 @@ export function createNodeServer(
       response.end(JSON.stringify({ error: "Invalid request." }));
     }
   });
-  // Never tunnel an authenticated account into a shared desktop.
-  // Re-enable only with a session-owned desktop endpoint.
-  server.on("upgrade", (request, socket) => {
-    if (request.headers.origin !== allowedOrigin) {
-      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-      return;
-    }
-    socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
-  });
+  attachPrivateVnc(server, handler, allowedOrigin, getApplicationVncSocket);
   return server;
 }
