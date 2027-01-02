@@ -104,20 +104,23 @@ services:
       - vaultwarden-data:/data
 
   db-viewer:
-    image: coleifer/sqlite-web
-    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.db-viewer
+    image: job-application-autofill-db-viewer:local
     profiles: ["db-viewer"]
     ports:
       - "127.0.0.1:${MOYA_DB_VIEWER_PORT:-8081}:8080"
     volumes:
       - ./sqlite-data:/data:ro
-    environment:
-      SQLITE_DATABASE: workspace-v22.sqlite
-    entrypoint: ["sqlite_web"]
-    command: ["-H", "0.0.0.0", "-p", "8080", "-r", "/data/workspace-v22.sqlite"]
+    command: ["serve", "/data/workspace-v22.sqlite", "--host", "0.0.0.0", "--port", "8080"]
     depends_on:
       api:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+
 
 volumes:
   screenshots:
