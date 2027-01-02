@@ -309,3 +309,29 @@
     display: flex;
   }
 }
+
+/* Keep account controls visible while navigation scrolls independently. */
+.sidebar-header { flex-shrink: 0; margin-bottom: 18px; }
+.sidebar-content { overflow: hidden; gap: 12px; }
+.sidebar-navigation {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #435574 transparent;
+  padding: 3px;
+}
+.sidebar .account-exit { flex-shrink: 0; margin-top: 0; }
+.sidebar .account-exit small { overflow-wrap: anywhere; }
+.sidebar-menu-group + .sidebar-menu-group { margin-top: 12px; }
+.sidebar .nav { min-height: 40px; padding-block: 8px; }
+@media (max-width: 760px) {
+  .sidebar-header { margin-bottom: 0; }
+  .sidebar-open .sidebar-content { max-height: 70vh; max-height: 70dvh; }
+}
+@media (min-width: 761px) {
+  .sidebar { height: 100vh; height: 100dvh; }
+  .sidebar-collapsed .account-exit small { display: none; }
+}

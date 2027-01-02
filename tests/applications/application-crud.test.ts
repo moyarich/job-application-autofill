@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 
 test("application CRUD preserves identity and deletes linked screening answers", () => {
   const store = openStore(":memory:");

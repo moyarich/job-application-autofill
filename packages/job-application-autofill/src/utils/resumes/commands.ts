@@ -1,9 +1,6 @@
 import type { ProfileResumeActionsContext } from "../../types/profile-resume-actions-context";
-import { createSwitchProfile } from "./switchProfile";
 import { createSwitchResume } from "./switchResume";
-import { createCreatePerson } from "./createPerson";
 import { createRenamePerson } from "./renamePerson";
-import { createRemovePerson } from "./removePerson";
 import { createExportResumeVersion } from "./exportResumeVersion";
 import { createOpenResume } from "./openResume";
 import { createCreateResume } from "./createResume";
@@ -24,11 +21,8 @@ export function createResumeCommands(
     pathname: window.location.pathname,
   };
   return {
-    switchProfile: createSwitchProfile(context),
     switchResume: createSwitchResume(context),
-    createPerson: createCreatePerson(context),
     renamePerson: createRenamePerson(context),
-    removePerson: createRemovePerson(context),
     exportResumeVersion: createExportResumeVersion(context),
     openResume: createOpenResume(context),
     createResume: createCreateResume(context),

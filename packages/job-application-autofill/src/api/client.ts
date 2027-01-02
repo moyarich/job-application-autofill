@@ -1,3 +1,4 @@
+import {workspaceFetch} from "../auth/client";
 import type { JobPostingDetails } from "../types/job-application";
 import { Resume } from "@moyarich/resume";
 import { JobApplication } from "../types/job-application";
@@ -9,16 +10,13 @@ import {
   ResumeVersion,
 } from "../types/api-types";
 
-export const DEFAULT_PROFILE_ID = "00000000-0000-4000-8000-000000000001";
-export const ACTIVE_PROFILE_STORAGE_KEY =
-  "job-application-autofill:active-profile";
 
 export async function fetchAnswers(
   applicationId: string,
   profileId: string,
   signal?: AbortSignal,
 ): Promise<AnswersResponse> {
-  const response = await fetch(
+  const response = await workspaceFetch(
     `/api/applications/${encodeURIComponent(applicationId)}/answers`,
     {
       headers: { "X-Moya-Client": "dashboard", "X-Profile-Id": profileId },
@@ -61,7 +59,7 @@ export async function updateProfileContact(
   contact: Resume["contact"],
   expected?: string,
 ): Promise<ProfileContact> {
-  const response = await fetch(
+  const response = await workspaceFetch(
     "/api/profile-contacts/" + encodeURIComponent(contactId),
     {
       method: "PATCH",
@@ -78,7 +76,7 @@ export async function deleteProfileContact(
   profileId: string,
   contactId: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await workspaceFetch(
     "/api/profile-contacts/" + encodeURIComponent(contactId),
     {
       method: "DELETE",
@@ -114,11 +112,11 @@ async function decodeResponse<T>(
 export async function requestApi<T>(
   url: string,
   data: unknown,
-  profileId = DEFAULT_PROFILE_ID,
+  profileId: string,
   resumeId?: string,
 ): Promise<T> {
   return decodeResponse<T>(
-    await fetch(url, {
+    await workspaceFetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -145,23 +143,20 @@ export async function readProfiles(): Promise<{
   defaultProfileId: string;
 }> {
   return decodeResponse(
-    await fetch("/api/profiles", {
-      headers: profileHeaders(DEFAULT_PROFILE_ID),
+    await workspaceFetch("/api/profiles", {
+      headers: {"X-Moya-Client":"dashboard"},
       cache: "no-store",
     }),
     "Could not list local profiles.",
   );
 }
 
-export async function createLocalProfile(name: string): Promise<LocalProfile> {
-  return requestApi("/api/profiles", { name });
-}
 export async function renameLocalProfile(
   profileId: string,
   name: string,
 ): Promise<LocalProfile> {
   return decodeResponse(
-    await fetch("/api/profiles/" + encodeURIComponent(profileId), {
+    await workspaceFetch("/api/profiles/" + encodeURIComponent(profileId), {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -172,18 +167,9 @@ export async function renameLocalProfile(
     "Could not rename profile.",
   );
 }
-export async function deleteLocalProfile(profileId: string): Promise<void> {
-  await decodeResponse(
-    await fetch("/api/profiles/" + encodeURIComponent(profileId), {
-      method: "DELETE",
-      headers: profileHeaders(profileId),
-    }),
-    "Could not delete profile.",
-  );
-}
 export async function readResumes(profileId: string): Promise<ResumeVersion[]> {
   const result = await decodeResponse<{ resumes: ResumeVersion[] }>(
-    await fetch("/api/resumes", {
+    await workspaceFetch("/api/resumes", {
       headers: profileHeaders(profileId),
       cache: "no-store",
     }),
@@ -196,7 +182,7 @@ export async function readContacts(
   profileId: string,
 ): Promise<ProfileContact[]> {
   const result = await decodeResponse<{ contacts: ProfileContact[] }>(
-    await fetch("/api/profile-contacts", {
+    await workspaceFetch("/api/profile-contacts", {
       headers: profileHeaders(profileId),
       cache: "no-store",
     }),
@@ -210,7 +196,7 @@ export async function readResumeContent(
   resumeId: string,
 ): Promise<ResumeContent> {
   return decodeResponse<ResumeContent>(
-    await fetch("/api/resumes/" + encodeURIComponent(resumeId) + "/content", {
+    await workspaceFetch("/api/resumes/" + encodeURIComponent(resumeId) + "/content", {
       headers: profileHeaders(profileId),
       cache: "no-store",
     }),
@@ -227,7 +213,7 @@ export async function saveResumeContent(
   },
 ): Promise<{ revision: number }> {
   return decodeResponse<{ revision: number }>(
-    await fetch("/api/resumes/" + encodeURIComponent(resumeId) + "/content", {
+    await workspaceFetch("/api/resumes/" + encodeURIComponent(resumeId) + "/content", {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -256,7 +242,7 @@ export async function changeResumeContact(
 
 export async function readJobs(profileId: string): Promise<JobList> {
   return decodeResponse<JobList>(
-    await fetch("/api/jobs", {
+    await workspaceFetch("/api/jobs", {
       headers: profileHeaders(profileId),
       cache: "no-store",
     }),
@@ -268,7 +254,7 @@ export async function saveJob(
   payload: { revision: number; job: JobApplication },
 ): Promise<{ revision: number }> {
   return decodeResponse<{ revision: number }>(
-    await fetch("/api/jobs", {
+    await workspaceFetch("/api/jobs", {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -285,7 +271,7 @@ export async function deleteJob(
   revision: number,
 ): Promise<{ deleted: true }> {
   return decodeResponse<{ revision: number; deleted: true }>(
-    await fetch("/api/jobs/" + encodeURIComponent(jobId), {
+    await workspaceFetch("/api/jobs/" + encodeURIComponent(jobId), {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -310,7 +296,7 @@ export async function renameResumeVersion(
   name: string,
 ): Promise<ResumeVersion> {
   return decodeResponse<ResumeVersion>(
-    await fetch("/api/resumes/" + encodeURIComponent(resumeId), {
+    await workspaceFetch("/api/resumes/" + encodeURIComponent(resumeId), {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -326,7 +312,7 @@ export async function deleteResumeVersion(
   resumeId: string,
 ): Promise<void> {
   await decodeResponse(
-    await fetch("/api/resumes/" + encodeURIComponent(resumeId), {
+    await workspaceFetch("/api/resumes/" + encodeURIComponent(resumeId), {
       method: "DELETE",
       headers: profileHeaders(profileId),
     }),

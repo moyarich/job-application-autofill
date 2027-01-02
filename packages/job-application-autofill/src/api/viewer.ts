@@ -1,3 +1,4 @@
+import {workspaceFetch} from "../auth/client";
 export type ViewerSession = {
   id?: string;
   state: string;
@@ -21,7 +22,7 @@ export async function viewerRequest<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(path, {
+  const response = await workspaceFetch(path, {
     method: body === undefined ? "GET" : "POST",
     headers: {
       ...viewerHeaders(profile),

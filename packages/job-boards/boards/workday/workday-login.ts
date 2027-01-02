@@ -81,7 +81,7 @@ export async function helpWorkdaySignIn(
     employerHost,
   );
   const pending =
-    session.profileId && vaultEnabled()
+    session.profileId && vaultEnabled(session.profileId)
       ? pendingRegistrationLogin(page, session.profileId, employerHost)
       : undefined;
   if (
@@ -98,14 +98,14 @@ export async function helpWorkdaySignIn(
     (session.profileId && identity
       ? await readEmployerCredentials(session.profileId, identity)
       : null);
-  if (session.profileId && vaultEnabled() && !override) return;
+  if (session.profileId && vaultEnabled(session.profileId) && !override) return;
   const effectiveEnv = override
     ? {
         ...env,
         WORKDAY_USERNAME: override.email,
         WORKDAY_PASSWORD: override.password,
       }
-    : env;
+    : session.profileId ? {} : env;
   const credentialsForPage = () =>
     workdayCredentials(page.url(), effectiveEnv, { employerHost });
   if (

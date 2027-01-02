@@ -5,7 +5,7 @@ import { join } from "node:path";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 
 test("a fresh database has no resumes or contacts until they are explicitly created", () => {
   const dir = mkdtempSync(join(tmpdir(), "moya-fresh-db-"));

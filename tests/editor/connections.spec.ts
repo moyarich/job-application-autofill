@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
+} from "../fixtures/store.ts";
+import { fixtureApi } from "../fixtures/store.ts";
 
 test("manages profile connections without exposing the saved token", async ({
   page,
@@ -13,7 +13,7 @@ test("manages profile connections without exposing the saved token", async ({
   process.env.MOYA_CONNECTOR_KEY = "ab".repeat(32);
   const store = openStore(":memory:");
   try {
-    const handler = createApiHandler(store, { origin: baseURL! });
+    const handler = fixtureApi(store, { origin: baseURL! });
     await page.route(
       (url) => url.pathname.startsWith("/api/"),
       async (route) => {

@@ -43,3 +43,7 @@ sqlite-data/
 *.pdf
 *.docx
 *.doc
+
+# Local encryption key
+.secrets/
+**/.secrets/

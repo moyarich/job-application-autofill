@@ -14,7 +14,9 @@ import { createProfilesStatements } from "./repositories/profiles.ts";
 import { createContactsStatements } from "./repositories/contacts.ts";
 import { createResumesStatements } from "./repositories/resumes.ts";
 import { createApplicationsStatements } from "./repositories/applications.ts";
-import { randomUUID } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   OPTIONAL_CONTACT_FIELDS,
   validateResume,
@@ -217,10 +219,10 @@ function validateJobs(raw: unknown): JobRecord[] {
   });
 }
 export function openStore(
-  filePath = process.env.MOYA_DB_PATH || "data/job_application_autofill.sqlite",
+  filePath = process.env.MOYA_DB_PATH || "data/workspace-v22.sqlite",
 ) {
   const db = openConnection(filePath);
-  initializeDatabase(db);
+  try { initializeDatabase(db); } catch(error) { db.close(); throw error; }
   function decodeContact(raw: unknown): ProfileContact | undefined {
     if (!raw) return undefined;
     const { extraJson, ...contact } = raw as Record<string, unknown>;
@@ -275,18 +277,6 @@ export function openStore(
     );
     return id;
   }
-  if (!selectProfile.get(DEFAULT_PROFILE_ID)) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const createdAt = now();
-      insertProfile.run(DEFAULT_PROFILE_ID, "Default profile", createdAt);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      db.close();
-      throw error;
-    }
-  }
   function requireProfile(profileId: string): string {
     const id = validId(profileId);
     if (!selectProfile.get(id)) throw new Error("Local profile not found.");
@@ -318,21 +308,90 @@ export function openStore(
   function listResumes(profileId: string): ResumeVersion[] {
     return listResumeRows.all(requireProfile(profileId)) as ResumeVersion[];
   }
-  function createProfile(value: unknown): LocalProfile {
-    const row: LocalProfile = {
-      id: randomUUID(),
-      name: name(value),
-      createdAt: now(),
-    };
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      insertProfile.run(row.id, row.name, row.createdAt);
-      db.exec("COMMIT");
-      return row;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
+
+  type VaultRow = {
+    serverUrl: string;
+    autoUnlock: number;
+    ciphertext: string | null;
+    nonce: string | null;
+    tag: string | null;
+  };
+  type VaultSecrets = {
+    serverUrl: string;
+    clientId: string;
+    clientSecret: string;
+    masterPassword: string;
+    autoUnlock: boolean;
+  };
+  const selectVault = db.prepare(
+    "SELECT server_url AS serverUrl,auto_unlock AS autoUnlock,encrypted_credentials AS ciphertext,nonce,auth_tag AS tag FROM vault_connections WHERE profile_id=?",
+  );
+  const upsertVault = db.prepare(
+    `INSERT INTO vault_connections(profile_id,server_url,auto_unlock,encrypted_credentials,nonce,auth_tag,updated_at)
+     VALUES(?,?,?,?,?,?,?)
+     ON CONFLICT(profile_id) DO UPDATE SET server_url=excluded.server_url,
+     auto_unlock=excluded.auto_unlock,encrypted_credentials=excluded.encrypted_credentials,
+     nonce=excluded.nonce,auth_tag=excluded.auth_tag,updated_at=excluded.updated_at`,
+  );
+  function encryptionKey(): Buffer {
+    const path = process.env.MOYA_ENCRYPTION_KEY_FILE || resolve(".secrets/encryption_key");
+    const key = Buffer.from(readFileSync(path, "utf8").trim(), "base64");
+    if (key.length !== 32) throw new Error("Invalid local encryption key.");
+    return key;
+  }
+  function getVaultConnection(profileId: string) {
+    const row = selectVault.get(requireProfile(profileId)) as VaultRow | undefined;
+    return row ? { serverUrl: row.serverUrl, autoUnlock: Boolean(row.autoUnlock) } : null;
+  }
+  function getVaultCredentials(profileId: string): VaultSecrets | null {
+    const row = selectVault.get(requireProfile(profileId)) as VaultRow | undefined;
+    if (!row?.autoUnlock) return null;
+    if (!row.ciphertext || !row.nonce || !row.tag)
+      throw new Error("Incomplete vault configuration.");
+    const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(row.nonce, "base64"));
+    decipher.setAAD(Buffer.from("vault-connection:" + profileId + ":v1"));
+    decipher.setAuthTag(Buffer.from(row.tag, "base64"));
+    const json = Buffer.concat([
+      decipher.update(Buffer.from(row.ciphertext, "base64")),
+      decipher.final(),
+    ]).toString("utf8");
+    const secret = JSON.parse(json) as { clientId: string; clientSecret: string; masterPassword: string };
+    return { serverUrl: row.serverUrl, ...secret, autoUnlock: true };
+  }
+  function saveVaultConnection(profileId: string, config: VaultSecrets) {
+    const owner = requireProfile(profileId);
+    const nonce = config.autoUnlock ? randomBytes(12) : null;
+    let ciphertext: string | null = null;
+    let tag: string | null = null;
+    if (nonce) {
+      const cipher = createCipheriv("aes-256-gcm", encryptionKey(), nonce);
+      cipher.setAAD(Buffer.from("vault-connection:" + owner + ":v1"));
+      ciphertext = Buffer.concat([
+        cipher.update(JSON.stringify({
+          clientId: config.clientId,
+          clientSecret: config.clientSecret,
+          masterPassword: config.masterPassword,
+        }), "utf8"),
+        cipher.final(),
+      ]).toString("base64");
+      tag = cipher.getAuthTag().toString("base64");
     }
+    upsertVault.run(owner, config.serverUrl, config.autoUnlock ? 1 : 0,
+      ciphertext, nonce?.toString("base64") ?? null, tag, now());
+    return getVaultConnection(owner);
+  }
+  function deleteVaultConnection(profileId: string) {
+    db.prepare("DELETE FROM vault_connections WHERE profile_id=?").run(requireProfile(profileId));
+    return { disconnected: true };
+  }
+
+  function registerUser(username: string, passwordHash: string, id = String(randomUUID())) {
+    insertProfile.run(id, name(username), now(), username, passwordHash);
+    return id;
+  }
+  function findUser(username: string) {
+    return db.prepare("SELECT id,username,password_hash AS passwordHash,is_admin AS admin FROM profiles WHERE username=?").get(username) as
+      {id:string;username:string;passwordHash:string;admin:number} | undefined;
   }
   function renameProfile(profileId: string, value: unknown): LocalProfile {
     const id = requireProfile(profileId);
@@ -1188,7 +1247,13 @@ export function openStore(
     },
     ...createApplicationPreferences(db, requireProfile),
     listProfiles,
-    createProfile,
+    registerUser,
+    getVaultConnection,
+    getVaultCredentials,
+    saveVaultConnection,
+    deleteVaultConnection,
+    findUser,
+    getProfile: (id:string) => selectProfile.get(requireProfile(id)) as LocalProfile,
     renameProfile,
     deleteProfile,
     listContacts,

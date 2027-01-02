@@ -37,7 +37,7 @@ The Node API handles HTTP and invokes `python -m resume_ocr` as a subprocess.
 `PYTHON_EXECUTABLE` points to `/opt/resume-ocr/bin/python`. There is no separate OCR
 service or OCR network. The frontend contains no Python, Chromium, or OCR runtime.
 
-SQLite persists at `./sqlite-data`; screenshots use their existing volume.
+SQLite persists at `./sqlite-data`; screenshots use their existing volume. Each user connects an independent Vaultwarden account under **Connections**. `docker-compose.vault.yml` is no longer needed.
 API source changes trigger a Vite rebuild and server restart. Changes to resume
 or job-board source require restarting to rebuild workspace outputs. Changes to
 Python dependencies or code require an API image rebuild:

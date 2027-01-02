@@ -1,3 +1,4 @@
+import {useAccount} from "../auth/AccountGate";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import {
   useLocation,
@@ -8,8 +9,6 @@ import {
 import { tabForPath, tabRoutes, type WorkspaceTab } from "../routes";
 import { LocalProfile, ResumeVersion } from "../types/api-types";
 import {
-  ACTIVE_PROFILE_STORAGE_KEY,
-  DEFAULT_PROFILE_ID,
   readProfiles,
   readResumes,
 } from "../api/client";
@@ -38,11 +37,9 @@ export function useProfileSelection(): ProfileSelection {
   const navigate = useNavigate();
   const applicationId = useParams().applicationId ?? null;
 
+  const accountProfileId=useAccount()!.profileId;
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeProfileId =
-    searchParams.get(PARAM.profile) ||
-    localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY) ||
-    DEFAULT_PROFILE_ID;
+  const activeProfileId = searchParams.get(PARAM.profile) || accountProfileId;
   const requestedResumeId = searchParams.get(PARAM.resume) || undefined;
 
   const [profiles, setProfiles] = useState<LocalProfile[]>([]);
@@ -86,7 +83,6 @@ export function useProfileSelection(): ProfileSelection {
 
         if (cancelled) return;
 
-        localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, selectedId);
 
         // URL disagrees with what we resolved: fix it and let the effect re-run.
         const urlIsStale =

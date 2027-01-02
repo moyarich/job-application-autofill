@@ -92,14 +92,14 @@ export const menuGroups = [
   {
     label: "Resumes",
     pages: [
-      { path: routes.resumes, label: "Manage resumes", icon: FileText },
+      { path: routes.resumes, label: "My resumes", icon: FileText },
       { path: routes.resumeImport, label: "Import resume", icon: FileUp },
     ],
   },
   {
-    label: "Profile management",
+    label: "Personal",
     pages: [
-      { path: routes.profile, label: "Profiles", icon: UserRound },
+      { path: routes.profile, label: "Profile", icon: UserRound },
       { path: routes.contacts, label: "Contacts", icon: ContactRound },
 
     ],
@@ -110,7 +110,7 @@ export const menuGroups = [
       { path: routes.applicationPreferences, label: "Application preferences", icon: SlidersHorizontal },
       { path: routes.applicationPreferenceSchemas, label: "Preference schemas", icon: SlidersHorizontal },
       { path: routes.connections, label: "Connections", icon: Plug },
-      { path: routes.llmManagement, label: "LLM management", icon: Cpu },
+      { path: routes.llmManagement, label: "AI models", icon: Cpu },
     ],
   },
 ] as const;

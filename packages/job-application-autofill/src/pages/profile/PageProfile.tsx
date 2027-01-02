@@ -16,10 +16,10 @@ export function PageProfile() {
       setMessage={selection.setMessage}
     >
       <>
-        <WorkspaceHeader title="Profiles" />
+        <WorkspaceHeader title="Profile" />
         <section className="panel">
           <div className="panel-title">
-            <h2>Your profiles</h2>
+            <h2>Display name</h2>
           </div>
           <LocalProfiles controller={controller} />
         </section>

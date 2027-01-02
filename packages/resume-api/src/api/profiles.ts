@@ -1,28 +1,20 @@
 import type { RouteHandler } from "../types/types.ts";
-import { DEFAULT_PROFILE_ID } from "../database/store.ts";
 import { reply } from "../server/reply.ts";
 import { record } from "./record.ts";
 
-export const handleProfiles: RouteHandler = async ({ req, url, store }) => {
-  if (req.method === "GET" && url.pathname === "/api/profiles")
+export const handleProfiles: RouteHandler = async ({
+  req,
+  url,
+  store,
+  profileId,
+}) => {
+  if (url.pathname === "/api/profiles" && req.method === "GET")
     return reply(200, {
-      profiles: store.listProfiles(),
-      defaultProfileId: DEFAULT_PROFILE_ID,
+      profiles: [store.getProfile(profileId)],
+      defaultProfileId: profileId,
     });
-  if (req.method === "POST" && url.pathname === "/api/profiles") {
+  if (url.pathname === "/api/profiles/" + profileId && req.method === "PATCH") {
     const payload = record(await req.readJson());
-    return reply(201, store.createProfile(payload.name));
+    return reply(200, store.renameProfile(profileId, payload.name));
   }
-  const profileRoute = url.pathname.match(
-    /^\/api\/profiles\/([0-9a-f-]{36})$/i,
-  );
-  if (profileRoute && req.method === "PATCH") {
-    const payload = record(await req.readJson());
-    return reply(200, store.renameProfile(profileRoute[1], payload.name));
-  }
-  if (profileRoute && req.method === "DELETE") {
-    store.deleteProfile(profileRoute[1]);
-    return reply(200, { deleted: true });
-  }
-  return undefined;
 };

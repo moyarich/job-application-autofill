@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
+} from "../fixtures/store.ts";
+import { fixtureApi } from "../fixtures/store.ts";
 
 test("creates, views, moves, resizes, selects, edits and deletes reusable preferences", async ({
   page,
@@ -23,7 +23,7 @@ test("creates, views, moves, resizes, selects, edits and deletes reusable prefer
       notes: "",
     },
   });
-  const handler = createApiHandler(store, { origin: baseURL! });
+  const handler = fixtureApi(store, { origin: baseURL! });
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
     async (route) => {

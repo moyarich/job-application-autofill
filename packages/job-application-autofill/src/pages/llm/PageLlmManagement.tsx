@@ -1,8 +1,10 @@
+import { useAccount } from "../../auth/AccountGate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getLlmStatus, controlLlm, type LlmStatus } from "../../api/llm";
 import { WorkspaceHeader } from "../../components/WorkspaceHeader/WorkspaceHeader";
 
 export function PageLlmManagement() {
+  const admin = useAccount()?.admin;
   const [state, setState] = useState<LlmStatus>({ status: "checking", busy: false });
   const [checking, setChecking] = useState(false);
   const [working, setWorking] = useState(false);
@@ -68,8 +70,8 @@ export function PageLlmManagement() {
         {error && <p role="alert">{error}</p>}
         <div className="actions">
           <button className="secondary" type="button" disabled={checking || working} onClick={() => void check()}>{checking ? "Checking…" : "Check status"}</button>
-          {state.lifecycle !== false && <button className="primary" type="button" disabled={checking || working || state.busy || !["stopped", "failed"].includes(state.status)} onClick={() => void change("start")}>Start model</button>}
-          {state.lifecycle !== false && <button className="secondary" type="button" disabled={checking || working || state.busy || state.status !== "ready"} onClick={() => void change("stop")}>Stop model</button>}
+          {admin && state.lifecycle !== false && <button className="primary" type="button" disabled={checking || working || state.busy || !["stopped", "failed"].includes(state.status)} onClick={() => void change("start")}>Start model</button>}
+          {admin && state.lifecycle !== false && <button className="secondary" type="button" disabled={checking || working || state.busy || state.status !== "ready"} onClick={() => void change("stop")}>Stop model</button>}
         </div>
       </section>
     </>

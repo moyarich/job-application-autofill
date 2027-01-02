@@ -1,3 +1,4 @@
+import {workspaceFetch} from "../auth/client";
 import { requestApi } from "./client";
 import type { ApplySession } from "../types/types";
 
@@ -9,7 +10,7 @@ export async function readActiveApplication(
   profileId: string,
   signal?: AbortSignal,
 ): Promise<ActiveApplicationResponse> {
-  const response = await fetch(
+  const response = await workspaceFetch(
     "/api/apply/active?jobId=" + encodeURIComponent(applicationId),
     {
       headers: {
