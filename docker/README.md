@@ -27,7 +27,7 @@ Dependency changes and changes to prebuilt workspace packages may require a
 restart. The image-based Compose configuration does not provide live updates.
 
 The API image includes Node 22, Playwright Chromium, Xvfb/noVNC, Python 3.14.10,
-and the installed `resume-ocr` package. `packages/resume-api/requirements.txt` pins
+and the installed `resume-ocr` package. `packages/job-application-api/requirements.txt` pins
 its version. A separate build stage creates a wheel, installs locked dependencies,
 and installs the wheel without an editable source link. Only the Python runtime
 and installed environment are copied to the API image. The Python source project

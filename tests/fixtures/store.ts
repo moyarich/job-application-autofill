@@ -1,8 +1,8 @@
 import {
   openStore as openDatabase,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
-export * from "../../packages/resume-api/src/database/store.ts";
+} from "../../packages/job-application-api/src/database/store.ts";
+export * from "../../packages/job-application-api/src/database/store.ts";
 
 // Repository fixtures use predictable IDs. Production registration always generates a UUID.
 export function openStore(file: string) {
@@ -16,7 +16,7 @@ export function openStore(file: string) {
   });
 }
 
-import { createProfileHandler } from "../../packages/resume-api/src/server/app.ts";
+import { createProfileHandler } from "../../packages/job-application-api/src/server/app.ts";
 export function fixtureApi(
   store: ReturnType<typeof openDatabase>,
   options: { origin: string },

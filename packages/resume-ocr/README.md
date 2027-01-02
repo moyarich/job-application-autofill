@@ -78,7 +78,7 @@ print(result["text"])
 package. Set `PYTHON_EXECUTABLE` to the interpreter where the package is installed.
 Runtime code does not locate a source checkout or discover a Poetry environment.
 
-`resume-api` pins the Python dependency in its `requirements.txt`. The Docker
+`job-application-api` pins the Python dependency in its `requirements.txt`. The Docker
 build creates a wheel and installs it into `/opt/resume-ocr`; the runtime image
 contains no `packages/resume-ocr` directory. The Node API owns HTTP handling.
 

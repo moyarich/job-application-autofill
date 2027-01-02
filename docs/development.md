@@ -19,7 +19,7 @@ on port 5174. Docker and the browser tests target the real application.
 All packages under `packages/` use Vite to produce JavaScript in `dist/`.
 Run `npm run build:js` to build them in dependency order without provisioning
 the Python runtime. TypeScript emits declarations for the packages.
-The API runs compiled output: `npm run start --workspace packages/resume-api`.
+The API runs compiled output: `npm run start --workspace packages/job-application-api`.
 After building dependencies, `npm run dev:server` rebuilds and starts the API.
 
 ## Checks

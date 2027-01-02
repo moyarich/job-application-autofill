@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
-import { createConnections } from "../../packages/resume-api/src/database/repositories/connections.ts";
-import { initializeDatabase } from "../../packages/resume-api/src/database/schema.ts";
+import { createConnections } from "../../packages/job-application-api/src/database/repositories/connections.ts";
+import { initializeDatabase } from "../../packages/job-application-api/src/database/schema.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 

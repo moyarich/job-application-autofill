@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { fillWorkdayContact } from "../../packages/job-boards/boards/workday/contact/contact.ts";
 import { renderResumePdf } from "../../packages/resume/src/create-resume/create-pdf.ts";
-import { decodePdfAttachment } from "../../packages/resume-api/src/services/attachment.ts";
+import { decodePdfAttachment } from "../../packages/job-application-api/src/services/attachment.ts";
 import { adapterForUrl } from "../../packages/job-boards/index.ts";
 
 const samples = {

@@ -6,9 +6,9 @@ The local API owns credentials, profile-scoped records and synchronization. No m
 | ------------------------------------------------ | ------------------------------------------------------------------- |
 | Connector interface and registry                 | `packages/connectors/src`                                           |
 | Native Airtable and optional remote MCP adapters | `packages/connectors/src`                                           |
-| Credential storage and tool authorization        | `packages/resume-api/src/database/repositories/connections.ts`      |
-| Mapping, links, review and transfers             | `packages/resume-api/src/database/repositories/application-sync.ts` |
-| HTTP routes                                      | `packages/resume-api/src/api/connections.ts`                        |
+| Credential storage and tool authorization        | `packages/job-application-api/src/database/repositories/connections.ts`      |
+| Mapping, links, review and transfers             | `packages/job-application-api/src/database/repositories/application-sync.ts` |
+| HTTP routes                                      | `packages/job-application-api/src/api/connections.ts`                        |
 | Dashboard                                        | `packages/job-application-autofill/src/pages/connections`           |
 
 ## Data and access
@@ -30,7 +30,7 @@ From the repository root:
 ```sh
 npm ci
 npm run build:js
-npx vitest run tests/connectors tests/resume-api
+npx vitest run tests/connectors tests/job-application-api
 npx playwright test tests/editor/connections.spec.ts
 npm run checks
 ```

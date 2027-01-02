@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
+import { openStore } from "../../packages/job-application-api/src/database/store.ts";
+import { createApiHandler } from "../../packages/job-application-api/src/server/app.ts";
 
 it("rejects anonymous and other accounts before entering the owner's workspace", async () => {
   const store = openStore(":memory:");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { authorizeVnc } from "../../packages/resume-api/src/server/vnc-access.ts";
-import type { ApiRequest, ApiResponse } from "../../packages/resume-api/src/types/types.ts";
+import { authorizeVnc } from "../../packages/job-application-api/src/server/vnc-access.ts";
+import type { ApiRequest, ApiResponse } from "../../packages/job-application-api/src/types/types.ts";
 
 const origin = "https://dashboard.example";
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

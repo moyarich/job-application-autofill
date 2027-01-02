@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   parseUpdateWorkflow,
   buildUpdateArguments,
-} from "../../packages/resume-api/src/database/repositories/mcp-resolution.ts";
-import { classifyVerified } from "../../packages/resume-api/src/database/repositories/mcp-change-review.ts";
-import { baselineHash } from "../../packages/resume-api/src/database/repositories/mcp-links.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-resolution.ts";
+import { classifyVerified } from "../../packages/job-application-api/src/database/repositories/mcp-change-review.ts";
+import { baselineHash } from "../../packages/job-application-api/src/database/repositories/mcp-links.ts";
 describe("MCP resolution", () => {
   const values = {
     company: "Example",

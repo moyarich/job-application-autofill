@@ -19,9 +19,9 @@ Declare each consumed package in the consumer's dependencies. Add explicit expor
 when a new shared API is needed; do not expose arbitrary internal paths with a wildcard.
 Repository tests may import internal files to exercise implementation details.
 
-`@moyarich/resume-api` also builds into `dist/` with Vite, preserving its module
+`@moyarich/job-application-api` also builds into `dist/` with Vite, preserving its module
 layout and copying SQL tables alongside the compiled database code. Start it with
-`npm run start --workspace packages/resume-api`.
+`npm run start --workspace packages/job-application-api`.
 
 Run `npm run build:js` at the repository root to build all JavaScript packages in
 dependency order. `npm run build` additionally builds the Python runtime and playground.
@@ -43,7 +43,7 @@ and OCR. It is not an npm workspace and does not serve HTTP. Its public interfac
 are `from resume_ocr import extract_pdf`, `python -m resume_ocr`, and `resume-ocr`.
 Node.js invokes the installed module through `PYTHON_EXECUTABLE` or an available
 Python interpreter. It does not inspect a source directory or Poetry environment.
-`resume-api/requirements.txt` pins the installed package version. Docker builds a
+`job-application-api/requirements.txt` pins the installed package version. Docker builds a
 wheel, installs it without an editable link, and omits its source project from
 the API runtime image. Node.js extraction, profile parsing, and the `extract-resume`
 CLI remain in `@moyarich/resume`.

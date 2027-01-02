@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Browser } from "playwright";
 import { readFileSync } from "node:fs";
 import { renderResumePdf } from "../../packages/resume/src/create-resume/create-pdf.ts";
-import { decodePdfAttachment } from "../../packages/resume-api/src/services/attachment.ts";
+import { decodePdfAttachment } from "../../packages/job-application-api/src/services/attachment.ts";
 import { validateResume } from "../../packages/resume/src/resume-schema/validate.ts";
 
 const example = JSON.parse(

@@ -18,7 +18,7 @@
     "packages/resume/src/**/*.ts",
     "packages/connectors/src/**/*.ts",
     "packages/job-boards/**/*.ts",
-    "packages/resume-api/**/*.ts",
+    "packages/job-application-api/**/*.ts",
     "docker/**/*.ts",
     "scripts/**/*.ts",
     "packages/job-application-autofill/src/**/*.d.ts"

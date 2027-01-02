@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { openStore } from "../fixtures/store.ts";
 import { fixtureApi } from "../fixtures/store.ts";
-import { ApiRequest } from "../../packages/resume-api/src/types/types.ts";
+import { ApiRequest } from "../../packages/job-application-api/src/types/types.ts";
 
 function request(path: string, method = "GET", body?: unknown): ApiRequest {
   return {

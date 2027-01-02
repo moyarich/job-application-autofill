@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   planMcpSync,
   MCP_SYNC_LIMIT,
-} from "../../packages/resume-api/src/database/repositories/mcp-sync.ts";
-import type { McpChangeState } from "../../packages/resume-api/src/database/repositories/mcp-change-review.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-sync.ts";
+import type { McpChangeState } from "../../packages/job-application-api/src/database/repositories/mcp-change-review.ts";
 
 function change(
   state: McpChangeState,

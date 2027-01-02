@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
+import { openStore } from "../../packages/job-application-api/src/database/store.ts";
 
 const directories: string[] = [];
 afterEach(() => {

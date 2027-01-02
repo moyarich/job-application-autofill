@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   classifyImported,
   mappedValues,
-} from "../../packages/resume-api/src/database/repositories/mcp-change-review.ts";
-import { parseImportWorkflow } from "../../packages/resume-api/src/database/repositories/mcp-import.ts";
-import { baselineHash } from "../../packages/resume-api/src/database/repositories/mcp-links.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-change-review.ts";
+import { parseImportWorkflow } from "../../packages/job-application-api/src/database/repositories/mcp-import.ts";
+import { baselineHash } from "../../packages/job-application-api/src/database/repositories/mcp-links.ts";
 describe("MCP imported record change review", () => {
   const workflow = parseImportWorkflow({
     tool: "list",

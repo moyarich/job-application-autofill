@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sanitizeChatText, validateChatMessages, completeChat, ChatValidationError } from "../../packages/resume-api/src/services/chat.ts";
-import { extractWithLlm } from "../../packages/resume-api/src/services/llm.ts";
-import { handleChat } from "../../packages/resume-api/src/api/chat.ts";
-import type { RouteContext } from "../../packages/resume-api/src/types/types.ts";
+import { sanitizeChatText, validateChatMessages, completeChat, ChatValidationError } from "../../packages/job-application-api/src/services/chat.ts";
+import { extractWithLlm } from "../../packages/job-application-api/src/services/llm.ts";
+import { handleChat } from "../../packages/job-application-api/src/api/chat.ts";
+import type { RouteContext } from "../../packages/job-application-api/src/types/types.ts";
 
 // Chat routes do not access the store, but the router always supplies it.
 const unusedStore = {} as RouteContext["store"];

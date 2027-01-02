@@ -5,7 +5,7 @@ import {
   DEFAULT_PROFILE_ID,
   openStore,
 } from "../fixtures/store.ts";
-import { ApiRequest } from "../../packages/resume-api/src/types/types.ts";
+import { ApiRequest } from "../../packages/job-application-api/src/types/types.ts";
 
 const profile = JSON.parse(
   readFileSync(
