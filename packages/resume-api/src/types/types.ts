@@ -7,17 +7,18 @@ export interface ApiRequest {
   readJson(): Promise<unknown>;
 }
 export interface ApiResponse {
+  cookie?: string;
+  setCookie?: string;
   status: number;
   body: unknown;
   contentType?: string;
-  setCookie?: string;
 }
 export interface RouteContext {
   req: ApiRequest;
   url: URL;
   store: Store;
-  accountId?: string;
   profileId: string;
+  accountId?: string;
   resumeIdHeader?: string;
 }
 export type RouteHandler = (

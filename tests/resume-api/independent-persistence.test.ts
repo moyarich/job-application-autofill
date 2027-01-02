@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
+import { fixtureApi } from "../fixtures/store.ts";
 import {
   DEFAULT_PROFILE_ID,
   openStore,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 import { ApiRequest } from "../../packages/resume-api/src/types/types.ts";
 
 const profile = JSON.parse(
@@ -37,7 +37,7 @@ describe("independent persistence endpoints", () => {
   it("saves resume, jobs and contacts separately without overwriting another domain", async () => {
     const store = openStore(":memory:");
     try {
-      const api = createApiHandler(store, { origin: "http://localhost" });
+      const api = fixtureApi(store, { origin: "http://localhost" });
       const version = store.createResume(DEFAULT_PROFILE_ID, "Test resume");
       const contentPath = "/api/resumes/" + version.id + "/content";
 
@@ -146,7 +146,7 @@ describe("independent persistence endpoints", () => {
   it("changing one application status leaves resume and other jobs intact", async () => {
     const store = openStore(":memory:");
     try {
-      const api = createApiHandler(store, { origin: "http://localhost" });
+      const api = fixtureApi(store, { origin: "http://localhost" });
       const resumeId = store.createResume(DEFAULT_PROFILE_ID, "Test resume").id;
       store.saveResumeContent(
         { revision: 0, profile, contactId: null },
@@ -188,7 +188,7 @@ describe("independent persistence endpoints", () => {
   it("upserts and deletes individual jobs without touching other records", async () => {
     const store = openStore(":memory:");
     try {
-      const api = createApiHandler(store, { origin: "http://localhost" });
+      const api = fixtureApi(store, { origin: "http://localhost" });
       const second = { ...job, id: "214b88fe-4b66-4abe-917a-45c95d07ac01" };
       expect(
         (await api(request("/api/jobs", "PUT", { revision: 0, job }))).status,

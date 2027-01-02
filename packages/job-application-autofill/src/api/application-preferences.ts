@@ -1,3 +1,4 @@
+import {workspaceFetch} from "../auth/client";
 import type { RJSFSchema } from "@rjsf/utils";
 
 export type BoardPreferenceSchema = {
@@ -32,7 +33,7 @@ export async function preferenceRequest<T>(
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch("/api/" + path, {
+  const response = await workspaceFetch("/api/" + path, {
     method,
     headers: {
       "X-Moya-Client": "dashboard",

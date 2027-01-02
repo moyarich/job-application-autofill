@@ -11,14 +11,14 @@ npm ci
 npm run dev
 ```
 
-Open the [dashboard](http://localhost:5173). Import a résumé, add a job URL, select the résumé and click **Apply**. Review the filled form on the employer’s website.
+Open the [dashboard](http://localhost:5173) and create an account. Import a résumé, add a job URL, select the résumé and click **Apply**. Review the filled form on the employer’s website.
 
-Press Ctrl+C to stop. Docker stores résumés and applications in `./sqlite-data/`. Keep this folder private and back it up. The dashboard has no sign-in, so keep it on localhost.
+Press Ctrl+C to stop. Docker stores résumés and applications in `./sqlite-data/`. Keep this folder private and back it up. Each account has one profile. [Schema 22 starts with a new database](docs/local-setup.md#accounts-and-storage).
 
 ## Guides
 
 - [Résumés and applications](docs/applications.md)
 - [Workday sign-in and Vaultwarden](docs/workday.md)
 - [Airtable sync](docs/airtable.md)
-- [Local setup, backups and migration](docs/local-setup.md)
+- [Local setup, accounts and backups](docs/local-setup.md)
 - [Development and tests](docs/development.md)

@@ -1,11 +1,11 @@
-import { DEFAULT_PROFILE_ID } from "./client";
+import {workspaceFetch} from "../auth/client";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 export async function sendChatMessage(messages: ChatMessage[], profileId: string, signal?: AbortSignal): Promise<string> {
-  const response = await fetch("/api/llm/chat", {
+  const response = await workspaceFetch("/api/llm/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Moya-Client": "dashboard", "X-Profile-Id": profileId || DEFAULT_PROFILE_ID },
+    headers: { "Content-Type": "application/json", "X-Moya-Client": "dashboard", "X-Profile-Id": profileId },
     body: JSON.stringify({ messages }),
     cache: "no-store",
     signal,

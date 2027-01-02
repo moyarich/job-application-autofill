@@ -76,3 +76,6 @@ data/
 *.doc
 
 testing-gliner
+
+# Local encryption key
+/.secrets/

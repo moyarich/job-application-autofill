@@ -6,9 +6,9 @@ import { join } from "node:path";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 
-test("upgrades legacy review status without losing linked application data", () => {
+test("rejects obsolete application statuses without changing linked answers", () => {
   const dir = mkdtempSync(join(tmpdir(), "moya-status-upgrade-"));
   const path = join(dir, "test.sqlite");
   const job = {
@@ -28,28 +28,16 @@ test("upgrades legacy review status without losing linked application data", () 
     });
     initial.close();
 
-    // Represent a pre-migration v18 database containing an existing legacy row.
-    const legacy = new DatabaseSync(path);
-    legacy.exec(`
-      DROP TRIGGER IF EXISTS applications_valid_status_insert;
-      DROP TRIGGER IF EXISTS applications_valid_status_update;
-      PRAGMA ignore_check_constraints = ON;
-      UPDATE applications SET status='ready_for_review';
-      PRAGMA ignore_check_constraints = OFF;
-      PRAGMA user_version = 18;
-    `);
-    legacy.close();
-
     const upgraded = openStore(path);
     const { jobs, revisions } = upgraded.getJobList(DEFAULT_PROFILE_ID);
-    expect(jobs[0]).toMatchObject({ ...job, status: "in_progress" });
-    expect(revisions[job.id]).toBe(2);
+    expect(jobs[0]).toMatchObject({ ...job, status: "saved" });
+    expect(revisions[job.id]).toBe(1);
     expect(upgraded.listApplicationAnswers(DEFAULT_PROFILE_ID, job.id)).toEqual({
       "Verified question": "Verified response",
     });
     expect(() =>
       upgraded.updateJobRecord({
-        revision: 2,
+        revision: 1,
         job: { ...job, status: "ready_for_review" },
       }),
     ).toThrow(/status/i);

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 
 const sample = JSON.parse(
   readFileSync(

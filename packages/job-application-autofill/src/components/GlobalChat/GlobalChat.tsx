@@ -1,13 +1,11 @@
+import { useAccount } from "../../auth/AccountGate";
 import { useEffect, useRef, useState } from "react";
 import { Bot, MessageCircle, Send, Square, Trash2, X } from "lucide-react";
-import { useLocation } from "react-router";
 import type { FormEvent } from "react";
-import { ACTIVE_PROFILE_STORAGE_KEY, DEFAULT_PROFILE_ID } from "../../api/client";
 import { sendChatMessage, type ChatMessage } from "../../api/chat";
 import "./GlobalChat.css";
 
 export function GlobalChat() {
-  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [threads, setThreads] = useState<Record<string, ChatMessage[]>>({});
@@ -15,7 +13,7 @@ export function GlobalChat() {
   const inFlight = useRef(false);
   const [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null);
-  const profileId = new URLSearchParams(location.search).get("profile") || window.localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY) || DEFAULT_PROFILE_ID;
+  const profileId = useAccount()!.profileId;
   const messages = threads[profileId] ?? [];
   const threadRef = useRef<HTMLDivElement>(null);
 

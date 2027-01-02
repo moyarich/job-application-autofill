@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import {
   openStore,
   DEFAULT_PROFILE_ID,
-} from "../../packages/resume-api/src/database/store.ts";
+} from "../fixtures/store.ts";
 import { readFileSync } from "node:fs";
 
 test("saved middle and preferred names persist and remain attached to the selected contact", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
+import { openStore } from "../fixtures/store.ts";
+import { fixtureApi } from "../fixtures/store.ts";
 import { ApiRequest } from "../../packages/resume-api/src/types/types.ts";
 
 function request(path: string, method = "GET", body?: unknown): ApiRequest {
@@ -16,7 +16,7 @@ describe("transport-neutral resume API", () => {
   it("serves the same profiles endpoint without a node:http request", async () => {
     const store = openStore(":memory:");
     try {
-      const handler = createApiHandler(store, {
+      const handler = fixtureApi(store, {
         origin: "http://localhost:5173",
       });
       expect(await handler(request("/api/health"))).toEqual({
@@ -27,12 +27,12 @@ describe("transport-neutral resume API", () => {
       const created = await handler(
         request("/api/profiles", "POST", { name: "Example" }),
       );
-      expect(created.status).toBe(201);
+      expect(created.status).toBe(404);
       const profiles = await handler(request("/api/profiles"));
       expect(profiles.status).toBe(200);
       expect(
         (profiles.body as { profiles: { name: string }[] }).profiles.some(
-          (p) => p.name === "Example",
+          (p) => p.name === "Default profile",
         ),
       ).toBe(true);
     } finally {
@@ -43,7 +43,7 @@ describe("transport-neutral resume API", () => {
   it("rejects requests from untrusted clients independent of the server framework", async () => {
     const store = openStore(":memory:");
     try {
-      const handler = createApiHandler(store, {
+      const handler = fixtureApi(store, {
         origin: "http://localhost:5173",
       });
       const req = request("/api/profiles");
@@ -64,7 +64,7 @@ describe("transport-neutral resume API", () => {
     const original = process.env.WEB_VNC_PASSWORD;
     process.env.WEB_VNC_PASSWORD = "private-vnc-secret";
     try {
-      const handler = createApiHandler(store, {
+      const handler = fixtureApi(store, {
         origin: "http://localhost:5173",
       });
       const response = await handler(request("/api/viewer/config"));
@@ -82,7 +82,7 @@ describe("transport-neutral resume API", () => {
     const pii = "private-person@example.test / 555-0101";
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const handler = createApiHandler(store, {
+      const handler = fixtureApi(store, {
         origin: "http://localhost:5173",
       });
       vi.spyOn(store, "listResumes").mockImplementation(() => {

@@ -1,13 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { openStore, DEFAULT_PROFILE_ID } from "../../packages/resume-api/src/database/store.ts";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
+import { openStore, DEFAULT_PROFILE_ID } from "../fixtures/store.ts";
+import { fixtureApi } from "../fixtures/store.ts";
 
 test("Workday editor exposes reusable answers without an employer", async ({
   page,
   baseURL,
 }) => {
   const store = openStore(":memory:");
-  const handler = createApiHandler(store, { origin: baseURL! });
+  const handler = fixtureApi(store, { origin: baseURL! });
   await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
     const request = route.request();
     const response = await handler({
