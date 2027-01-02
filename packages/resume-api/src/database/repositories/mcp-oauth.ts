@@ -33,7 +33,7 @@ function https(value: unknown): string {
 }
 
 function configurations(): Config[] {
-  const raw: unknown = JSON.parse(process.env.MOYA_MCP_OAUTH_CONFIG ?? "[]");
+  const raw: unknown = JSON.parse(process.env.JAA_MCP_OAUTH_CONFIG ?? "[]");
   if (!Array.isArray(raw) || raw.length > 30)
     throw new Error("Invalid OAuth configuration.");
   return raw.map((item) => {

@@ -58,7 +58,7 @@ export function initializeDatabase(db: DatabaseSync): void {
       .get()
   )
     throw new Error(
-      "Expected a fresh SQLite database or schema 22. Point MOYA_DB_PATH to a new file.",
+      "Expected a fresh SQLite database or schema 22. Point JAA_DB_PATH to a new file.",
     );
   db.exec("BEGIN IMMEDIATE");
   try {

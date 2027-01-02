@@ -589,7 +589,7 @@ export async function prepareApplication({
     id = randomUUID();
     directory = await mkdtemp(join(tmpdir(), "moya-apply-"));
     if (launchBrowser) browser = await launchBrowser();
-    else if (process.env.MOYA_PRIVATE_DISPLAY === "true") {
+    else if (process.env.JAA_PRIVATE_DISPLAY === "true") {
       display = await openSessionDisplay();
       browser = await chromium.launch({
         headless: false,

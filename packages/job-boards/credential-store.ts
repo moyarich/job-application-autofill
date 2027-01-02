@@ -99,11 +99,13 @@ export function validateVaultConnection(input: unknown): VaultConnectionConfig {
   let parsed: URL;
   try { parsed = new URL(serverUrl); }
   catch { throw new VaultError("Invalid vault server URL."); }
+  // Upgrade saved connections to the bundled service before sending credentials.
+  if (parsed.href === "http://vaultwarden/") parsed = new URL("https://vaultwarden:80");
   if (
-    (parsed.protocol !== "https:" && parsed.href !== "http://vaultwarden/") ||
+    parsed.protocol !== "https:" ||
     !parsed.hostname || parsed.username || parsed.password ||
     parsed.search || parsed.hash || parsed.pathname !== "/"
-  ) throw new VaultError("Use the internal http://vaultwarden service or an HTTPS Vaultwarden URL.");
+  ) throw new VaultError("Use an HTTPS Vaultwarden URL.");
   return {
     serverUrl: parsed.origin,
     clientId, clientSecret, masterPassword, autoUnlock,

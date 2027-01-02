@@ -94,7 +94,7 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:5173/api/health | grep -q '"ok":true'
           curl --fail --silent --show-error http://127.0.0.1:5173/vnc/core/rfb.js -o /tmp/moya-rfb.js
           grep -q RFB /tmp/moya-rfb.js
-          curl --fail --silent --show-error http://127.0.0.1:4177/api/health | grep -q '"ok":true'
+          curl --fail --silent --show-error http://127.0.0.1:5174/api/health | grep -q '"ok":true'
           # The removed shared desktop must not be reachable.
           ! curl --max-time 2 --silent --fail http://127.0.0.1:5173/vnc/vnc.html >/dev/null
           # The raw VNC port is private to the API container.

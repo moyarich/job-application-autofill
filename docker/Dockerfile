@@ -65,15 +65,20 @@ CMD ["node", "packages/resume-api/dist/index.js"]
 # Optional local inference service; model weights are loaded only on request.
 FROM python-base AS llm
 WORKDIR /app/packages/resume-llm
-RUN python -m pip install --no-cache-dir "poetry==2.2.1" \
-    && python -m venv /opt/resume-llm
-ENV VIRTUAL_ENV=/opt/resume-llm \
-    PATH="/opt/resume-llm/bin:$PATH" \
-    POETRY_VIRTUALENVS_CREATE=false \
-    HF_HOME=/models/huggingface \
-    PYTHONUNBUFFERED=1
-COPY packages/resume-llm/pyproject.toml packages/resume-llm/poetry.lock packages/resume-llm/README.md ./
-RUN /usr/local/bin/poetry install --only main --no-root --no-interaction
+ENV HF_HOME=/models/huggingface PYTHONUNBUFFERED=1
+COPY packages/resume-llm/pyproject.toml packages/resume-llm/poetry.lock ./
+# The bundled service runs on CPU. Avoid pulling the Linux CUDA runtime.
+RUN python - <<'PYTHON'
+import subprocess, sys, tomllib
+from pathlib import Path
+packages = tomllib.loads(Path("poetry.lock").read_text())["package"]
+deps = tomllib.loads(Path("pyproject.toml").read_text())["project"]["dependencies"]
+torch = next(dep for dep in deps if dep.startswith("torch=="))
+pip = [sys.executable, "-m", "pip", "install", "--no-cache-dir"]
+subprocess.check_call([*pip, "--no-deps", "--index-url", "https://download.pytorch.org/whl/cpu", torch + "+cpu"])
+Path("/tmp/constraints.txt").write_text("\n".join(f"{p['name']}=={p['version']}" for p in packages))
+subprocess.check_call([*pip, "-c", "/tmp/constraints.txt", *deps])
+PYTHON
 COPY packages/resume-llm/resume_llm ./resume_llm
 COPY packages/resume/src/resume-schema /app/schema
 EXPOSE 4178

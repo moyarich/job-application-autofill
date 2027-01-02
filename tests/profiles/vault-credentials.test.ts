@@ -32,7 +32,7 @@ const identity = {
 const account = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const otherAccount = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const connection = {
-  serverUrl: "http://vaultwarden",
+  serverUrl: "https://vaultwarden:80",
   clientId: "fixture-bw_client_id",
   clientSecret: "fixture-bw_client_secret",
   masterPassword: "fixture-master-password",
@@ -74,7 +74,7 @@ beforeEach(() => {
         child.stdout.write(
           JSON.stringify({
             status: locked ? "locked" : "unlocked",
-            serverUrl: "http://vaultwarden",
+            serverUrl: "https://vaultwarden:80",
           }),
         );
       if (command === "list") child.stdout.write(JSON.stringify(items));
@@ -158,8 +158,8 @@ it("does not replace existing employer credentials", async () => {
 it("requires explicit reconnection after a temporary vault session is cleared", async () => {
   configureVaultConnectionResolver(() => null);
   vi.stubEnv("EMPLOYER_CREDENTIAL_STORE", "bitwarden");
-  vi.stubEnv("MOYA_VAULT_AUTO", "false");
-  vi.stubEnv("MOYA_VAULT_SERVER", "http://vaultwarden");
+  vi.stubEnv("JAA_VAULT_AUTO", "false");
+  vi.stubEnv("JAA_VAULT_SERVER", "https://vaultwarden:80");
 
   expect(vaultMode(account)).toBe("disabled");
   await expect(checkVault(account)).rejects.toThrow(/vault/i);

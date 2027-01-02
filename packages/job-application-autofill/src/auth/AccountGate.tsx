@@ -192,8 +192,10 @@ export function AccountGate({ children }: { children: ReactNode }) {
       finish(false);
       setUser(null);
     }
+    let retry: number | undefined;
     async function sync(active = false) {
       if (checking) return;
+      window.clearTimeout(retry);
       checking = true;
       const previous = current;
       try {
@@ -213,6 +215,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
         if (live && (!current || current.expires <= Date.now())) {
           expire();
           setOffline(true);
+          retry = window.setTimeout(() => void sync(), 3000);
         }
       } finally {
         checking = false;
@@ -242,6 +245,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     window.addEventListener("moya-expired", expire);
     return () => {
       live = false;
+      window.clearTimeout(retry);
       clearInterval(timer);
       events.forEach((name) => window.removeEventListener(name, activity));
       window.removeEventListener("storage", storage);
@@ -255,7 +259,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     return (
       <div className="account-screen">
         <button className="secondary" onClick={() => location.reload()}>
-          API unavailable. Retry
+          Reconnecting to API… Retry now
         </button>
       </div>
     );

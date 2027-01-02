@@ -18,13 +18,13 @@ it("encrypts each account's automatic vault login and removes its secrets indepe
   directories.push(directory);
   const keyFile = join(directory, "encryption_key");
   writeFileSync(keyFile, randomBytes(32).toString("base64") + "\n", { mode: 0o600 });
-  vi.stubEnv("MOYA_ENCRYPTION_KEY_FILE", keyFile);
+  vi.stubEnv("JAA_ENCRYPTION_KEY_FILE", keyFile);
   const dbFile = join(directory, "workspace.sqlite");
   const store = openStore(dbFile);
   const a = store.registerUser("alpha", "fixture-hash-a");
   const b = store.registerUser("beta", "fixture-hash-b");
   const details = {
-    serverUrl: "http://vaultwarden",
+    serverUrl: "https://vaultwarden:80",
     clientId: "private-client-id",
     clientSecret: "private-client-secret",
     masterPassword: "private-master-password",
@@ -32,7 +32,7 @@ it("encrypts each account's automatic vault login and removes its secrets indepe
   };
   try {
     expect(store.saveVaultConnection(a, details)).toEqual({
-      serverUrl: "http://vaultwarden", autoUnlock: true,
+      serverUrl: "https://vaultwarden:80", autoUnlock: true,
     });
     const sql = new DatabaseSync(dbFile);
     try {
@@ -44,10 +44,18 @@ it("encrypts each account's automatic vault login and removes its secrets indepe
       expect(row.nonce).toBeTruthy();
       expect(row.tag).toBeTruthy();
     } finally { sql.close(); }
+    // Simulate a connection saved before the bundled service required TLS.
+    const legacy = new DatabaseSync(dbFile);
+    try {
+      legacy.exec("UPDATE vault_connections SET server_url = 'http://vaultwarden'");
+    } finally {
+      legacy.close();
+    }
+    expect(store.getVaultConnection(a)?.serverUrl).toBe(details.serverUrl);
     expect(store.getVaultCredentials(a)).toEqual(details);
     expect(store.getVaultCredentials(b)).toBeNull();
     expect(store.saveVaultConnection(b, { ...details, autoUnlock: false })).toEqual({
-      serverUrl: "http://vaultwarden", autoUnlock: false,
+      serverUrl: "https://vaultwarden:80", autoUnlock: false,
     });
     expect(store.getVaultCredentials(b)).toBeNull();
     store.deleteVaultConnection(a);
@@ -63,12 +71,12 @@ it("rejects a missing or replaced installation key instead of silently re-encryp
   directories.push(directory);
   const keyFile = join(directory, "encryption_key");
   writeFileSync(keyFile, randomBytes(32).toString("base64") + "\n");
-  vi.stubEnv("MOYA_ENCRYPTION_KEY_FILE", keyFile);
+  vi.stubEnv("JAA_ENCRYPTION_KEY_FILE", keyFile);
   const store = openStore(join(directory, "db.sqlite"));
   try {
     const id = store.registerUser("candidate", "hash");
     store.saveVaultConnection(id, {
-      serverUrl: "http://vaultwarden",
+      serverUrl: "https://vaultwarden:80",
       clientId: "id", clientSecret: "secret", masterPassword: "master",
       autoUnlock: true,
     });

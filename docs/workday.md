@@ -2,13 +2,13 @@
 
 Vaultwarden is optional and runs as one Docker service supporting multiple private user accounts.
 
-Start the service with `npm run vaultwarden:start` and open http://localhost:8222. Registration is disabled by default. Temporarily set `VAULTWARDEN_SIGNUPS_ALLOWED=true` in .env and recreate the Vaultwarden container to register your accounts, then disable registration and recreate it again.
+Start the service with `npm run vaultwarden:start` and open https://localhost:5176. Registration is disabled by default. Temporarily set `VAULTWARDEN_SIGNUPS_ALLOWED=true` in .env and recreate the Vaultwarden container to register your accounts, then disable registration and recreate it again.
 
 ## Connect a personal vault
 
 1. Sign in to Job Application Autofill using your application account.
 2. In your Vaultwarden account, obtain **Settings → Security → Keys → Personal API Key** (client ID and client secret). Keep the master password private.
-3. Open **Connections → Vaultwarden** in Job Application Autofill. The local server URL is `http://vaultwarden` (inside the Docker network); external vaults must use HTTPS.
+3. Open **Connections → Vaultwarden** in Job Application Autofill. The local server URL is `https://vaultwarden:80` (inside the Docker network); external vaults must use HTTPS.
 4. Supply your client ID, client secret and Vaultwarden master password. Choose whether to **Remember for automatic unlock**.
 5. Select **Connect and verify**. The API checks your vault before saving connection settings. No key or password is returned to the browser.
 

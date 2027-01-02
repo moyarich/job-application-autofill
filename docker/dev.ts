@@ -10,10 +10,11 @@ import {
   mkdirSync,
 } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DEFAULT_PORTS = "MOYA_WEB_PORT=5173\n";
+const DEFAULT_PORTS = "JAA_WEB_PORT=5173\n";
 export function makePassword(bytes: Buffer = randomBytes(6)) {
   // VNC's classic password scheme only considers the first eight bytes.
   return bytes.toString("base64url").slice(0, 8);
@@ -153,6 +154,14 @@ export function parseDevArgs(args: string[]) {
   return { rebuild, port };
 }
 
+export function devProfiles(env: NodeJS.ProcessEnv) {
+  const profiles = new Set((env.COMPOSE_PROFILES || "").split(",").map((s) => s.trim()).filter(Boolean));
+  const local = (env.RESUME_LLM_PROVIDER || "local") === "local";
+  if (local && (!env.RESUME_LLM_URL || /^http:\/\/llm:4178\/?$/.test(env.RESUME_LLM_URL)))
+    profiles.add("llm");
+  return [...profiles].join(",");
+}
+
 export function main() {
   try {
     const { rebuild, port } = parseDevArgs(process.argv.slice(2));
@@ -166,7 +175,10 @@ export function main() {
     setupEncryptionKey(root);
     const { generated } = setupEnv();
     const composeEnv = credentialEnvironment();
-    if (port !== undefined) composeEnv.MOYA_WEB_PORT = port;
+    const filename = resolve(root, ".env");
+    const local = existsSync(filename) ? parseEnv(readFileSync(filename, "utf8")) : {};
+    composeEnv.COMPOSE_PROFILES = devProfiles({ ...local, ...composeEnv });
+    if (port !== undefined) composeEnv.JAA_WEB_PORT = port;
     if (generated) {
       console.log("Created .env with a random viewer password (private file).");
     }
@@ -174,7 +186,7 @@ export function main() {
       "Starting job-application-autofill: React, API, SQLite, Chromium and noVNC via Docker Compose.",
     );
     console.log(
-      "Dashboard: http://localhost:" + (composeEnv.MOYA_WEB_PORT || "5173"),
+      "Dashboard: http://localhost:" + (composeEnv.JAA_WEB_PORT || local.JAA_WEB_PORT || "5173"),
     );
     console.log("Browser viewer: open an application in the dashboard.");
     const compose = [
@@ -184,62 +196,37 @@ export function main() {
       "-f",
       "docker-compose.dev.yml",
     ];
-    // Docker Compose tries to pull a locally named image before building it
-    // when a service has both image: and build:. Resolve the configured images
-    // and build missing ones locally instead of contacting a registry.
-    const listed = spawnSync("docker", [...compose, "config", "--images"], {
-      cwd: root,
-      encoding: "utf8",
-      stdio: "pipe",
-      env: composeEnv,
+    // Build local targets without asking Docker Hub for application images.
+    const options = { cwd: root, env: composeEnv };
+    const config = spawnSync("docker", [...compose, "config", "--format", "json"], {
+      ...options, encoding: "utf8",
     });
-    if (listed.error || listed.status !== 0) {
-      throw new Error(
-        "Could not inspect Docker Compose images: " +
-          (listed.stderr || listed.error?.message || "unknown error").trim(),
-      );
-    }
-    const images = [
-      ...new Set(
-        listed.stdout
-          .split(/\r?\n/)
-          .map((name) => name.trim())
-          .filter(Boolean),
-      ),
-    ];
-    if (!images.length)
-      throw new Error("Docker Compose did not define any service images.");
-    const missing = images.filter((name) => {
-      const inspected = spawnSync("docker", ["image", "inspect", name], {
-        cwd: root,
+    if (config.status !== 0)
+      throw new Error(config.stderr || "Could not read Docker Compose configuration.");
+    const services: Record<string, { image: string; build?: unknown }> =
+      JSON.parse(config.stdout).services;
+    const targets: string[] = [];
+    for (const [name, service] of Object.entries(services)) {
+      const missing = spawnSync("docker", ["image", "inspect", service.image], {
         stdio: "ignore",
-      });
-      return inspected.error || inspected.status !== 0;
-    });
-    if (rebuild || missing.length) {
-      console.log(
-        rebuild
-          ? "Rebuilding local Docker images and refreshing dependency volumes."
-          : "Building missing local Docker images: " + missing.join(", "),
-      );
-      const built = spawnSync("docker", [...compose, "build"], {
-        cwd: root,
-        stdio: "inherit",
-        env: composeEnv,
-      });
-      if (built.error || built.status !== 0) {
-        throw new Error(
-          "Docker image build failed. Check the build output above.",
-        );
+      }).status !== 0;
+      if (service.build) {
+        if (rebuild || missing) targets.push(name);
+      } else if (missing) {
+        const pulled = spawnSync("docker", [...compose, "pull", name], {
+          ...options, stdio: "inherit",
+        });
+        if (pulled.status !== 0) throw new Error("Could not pull " + name);
       }
     }
-    // Never pull application image names from Docker Hub. Base images are still
-    // downloaded by 'docker compose build' when genuinely needed.
+    if (targets.length) {
+      const built = spawnSync("docker", [...compose, "build", ...targets], {
+        ...options, stdio: "inherit",
+      });
+      if (built.status !== 0) throw new Error("Could not build " + targets.join(", "));
+    }
     const composeArgs = [
-      ...compose,
-      "up",
-      "--pull",
-      "never",
+      ...compose, "up", "--pull", "never",
       ...(rebuild ? ["--renew-anon-volumes"] : []),
     ];
     const child = spawn("docker", composeArgs, {

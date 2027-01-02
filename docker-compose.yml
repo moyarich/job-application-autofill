@@ -13,10 +13,10 @@ services:
       NODE_ENV: "${NODE_ENV:-development}"
       AUTOFILL_PORT: "4177"
       AUTOFILL_HOST: "0.0.0.0"
-      AUTOFILL_ORIGIN: "http://localhost:${MOYA_WEB_PORT:-5173}"
+      AUTOFILL_ORIGIN: "http://localhost:${JAA_WEB_PORT:-5173}"
       HEADLESS: "false"
       DISPLAY: ":99"
-      BROWSER_REVIEW_URL: "http://localhost:${MOYA_WEB_PORT:-5173}/application-viewer"
+      BROWSER_REVIEW_URL: "http://localhost:${JAA_WEB_PORT:-5173}/application-viewer"
       WEB_VNC_PASSWORD: "${WEB_VNC_PASSWORD:?Set WEB_VNC_PASSWORD in .env before starting Docker Compose}"
       RESUME_LLM_URL: "${RESUME_LLM_URL:-}"
       RESUME_LLM_PROVIDER: "${RESUME_LLM_PROVIDER:-local}"
@@ -26,15 +26,15 @@ services:
       RESUME_LLM_ALLOW_REMOTE_EXTRACTION: "${RESUME_LLM_ALLOW_REMOTE_EXTRACTION:-0}"
       RESUME_LLM_COMPOSE: "1"
       CONTAINER_MODE: "true"
-      MOYA_MCP_OAUTH_CONFIG: "${MOYA_MCP_OAUTH_CONFIG:-[]}"
-      MOYA_MCP_ENDPOINTS: "${MOYA_MCP_ENDPOINTS:-}"
-      MOYA_CONNECTOR_KEY: "${MOYA_CONNECTOR_KEY:-}"
-      MOYA_ENCRYPTION_KEY_FILE: /run/secrets/encryption_key
-      MOYA_DB_PATH: /app/data/workspace-v22.sqlite
+      JAA_MCP_OAUTH_CONFIG: "${JAA_MCP_OAUTH_CONFIG:-[]}"
+      JAA_MCP_ENDPOINTS: "${JAA_MCP_ENDPOINTS:-}"
+      JAA_CONNECTOR_KEY: "${JAA_CONNECTOR_KEY:-}"
+      JAA_ENCRYPTION_KEY_FILE: /run/secrets/encryption_key
+      JAA_DB_PATH: /app/data/workspace-v22.sqlite
     secrets:
       - encryption_key
     ports:
-      - "127.0.0.1:${MOYA_API_PORT:-4177}:4177"
+      - "127.0.0.1:${JAA_API_PORT:-5174}:4177"
     init: true
     shm_size: "1gb"
     healthcheck:
@@ -50,6 +50,7 @@ services:
       retries: 12
       start_period: 20s
     volumes:
+      - ./.secrets/tls/public:/run/vault-ca:ro
       - screenshots:/app/screenshots
       - ./sqlite-data:/app/data
 
@@ -66,7 +67,7 @@ services:
       VITE_API_PROXY_TARGET: http://api:4177
       VITE_VNC_PROXY_TARGET: http://api:6080
     ports:
-      - "127.0.0.1:${MOYA_WEB_PORT:-5173}:5173"
+      - "127.0.0.1:${JAA_WEB_PORT:-5173}:5173"
     depends_on:
       api:
         condition: service_healthy
@@ -79,7 +80,6 @@ services:
       dockerfile: docker/Dockerfile
       target: llm
     image: job-application-autofill-llm:local
-    pull_policy: build
     restart: unless-stopped
     init: true
     environment:
@@ -87,7 +87,7 @@ services:
       RESUME_LLM_OFFLINE: "${RESUME_LLM_OFFLINE:-0}"
       HF_HUB_DISABLE_TELEMETRY: "1"
     ports:
-      - "127.0.0.1:${MOYA_LLM_PORT:-4178}:4178"
+      - "127.0.0.1:${JAA_LLM_PORT:-5175}:4178"
     volumes:
       - llm-models:/models
 
@@ -96,12 +96,19 @@ services:
     profiles: ["vaultwarden"]
     restart: unless-stopped
     environment:
-      DOMAIN: "${VAULTWARDEN_URL:-http://localhost:8222}"
+      DOMAIN: "${VAULTWARDEN_URL:-https://localhost:5176}"
+      ROCKET_TLS: '{certs="/tls/server.pem",key="/tls/server-key.pem"}'
       SIGNUPS_ALLOWED: "${VAULTWARDEN_SIGNUPS_ALLOWED:-false}"
     ports:
-      - "127.0.0.1:${VAULTWARDEN_PORT:-8222}:80"
+      - "127.0.0.1:${VAULTWARDEN_PORT:-5176}:80"
     volumes:
       - vaultwarden-data:/data
+      - type: bind
+        source: ./.secrets/tls
+        target: /tls
+        read_only: true
+        bind:
+          create_host_path: false
 
   db-viewer:
     build:
@@ -110,11 +117,11 @@ services:
     image: job-application-autofill-db-viewer:local
     profiles: ["db-viewer"]
     ports:
-      - "127.0.0.1:${MOYA_DB_VIEWER_PORT:-8081}:8080"
+      - "127.0.0.1:${JAA_DB_VIEWER_PORT:-5177}:8080"
     volumes:
-      - ./sqlite-data:/data:${MOYA_DB_VIEWER_ACCESS:-ro}
+      - ./sqlite-data:/data:${JAA_DB_VIEWER_ACCESS:-ro}
     environment:
-      MOYA_DB_VIEWER_PASSWORD: "${MOYA_DB_VIEWER_PASSWORD:-}"
+      JAA_DB_VIEWER_PASSWORD: "${JAA_DB_VIEWER_PASSWORD:-}"
 
 
 volumes:

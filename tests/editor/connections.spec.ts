@@ -9,8 +9,8 @@ test("manages profile connections without exposing the saved token", async ({
   page,
   baseURL,
 }) => {
-  const previous = process.env.MOYA_CONNECTOR_KEY;
-  process.env.MOYA_CONNECTOR_KEY = "ab".repeat(32);
+  const previous = process.env.JAA_CONNECTOR_KEY;
+  process.env.JAA_CONNECTOR_KEY = "ab".repeat(32);
   const store = openStore(":memory:");
   try {
     const handler = fixtureApi(store, { origin: baseURL! });
@@ -61,7 +61,7 @@ test("manages profile connections without exposing the saved token", async ({
     expect(store.listConnections(DEFAULT_PROFILE_ID)).toEqual([]);
   } finally {
     store.close();
-    if (previous === undefined) delete process.env.MOYA_CONNECTOR_KEY;
-    else process.env.MOYA_CONNECTOR_KEY = previous;
+    if (previous === undefined) delete process.env.JAA_CONNECTOR_KEY;
+    else process.env.JAA_CONNECTOR_KEY = previous;
   }
 });

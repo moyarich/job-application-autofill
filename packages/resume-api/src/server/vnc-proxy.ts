@@ -32,7 +32,7 @@ export function attachPrivateVnc(
     socket.pause();
     const deadline = setTimeout(() => socket.destroy(), 5000);
     try {
-      if (process.env.MOYA_PRIVATE_VNC !== "true") {
+      if (process.env.JAA_PRIVATE_VNC !== "true") {
         socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
         return;
       }

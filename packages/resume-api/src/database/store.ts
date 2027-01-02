@@ -219,7 +219,7 @@ function validateJobs(raw: unknown): JobRecord[] {
   });
 }
 export function openStore(
-  filePath = process.env.MOYA_DB_PATH || "data/workspace-v22.sqlite",
+  filePath = process.env.JAA_DB_PATH || "data/workspace-v22.sqlite",
 ) {
   const db = openConnection(filePath);
   try { initializeDatabase(db); } catch(error) { db.close(); throw error; }
@@ -334,14 +334,17 @@ export function openStore(
      nonce=excluded.nonce,auth_tag=excluded.auth_tag,updated_at=excluded.updated_at`,
   );
   function encryptionKey(): Buffer {
-    const path = process.env.MOYA_ENCRYPTION_KEY_FILE || resolve(".secrets/encryption_key");
+    const path = process.env.JAA_ENCRYPTION_KEY_FILE || resolve(".secrets/encryption_key");
     const key = Buffer.from(readFileSync(path, "utf8").trim(), "base64");
     if (key.length !== 32) throw new Error("Invalid local encryption key.");
     return key;
   }
+  function vaultUrl(url: string) {
+    return url === "http://vaultwarden" ? "https://vaultwarden:80" : url;
+  }
   function getVaultConnection(profileId: string) {
     const row = selectVault.get(requireProfile(profileId)) as VaultRow | undefined;
-    return row ? { serverUrl: row.serverUrl, autoUnlock: Boolean(row.autoUnlock) } : null;
+    return row ? { serverUrl: vaultUrl(row.serverUrl), autoUnlock: Boolean(row.autoUnlock) } : null;
   }
   function getVaultCredentials(profileId: string): VaultSecrets | null {
     const row = selectVault.get(requireProfile(profileId)) as VaultRow | undefined;
@@ -356,7 +359,7 @@ export function openStore(
       decipher.final(),
     ]).toString("utf8");
     const secret = JSON.parse(json) as { clientId: string; clientSecret: string; masterPassword: string };
-    return { serverUrl: row.serverUrl, ...secret, autoUnlock: true };
+    return { serverUrl: vaultUrl(row.serverUrl), ...secret, autoUnlock: true };
   }
   function saveVaultConnection(profileId: string, config: VaultSecrets) {
     const owner = requireProfile(profileId);

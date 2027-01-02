@@ -67,7 +67,7 @@ export async function openSessionDisplay() {
     // The directory is private to the service UID; only the authenticated
     // application proxy should connect to this socket.
     const vncSocket = join(directory, "vnc.sock");
-    if (process.env.MOYA_PRIVATE_VNC === "true") {
+    if (process.env.JAA_PRIVATE_VNC === "true") {
       vnc = spawn("x11vnc", [
         "-display", display, "-auth", authority,
         "-rfbunixpath", vncSocket, "-rfbunixmode", "0600",

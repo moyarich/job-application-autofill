@@ -46,7 +46,7 @@ function canonicalEndpoint(value: unknown): string {
 export function approvedMcpEndpoints(): string[] {
   return [
     ...new Set(
-      (process.env.MOYA_MCP_ENDPOINTS ?? "")
+      (process.env.JAA_MCP_ENDPOINTS ?? "")
         .split(",")
         .map((value) => value.trim())
         .filter(Boolean)
@@ -100,9 +100,9 @@ function parseMcpConfig(value: Record<string, unknown>): McpConfig {
 }
 
 function key() {
-  const value = process.env.MOYA_CONNECTOR_KEY ?? "";
+  const value = process.env.JAA_CONNECTOR_KEY ?? "";
   if (!/^[a-f0-9]{64}$/i.test(value)) {
-    throw new Error("Configure MOYA_CONNECTOR_KEY before connecting.");
+    throw new Error("Configure JAA_CONNECTOR_KEY before connecting.");
   }
   return Buffer.from(value, "hex");
 }
