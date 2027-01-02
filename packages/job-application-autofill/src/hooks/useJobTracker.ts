@@ -43,10 +43,11 @@ export function useJobTracker(workspace: JobTrackerData): JobTracker {
   useEffect(() => {
     const url = newJob.url.trim();
     setJobDetails(null);
+    const previousAuto = autoFilled.current;
     setNewJob((current) => ({
       ...current,
-      company: current.company === autoFilled.current.company ? "" : current.company,
-      role: current.role === autoFilled.current.role ? "" : current.role,
+      company: current.company === previousAuto.company ? "" : current.company,
+      role: current.role === previousAuto.role ? "" : current.role,
     }));
     autoFilled.current = { company: "", role: "" };
     if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(url)) {
@@ -126,6 +127,7 @@ export function useJobTracker(workspace: JobTrackerData): JobTracker {
         jobs.some(
           (item) =>
             item.id === job.id ||
+            (!!job.url && item.url === job.url) ||
             (item.company === job.company &&
               item.role === job.role &&
               item.url === job.url),
