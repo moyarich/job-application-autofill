@@ -32,9 +32,9 @@ test("contact address fields use searchable cascading selectors with manual entr
   await page.getByRole("option", { name: "Chicago", exact: true }).click();
 
   await expect(country).toHaveValue("");
-  await expect(page.locator("#contact-country").locator("..")).toContainText("United States");
-  await expect(page.locator("#contact-state").locator("..")).toContainText("Illinois");
-  await expect(page.locator("#contact-city").locator("..")).toContainText("Chicago");
+  await expect(page.locator("#contact-country").locator("..").locator("..")).toContainText("United States");
+  await expect(page.locator("#contact-state").locator("..").locator("..")).toContainText("Illinois");
+  await expect(page.locator("#contact-city").locator("..").locator("..")).toContainText("Chicago");
 
   await page.getByLabel("Street address").fill("123 Main St");
   await page.getByLabel("Postal code").fill("60601");
