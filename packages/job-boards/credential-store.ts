@@ -266,10 +266,9 @@ export async function readEmployerCredentials(
   identity: EmployerAccountIdentity,
   accountId?: string,
 ): Promise<AccountCredentials | null> {
+  const key = credentialKey(profileId, identity, accountId);
   if (!vaultEnabled(accountId)) return null;
-  const item = await withVault(accountId!, (bw) =>
-    findItem(bw, credentialKey(profileId, identity, accountId)),
-  );
+  const item = await withVault(accountId!, (bw) => findItem(bw, key));
   if (!item) return null;
   if (item.type !== 1 || !item.login?.username || !item.login.password)
     throw new VaultError("Employer credential vault item is invalid.");
@@ -282,6 +281,7 @@ export async function workdayAccountAction(
   requested?: "signup" | "login",
   accountId?: string,
 ) {
+  credentialKey(profileId, identity, accountId);
   if (requested === "login") return "login";
   return (await readEmployerCredentials(profileId, identity, accountId)) ? "login" : "signup";
 }
