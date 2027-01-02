@@ -39,7 +39,7 @@ export function attachPrivateVnc(
       const req: ApiRequest = {
         method: request.method || "GET",
         url: new URL(request.url || "/", "http://localhost"),
-        headers: request.headers,
+        headers: { ...request.headers, "x-moya-client": "dashboard" },
         readJson: async () => ({}),
       };
       const access = await authorizeVnc(req, allowedOrigin, handler, resolveSocket);
