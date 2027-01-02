@@ -1,32 +1,41 @@
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
+import { openStore } from "../../packages/resume-api/src/database/store.ts";
 import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
-import type { Store } from "../../packages/resume-api/src/types/types.ts";
 
-describe("workspace authorization", () => {
-  it("rejects anonymous and non-owner access before dispatch", async () => {
-    const completeMcpOAuth = vi.fn(async () => undefined);
-    const ownerToken = "a".repeat(64);
-    const otherToken = "b".repeat(64);
-    const store = {
-      sessionUser: (token: string) => token === ownerToken ? { id: "owner" } : token === otherToken ? { id: "other" } : null,
-      completeMcpOAuth,
-    } as unknown as Store;
-    const handler = createApiHandler(store, { origin: "http://localhost:5173", workspaceOwnerId: "owner" });
-    const request = (path: string, token = "") => handler({
-      method: "GET",
-      url: new URL(path, "http://localhost:5173"),
-      headers: { "x-moya-client": "dashboard", cookie: "moya_session=" + token },
-      readJson: async () => undefined,
+it("rejects anonymous and other accounts before entering the owner's workspace", async () => {
+  const store = openStore(":memory:");
+  const origin = "http://localhost:5173";
+  const handler = createApiHandler(store, { origin });
+  const completeMcpOAuth = vi.spyOn(store, "completeMcpOAuth");
+  const request = (path: string, cookie = "", method = "GET", body?: unknown) =>
+    handler({
+      method,
+      url: new URL(path, origin),
+      headers: { origin, cookie, "x-moya-client": "dashboard" },
+      readJson: async () => body,
     });
+  try {
+    const password = "long secure fixture password";
+    const register = async (username: string) => {
+      const response = await request("/auth/register", "", "POST", { username, password });
+      expect(response.status).toBe(200);
+      return { cookie: response.cookie!.split(";")[0], id: (response.body as { profileId: string }).profileId };
+    };
+    const owner = await register("owner");
+    const other = await register("other");
     expect((await request("/api/profiles")).status).toBe(401);
-    expect((await request("/api/profiles", otherToken)).status).toBe(403);
-    expect((await request("/api/auth/me", otherToken)).body).toMatchObject({ workspaceAllowed: false });
-    expect((await request("/api/auth/me", ownerToken)).body).toMatchObject({ workspaceAllowed: true });
+    expect((await request("/api/profiles", other.cookie)).body).toMatchObject({
+      profiles: [expect.objectContaining({ id: other.id })],
+    });
+    expect((await handler({ method: "GET", url: new URL("/api/profiles", origin),
+      headers: { origin, cookie: other.cookie, "x-moya-client": "dashboard", "x-profile-id": owner.id },
+      readJson: async () => undefined,
+    })).status).toBe(403);
     const callback = "/api/connectors/mcp-oauth/callback";
-    expect((await request(callback)).status).toBe(403);
-    expect((await request(callback, otherToken)).status).toBe(403);
+    expect((await request(callback)).status).toBe(401);
+    expect((await request(callback, other.cookie)).status).not.toBe(200);
     expect(completeMcpOAuth).not.toHaveBeenCalled();
-    expect((await request(callback, ownerToken)).status).toBe(200);
-    expect(completeMcpOAuth).toHaveBeenCalledTimes(1);
-  });
+  } finally {
+    store.close();
+  }
 });

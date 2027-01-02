@@ -1,25 +1,27 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { openAccountWorkspace } from "../../packages/resume-api/src/database/account-workspaces.ts";
 
-describe("account workspace storage", () => {
-  it("does not share profiles or resumes across account databases", () => {
-    const root = mkdtempSync(join(tmpdir(), "moya-accounts-"));
-    const a = openAccountWorkspace(root, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
-    const b = openAccountWorkspace(root, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
-    try {
-      const profile = a.createProfile("Private profile");
-      const resume = a.createResume(profile.id, "Private resume");
-      expect(b.listProfiles().some((row) => row.id === profile.id)).toBe(false);
-      expect(() => b.listResumes(profile.id)).toThrow();
-      expect(a.listResumes(profile.id)).toContainEqual(resume);
-      expect(() => openAccountWorkspace(root, "../legacy")).toThrow();
-    } finally {
-      a.close();
-      b.close();
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+it("isolates SQLite files and rejects account path traversal", () => {
+  const root = mkdtempSync(join(tmpdir(), "moya-accounts-"));
+  const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const otherId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const a = openAccountWorkspace(root, ownerId);
+  const b = openAccountWorkspace(root, otherId);
+  try {
+    const aProfile = a.getProfile(a.registerUser("owner", "fixture-password-hash", ownerId));
+    const bProfile = b.getProfile(b.registerUser("other", "fixture-password-hash", otherId));
+    const resume = a.createResume(aProfile.id, "Private resume");
+    expect(b.listProfiles()).toEqual([bProfile]);
+    expect(b.listResumes(bProfile.id)).toEqual([]);
+    expect(() => b.listResumes(aProfile.id)).toThrow();
+    expect(a.listResumes(aProfile.id)).toContainEqual(resume);
+    expect(() => openAccountWorkspace(root, "../legacy")).toThrow();
+  } finally {
+    a.close();
+    b.close();
+    rmSync(root, { recursive: true, force: true });
+  }
 });

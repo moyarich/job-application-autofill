@@ -33,8 +33,8 @@ services:
       MOYA_DB_PATH: /app/data/workspace-v22.sqlite
     secrets:
       - encryption_key
-    expose:
-      - "4177"
+    ports:
+      - "127.0.0.1:${MOYA_API_PORT:-4177}:4177"
     init: true
     shm_size: "1gb"
     healthcheck:
@@ -86,8 +86,8 @@ services:
       RESUME_LLM_MODEL: "${RESUME_LLM_MODEL:-}"
       RESUME_LLM_OFFLINE: "${RESUME_LLM_OFFLINE:-0}"
       HF_HUB_DISABLE_TELEMETRY: "1"
-    expose:
-      - "4178"
+    ports:
+      - "127.0.0.1:${MOYA_LLM_PORT:-4178}:4178"
     volumes:
       - llm-models:/models
 
