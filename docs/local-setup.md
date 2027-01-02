@@ -131,3 +131,5 @@ Trust the issuing CA in your browser. Set `COMPOSE_PROFILES=vaultwarden` in
 API after adding the CA. Open https://localhost:5176 and use
 `https://vaultwarden:80` for the internal service in Connections. The existing
 container port 80 serves TLS. The dashboard stays on localhost HTTP.
+
+For first-time registration, run `npm run vaultwarden:register` and follow the [vault setup steps](workday.md#create-a-local-vault-account).

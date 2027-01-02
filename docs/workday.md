@@ -2,7 +2,20 @@
 
 Vaultwarden is optional and runs as one Docker service supporting multiple private user accounts.
 
-Start the service with `npm run vaultwarden:start` and open https://localhost:5176. Registration is disabled by default. Temporarily set `VAULTWARDEN_SIGNUPS_ALLOWED=true` in .env and recreate the Vaultwarden container to register your accounts, then disable registration and recreate it again.
+## Create a local vault account
+
+After [configuring TLS](local-setup.md#optional-vaultwarden-https), run:
+
+```sh
+npm run vaultwarden:register
+```
+
+Open the registration link printed in the terminal. Use an email address and a
+unique master password. Press Enter when done. The script recreates only
+Vaultwarden and restores the configured signup policy on Enter, Ctrl+C or
+after five minutes. Keep `VAULTWARDEN_SIGNUPS_ALLOWED=false` in `.env`.
+If the process is forcibly killed, run `npm run vaultwarden:start` to restore
+the configured policy. Existing users can sign in at https://localhost:5176.
 
 ## Connect a personal vault
 
