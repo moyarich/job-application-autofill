@@ -1,4 +1,5 @@
 import { Pagination } from "../Pagination/Pagination";
+import { ContactAddressFields } from "./ContactAddressFields";
 import { useListPagination } from "../../hooks/useListPagination";
 import type { Contact } from "@moyarich/resume";
 import type { ContactManagerData } from "../../types/feature-props";
@@ -307,7 +308,7 @@ export function ContactManager({
             />
           </label>
           <div className="contact-management-fields">
-            {fields.map(({ key, label: fieldLabel }) => (
+            {fields.filter(({ key }) => !["addressLine1", "addressLine2", "country", "state", "city", "postalCode"].includes(key)).map(({ key, label: fieldLabel }) => (
               <label key={key}>
                 {fieldLabel}
                 <input
@@ -327,6 +328,11 @@ export function ContactManager({
               </label>
             ))}
           </div>
+          <ContactAddressFields
+            contact={contact}
+            disabled={working}
+            onChange={(patch) => setContact((previous) => ({ ...previous, ...patch }))}
+          />
           <div className="actions">
             <button type="submit" className="primary" disabled={working}>
               <Check size={15} /> {working ? "Saving..." : "Save contact"}
