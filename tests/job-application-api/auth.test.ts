@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
-import { createNodeServer } from "../../packages/resume-api/src/server/node.ts";
+import { openStore } from "../../packages/job-application-api/src/database/store.ts";
+import { createApiHandler } from "../../packages/job-application-api/src/server/app.ts";
+import { createNodeServer } from "../../packages/job-application-api/src/server/node.ts";
 
 const origin = "https://localhost:5173";
 const password = "fixture password long enough";

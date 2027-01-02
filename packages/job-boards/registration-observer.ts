@@ -8,7 +8,8 @@ import type { EmployerAccountIdentity } from "./employer-account.ts";
 
 type Observer = {
   check: () => Promise<void>;
-  state: () => "pending" | "saved" | "failed" | undefined;
+  save: (save: boolean) => Promise<void>;
+  state: () => "pending" | "prompt" | "saved" | "failed" | undefined;
   pendingLogin: (
     profile: string,
     host: string,
@@ -17,7 +18,7 @@ type Observer = {
 };
 const observers = new WeakMap<Page, Observer>();
 
-/** Keep submitted registration credentials in memory until authentication is confirmed. */
+/** Keep submitted employer registration credentials in memory until verified. */
 export async function observeRegistration(
   page: Page,
   profileId: string,
@@ -28,6 +29,7 @@ export async function observeRegistration(
   if (observers.has(page)) return;
   const origin = "https://" + identity.host;
   let pending: AccountCredentials | undefined;
+  let ready = false;
   let saved = false;
   let saving = false;
   let closed = false;
@@ -40,55 +42,31 @@ export async function observeRegistration(
     }
   };
   const check = async () => {
-    if (closed || saving || !pending || !safe()) return;
+    if (closed || saving || ready || !pending || !safe()) return;
     const account = pending;
-    const identityVisible = await page
-      .locator("header, [role=banner]")
-      .getByText(account.email, { exact: true })
-      .first()
-      .isVisible();
-    const signedIn =
-      identityVisible &&
-      (await page
-        .getByText("Candidate Home", { exact: true })
-        .first()
-        .isVisible());
     const signOut = page
       .getByRole("button", { name: /^sign out$/i })
       .or(page.getByRole("link", { name: /^sign out$/i }))
       .or(page.getByRole("menuitem", { name: /^sign out$/i }));
+    const createAccount = page.getByRole("heading", {
+      name: /^(?:create (?:an? |your )?account|sign up|register(?: an account)?)$/i,
+    }).first();
+    const signedIn = await signOut.first().isVisible().catch(() => false);
+    const text = await page.locator("body").innerText().catch(() => "");
+    const successMessage = /account (?:created|registered|verified)|registration (?:complete|successful)|welcome|(?:verify|check) your email|candidate home/i.test(text);
+    const passwordFields = await page.locator('input[type="password"]:visible').count();
     if (
-      (!signedIn && !(await signOut.first().isVisible())) ||
+      (!signedIn && !successMessage) ||
       pending !== account ||
-      (!(await page
-        .getByRole("heading", {
-          name: /^(autofill with resume|my information|my experience)$/i,
-        })
-        .first()
-        .isVisible()
-        .catch(() => false)) &&
-        !(await page
-          .getByLabel(/^first name\s*\*?$/i)
-          .first()
-          .isVisible()
-          .catch(() => false))) ||
+      (await createAccount.isVisible().catch(() => false)) ||
+      passwordFields > 0 ||
       !safe() ||
       closed ||
       saving ||
       !pending
     )
       return;
-    saving = true;
-    try {
-      await saveEmployerCredentials(profileId, identity, pending, accountId);
-      saved = true;
-      pending = undefined;
-      failure = false;
-    } catch {
-      failure = true;
-    } finally {
-      saving = false;
-    }
+    ready = true;
   };
   let checking: Promise<void> | undefined;
   const runCheck = () =>
@@ -96,8 +74,32 @@ export async function observeRegistration(
       checking = undefined;
     }));
   observers.set(page, {
+    save: async (save) => {
+      if (closed || !pending || !safe())
+        throw new Error("No verified employer signup is waiting to be saved.");
+      if (!save) {
+        pending = undefined;
+        ready = false;
+        failure = false;
+        return;
+      }
+      if (saving) return;
+      saving = true;
+      try {
+        await saveEmployerCredentials(profileId, identity, pending, accountId);
+        saved = true;
+        pending = undefined;
+        ready = false;
+        failure = false;
+      } catch (error) {
+        failure = true;
+        throw error;
+      } finally {
+        saving = false;
+      }
+    },
     state: () =>
-      failure ? "failed" : pending ? "pending" : saved ? "saved" : undefined,
+      failure ? "failed" : ready ? "prompt" : pending ? "pending" : saved ? "saved" : undefined,
     pendingLogin: (profile, host, account) =>
       !closed && account === accountId && profile === profileId && host === identity.host && safe()
         ? pending
@@ -180,13 +182,14 @@ export async function observeRegistration(
                 el.labels?.[0]?.textContent,
               ].join(" "),
             ),
-        );
+        ) || fields.find((el) => /username/i.test(
+          [el.name, el.id, el.getAttribute("autocomplete"), el.getAttribute("aria-label"), el.labels?.[0]?.textContent].join(" "),
+        ));
         const passwords = fields.filter((el) => el.type === "password");
         if (
           !email?.value ||
-          passwords.length < 2 ||
-          !passwords[0].value ||
-          passwords[0].value !== passwords[1].value
+          !passwords[0]?.value ||
+          (passwords[1] && passwords[0].value !== passwords[1].value)
         )
           return;
         const binding = (
@@ -222,6 +225,12 @@ export async function observeRegistration(
 
 export async function flushRegistrationCredentials(page: Page) {
   await observers.get(page)?.check();
+}
+
+export async function chooseRegistrationCredentialSave(page: Page, save: boolean) {
+  const observer = observers.get(page);
+  if (!observer) throw new Error("No employer signup is waiting for a vault decision.");
+  await observer.save(save);
 }
 
 // Some tenants ask for a fresh login after email verification.

@@ -9,8 +9,8 @@ import {
   parseMapping,
   parseStatusMapping,
   decodeStatus,
-} from "../../packages/resume-api/src/database/repositories/application-sync.ts";
-import type { createConnections } from "../../packages/resume-api/src/database/repositories/connections.ts";
+} from "../../packages/job-application-api/src/database/repositories/application-sync.ts";
+import type { createConnections } from "../../packages/job-application-api/src/database/repositories/connections.ts";
 
 const mapping = {
   baseId: "app123",
@@ -105,7 +105,7 @@ describe("application transfer", () => {
       db.exec(
         readFileSync(
           new URL(
-            "../../packages/resume-api/src/database/tables/connection-transfers.sql",
+            "../../packages/job-application-api/src/database/tables/connection-transfers.sql",
             import.meta.url,
           ),
           "utf8",
@@ -114,7 +114,7 @@ describe("application transfer", () => {
       db.exec(
         readFileSync(
           new URL(
-            "../../packages/resume-api/src/database/tables/connection-sync-runs.sql",
+            "../../packages/job-application-api/src/database/tables/connection-sync-runs.sql",
             import.meta.url,
           ),
           "utf8",
@@ -123,7 +123,7 @@ describe("application transfer", () => {
       db.exec(
         readFileSync(
           new URL(
-            "../../packages/resume-api/src/database/tables/connection-schedules.sql",
+            "../../packages/job-application-api/src/database/tables/connection-schedules.sql",
             import.meta.url,
           ),
           "utf8",

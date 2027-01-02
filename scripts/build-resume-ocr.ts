@@ -11,7 +11,7 @@ const python = resolve(
   venv,
   process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
 );
-const requirements = resolve(root, "packages/resume-api/requirements.txt");
+const requirements = resolve(root, "packages/job-application-api/requirements.txt");
 const version = readFileSync(requirements, "utf8").match(
   /^resume-ocr==([^\s]+)$/m,
 )?.[1];

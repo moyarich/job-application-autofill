@@ -15,13 +15,13 @@ services:
       - /app/packages/resume/dist
       - /app/packages/job-boards/dist
       - /app/packages/job-application-autofill/dist
-      - /app/packages/resume-api/dist
+      - /app/packages/job-application-api/dist
       - screenshots:/app/screenshots
       - ./sqlite-data:/app/data
     command:
       - bash
       - -lc
-      - npm install --prefer-offline --ignore-scripts --no-audit --no-fund && npm run build:js && exec npm run dev --workspace packages/resume-api
+      - npm install --prefer-offline --ignore-scripts --no-audit --no-fund && npm run build:js && exec npm run dev --workspace packages/job-application-api
 
   web:
     volumes:
@@ -33,7 +33,7 @@ services:
       - /app/packages/resume/dist
       - /app/packages/job-boards/dist
       - /app/packages/job-application-autofill/dist
-      - /app/packages/resume-api/dist
+      - /app/packages/job-application-api/dist
     # The web and API containers have distinct dist volumes. Both must rebuild,
     # otherwise Vite can serve outdated exports from a previous development run.
     command:

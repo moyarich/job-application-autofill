@@ -3,12 +3,12 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
-import { initializeDatabase } from "../../packages/resume-api/src/database/schema.ts";
+import { openStore } from "../../packages/job-application-api/src/database/store.ts";
+import { initializeDatabase } from "../../packages/job-application-api/src/database/schema.ts";
 
 describe("SQLite schema", () => {
   it("initializes current independent tables and persists records after reopening", () => {
-    const dir = mkdtempSync(join(tmpdir(), "resume-api-schema-"));
+    const dir = mkdtempSync(join(tmpdir(), "job-application-api-schema-"));
     const path = join(dir, "app.sqlite");
     try {
       const first = openStore(path);

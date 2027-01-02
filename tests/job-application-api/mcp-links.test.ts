@@ -3,11 +3,11 @@ import {
   remoteIdentifier,
   validRemotePointer,
   baselineHash,
-} from "../../packages/resume-api/src/database/repositories/mcp-links.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-links.ts";
 import {
   mapImportRecords,
   parseImportWorkflow,
-} from "../../packages/resume-api/src/database/repositories/mcp-import.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-import.ts";
 describe("MCP record identity", () => {
   it("accepts stable strings and safe integer IDs", () => {
     expect(remoteIdentifier("rec-1")).toBe("rec-1");

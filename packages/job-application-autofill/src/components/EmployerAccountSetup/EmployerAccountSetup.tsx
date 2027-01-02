@@ -50,7 +50,7 @@ export function EmployerAccountSetup({
       {signup?.credentialSource === "generated" && (
         <p className="account-prepared-note">
           A unique password was generated for {account.host}. Keep this session
-          open through verification so the app can save the login to your vault.
+          open through verification so JAA can offer to save the login to your vault.
         </p>
       )}
       {signup?.credentialSource === "configured" && (

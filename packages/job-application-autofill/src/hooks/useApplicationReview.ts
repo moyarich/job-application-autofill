@@ -6,6 +6,7 @@ import { createPrepareJob } from "../utils/application/prepareJob";
 import { createPrepareAccountSignUp } from "../utils/application/prepareAccountSignUp";
 import { createContinueAfterChallenge } from "../utils/application/continueAfterChallenge";
 import { createFinalizeApplication } from "../utils/application/finalizeApplication";
+import { createChooseEmployerCredentialSave } from "../utils/application/chooseEmployerCredentialSave";
 export function useApplicationReview(workspace: ApplicationReviewData) {
   const {
     applicationId,
@@ -83,6 +84,7 @@ export function useApplicationReview(workspace: ApplicationReviewData) {
   };
   const prepareJob = createPrepareJob(reviewContext);
   const prepareAccountSignUp = createPrepareAccountSignUp(reviewContext);
+  const chooseEmployerCredentialSave = createChooseEmployerCredentialSave(reviewContext);
   const continueAfterChallenge = createContinueAfterChallenge(
     reviewContext,
     async () => {
@@ -105,6 +107,7 @@ export function useApplicationReview(workspace: ApplicationReviewData) {
     setReviewed,
     prepareJob,
     prepareAccountSignUp,
+    chooseEmployerCredentialSave,
     continueAfterChallenge,
     finalizeApplication,
   };

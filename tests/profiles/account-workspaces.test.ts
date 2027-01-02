@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { openAccountWorkspace } from "../../packages/resume-api/src/database/account-workspaces.ts";
+import { openAccountWorkspace } from "../../packages/job-application-api/src/database/account-workspaces.ts";
 
 it("isolates SQLite files and rejects account path traversal", () => {
   const root = mkdtempSync(join(tmpdir(), "moya-accounts-"));

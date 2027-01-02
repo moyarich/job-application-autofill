@@ -118,12 +118,47 @@ export function VaultConnection({ profileId }: { profileId: string }) {
   }
 
   return (
-    <details className="panel">
+    <details
+      className="panel"
+      open={new URLSearchParams(window.location.search).get("setup") === "vault"}
+    >
       <summary>Vaultwarden · Private Workday credentials</summary>
       <p>
         Each signed-in application user connects their own Vaultwarden account.
         Your employer logins are never shared with other application users.
       </p>
+      {new URLSearchParams(window.location.search).get("setup") === "vault" && (
+        <section aria-labelledby="vault-first-setup">
+          <h3 id="vault-first-setup">Set up your private vault</h3>
+          <p>
+            Vaultwarden is optional. It lets Workday autofill reuse your employer
+            login details. You can skip this and go to Applications at any time.
+          </p>
+          <ol>
+            <li>
+              Use the Vaultwarden web vault's <strong>Create account</strong>
+              flow to create your vault and its encryption keys. JAA does not
+              create or choose your master password. Open the{" "}
+              <a href="https://localhost:5176" target="_blank" rel="noreferrer">
+                Vaultwarden web vault
+              </a>. For the bundled local server, sign-up is normally closed;
+              the JAA operator can open it with{" "}
+              <code>npm run vaultwarden:register</code>.
+            </li>
+            <li>
+              In Vaultwarden, open <strong>Settings → Security → Keys</strong>,
+              choose <strong>View API key</strong>, and confirm your master
+              password. Copy the personal client ID and client secret.
+            </li>
+            <li>
+            Enter those values and your master password below. The server URL is
+            prefilled for the bundled service. Leave automatic unlock off to
+            keep credentials in memory, or turn it on to save them encrypted.
+            </li>
+          </ol>
+          <p><a href="/applications">Skip vault setup and go to Applications</a></p>
+        </section>
+      )}
       <p role="status" aria-live="polite">
         {status.configured
           ? `Saved connection · ${status.autoUnlock ? "Automatic" : "Temporary"} unlock · ${status.serverUrl}`

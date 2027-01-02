@@ -24,7 +24,7 @@ export async function openSessionDisplay() {
     throw error;
   }
   const child = spawn("Xvfb", [
-    "-displayfd", "3", "-screen", "0", "1280x900x24",
+    "-displayfd", "3", "-screen", "0", "1600x1100x24",
     "-nolisten", "tcp", "-auth", authority,
   ], { stdio: ["ignore", "ignore", "ignore", "pipe"] });
   const exited = new Promise<void>((resolve) => {
@@ -68,9 +68,10 @@ export async function openSessionDisplay() {
     // application proxy should connect to this socket.
     const vncSocket = join(directory, "vnc.sock");
     if (process.env.JAA_PRIVATE_VNC === "true") {
-      vnc = spawn("x11vnc", [
+      vnc = spawn("/bin/sh", [
+        "-c", 'umask 177; exec x11vnc "$@"', "x11vnc",
         "-display", display, "-auth", authority,
-        "-rfbunixpath", vncSocket, "-rfbunixmode", "0600",
+        "-unixsock", vncSocket,
         "-rfbport", "0", "-no6", "-forever", "-shared", "-nopw",
       ], { stdio: "ignore" });
       vncExited = new Promise<void>((resolve) => vnc!.once("close", () => resolve()));

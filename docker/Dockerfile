@@ -8,7 +8,7 @@ ENV VIRTUAL_ENV=/opt/resume-ocr \
     POETRY_VIRTUALENVS_CREATE=false
 COPY packages/resume-ocr/pyproject.toml packages/resume-ocr/README.md packages/resume-ocr/poetry.lock ./
 COPY packages/resume-ocr/resume_ocr ./resume_ocr
-COPY packages/resume-api/requirements.txt /build/api-requirements.txt
+COPY packages/job-application-api/requirements.txt /build/api-requirements.txt
 RUN poetry install --only main --no-root --no-interaction \
     && poetry build --format wheel --output /wheels \
     && /opt/resume-ocr/bin/python -m pip install --no-deps --no-index --find-links=/wheels -r /build/api-requirements.txt \
@@ -24,7 +24,7 @@ COPY package.json package-lock.json ./
 COPY apps/playground/package.json apps/playground/package.json
 COPY packages/job-application-autofill/package.json packages/job-application-autofill/package.json
 COPY packages/resume/package.json packages/resume/package.json
-COPY packages/resume-api/package.json packages/resume-api/package.json
+COPY packages/job-application-api/package.json packages/job-application-api/package.json
 COPY packages/job-boards/package.json packages/job-boards/package.json
 COPY packages/connectors/package.json packages/connectors/package.json
 RUN npm ci --include=optional --no-audit --no-fund
@@ -60,7 +60,7 @@ RUN ldconfig && rm -rf /app/packages/resume-ocr \
 COPY docker/XKeysymDB /etc/X11/XKeysymDB
 RUN chmod +x docker/start-review.sh
 EXPOSE 4177 6080
-CMD ["node", "packages/resume-api/dist/index.js"]
+CMD ["node", "packages/job-application-api/dist/index.js"]
 
 # Optional local inference service; model weights are loaded only on request.
 FROM python-base AS llm

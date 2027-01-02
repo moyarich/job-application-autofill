@@ -53,6 +53,20 @@ export function prepareEmployerAccount(
   );
 }
 
+export function chooseEmployerCredentialSave(
+  sessionId: string,
+  save: boolean,
+  profileId: string,
+  resumeId?: string,
+) {
+  return requestApi<ApplySession>(
+    "/api/apply/" + encodeURIComponent(sessionId) + "/vault-save",
+    { save },
+    profileId,
+    resumeId,
+  );
+}
+
 export function continueApplicationSession(
   sessionId: string,
   profileId: string,

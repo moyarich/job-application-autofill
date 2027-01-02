@@ -50,6 +50,7 @@ export function ActiveSessionView({
     setReviewed,
     continueAfterChallenge,
     finalizeApplication,
+    chooseEmployerCredentialSave,
   } = controller;
 
   const isReady = session.state === "ready_for_review";
@@ -71,17 +72,18 @@ export function ActiveSessionView({
       {session.vaultState === "saved" && (
         <p role="status">Login saved to your vault.</p>
       )}
-      {session.vaultState === "pending" && (
-        <p role="status">
-          Keep this session open until Workday verifies your login and the vault
-          save finishes.
-        </p>
-      )}
-      {session.vaultState === "failed" && (
-        <p role="alert">
-          Vault save failed. Unlock your vault and resume autofill in this
-          session.
-        </p>
+      {(session.vaultState === "pending" || session.vaultState === "prompt" || session.vaultState === "failed") && (
+        <section className="panel" aria-labelledby="save-employer-login">
+          <h3 id="save-employer-login">Save this employer login to Vaultwarden?</h3>
+          <p>Finish signup and any employer verification first. JAA will save the username and password for {session.employerAccount?.host} only if you choose Save login.</p>
+          {session.vaultState === "failed" && <p role="alert">Vaultwarden could not save this login. Unlock your vault and try again.</p>}
+          <div className="actions">
+            <button type="button" className="primary" disabled={applyBusy}
+              onClick={() => void chooseEmployerCredentialSave(true)}>Save login</button>
+            <button type="button" className="secondary" disabled={applyBusy}
+              onClick={() => void chooseEmployerCredentialSave(false)}>Not now</button>
+          </div>
+        </section>
       )}
       {session.state === "login_required" && (
         <EmployerAccountSetup controller={controller} />

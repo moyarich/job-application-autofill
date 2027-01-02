@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
-import { createNodeServer } from "../../packages/resume-api/src/server/node.ts";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
+import { createApiHandler } from "../../packages/job-application-api/src/server/app.ts";
+import { createNodeServer } from "../../packages/job-application-api/src/server/node.ts";
+import { openStore } from "../../packages/job-application-api/src/database/store.ts";
 
 test("register, switch accounts and sign back into the original profile", async ({
   page,

@@ -80,7 +80,9 @@ function Credentials({
         window.dispatchEvent(new Event("moya-confirmed"));
         return;
       }
-      window.location.replace("/applications");
+      window.location.replace(
+        register ? "/connections?setup=vault" : "/applications",
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to sign in.");
     } finally {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   nextScheduleRun,
   validScheduleInterval,
-} from "../../packages/resume-api/src/database/repositories/mcp-schedules.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-schedules.ts";
 describe("MCP schedule intervals", () => {
   it("allows only supported intervals", () => {
     expect(validScheduleInterval(15)).toBe(true);

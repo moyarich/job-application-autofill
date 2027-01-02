@@ -29,6 +29,8 @@ Each application user has their own Vaultwarden connection. One Vaultwarden Dock
 
 ## Unlock modes
 
+**Recommended for the strongest protection:** Use *Temporary unlock*. JAA keeps the active vault session in memory and clears it when you sign out or restart the API, so the vault master password is not saved by JAA. You will need to reconnect after either event.
+
 **Automatic unlock:** Enable *Remember for automatic unlock*. Your client ID, client secret and master password are encrypted with AES-256-GCM and a user-bound authentication value in the SQLite `vault_connections` table. The host encryption key lives at `.secrets/encryption_key`, is ignored by Git, and is mounted as a Docker secret. Rebuilds retain the key. Back up the key separately; losing it makes encrypted vault connections unreadable.
 
 **Temporary unlock:** Leave *Remember for automatic unlock* unchecked. The credentials remain in API memory only until sign-out or API restart; the database stores only your server URL and unlock preference. Reconnect with your secrets after signing out or restarting. Bitwarden sessions and caches are removed on sign-out, including with automatic unlock. Automatic mode can establish a new session when needed.

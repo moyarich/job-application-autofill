@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { openStore } from "../../packages/resume-api/src/database/store.ts";
-import { createApiHandler } from "../../packages/resume-api/src/server/app.ts";
+import { openStore } from "../../packages/job-application-api/src/database/store.ts";
+import { createApiHandler } from "../../packages/job-application-api/src/server/app.ts";
 
 const origin = "http://localhost:5173";
 const password = "test password that is sufficiently long";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
-import { createUsers } from "../../packages/resume-api/src/database/repositories/users.ts";
+import { createUsers } from "../../packages/job-application-api/src/database/repositories/users.ts";
 
 describe("user registration", () => {
   it("verifies credentials and revokes sessions", async () => {

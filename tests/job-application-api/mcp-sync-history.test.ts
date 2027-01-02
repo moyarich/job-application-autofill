@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   createMcpSyncHistory,
   syncRunStatus,
-} from "../../packages/resume-api/src/database/repositories/mcp-sync-history.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-sync-history.ts";
 
 const summary = {
   checked: 4,

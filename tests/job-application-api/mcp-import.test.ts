@@ -3,7 +3,7 @@ import {
   mapImportRecords,
   parseImportWorkflow,
   pointer,
-} from "../../packages/resume-api/src/database/repositories/mcp-import.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-import.ts";
 
 describe("MCP application import mapping", () => {
   const workflow = parseImportWorkflow({

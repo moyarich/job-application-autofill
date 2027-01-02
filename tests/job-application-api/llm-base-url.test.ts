@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { controlLlm, extractWithLlm, getLlmStatus, llmEndpoint } from "../../packages/resume-api/src/services/llm.ts";
+import { controlLlm, extractWithLlm, getLlmStatus, llmEndpoint } from "../../packages/job-application-api/src/services/llm.ts";
 
 const originalUrl = process.env.RESUME_LLM_URL;
 

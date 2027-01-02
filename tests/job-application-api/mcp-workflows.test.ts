@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseWorkflow,
   buildWorkflowArguments,
-} from "../../packages/resume-api/src/database/repositories/mcp-workflows.ts";
+} from "../../packages/job-application-api/src/database/repositories/mcp-workflows.ts";
 describe("MCP application workflows", () => {
   it("sends only explicitly mapped fields and constants", () => {
     const workflow = parseWorkflow({

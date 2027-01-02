@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseJobMetadata, postingUrl } from "../../packages/resume-api/src/services/job-metadata.ts";
+import { parseJobMetadata, postingUrl } from "../../packages/job-application-api/src/services/job-metadata.ts";
 
 describe("job posting details", () => {
   it("reads title and hiring employer from schema.org JobPosting JSON-LD", () => {

@@ -21,7 +21,7 @@ export type ApplySession = {
   running?: boolean;
   currentAction?: string | null;
   employerAccount?: EmployerAccount | null;
-  vaultState?: "pending" | "saved" | "failed";
+  vaultState?: "pending" | "prompt" | "saved" | "failed";
   signupPrepared?: SignupPrepared | null;
   id: string;
   jobId: string;
