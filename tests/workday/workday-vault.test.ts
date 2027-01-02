@@ -6,7 +6,8 @@ import { flushRegistrationCredentials } from "../../packages/job-boards/registra
 import { emptyCandidate } from "../../packages/job-application-autofill/src/index.ts";
 import * as vault from "../../packages/job-boards/credential-store.ts";
 
-vi.mock("../../packages/job-boards/credential-store.ts", () => ({
+vi.mock("../../packages/job-boards/credential-store.ts", async (importOriginal) => ({
+  ...await importOriginal<typeof vault>(),
   vaultEnabled: () => true,
   readEmployerCredentials: vi.fn(async () => null),
   saveEmployerCredentials: vi.fn(),
@@ -32,7 +33,8 @@ it("creates a unique Accenture login, waits for verification and retries a faile
       ...emptyCandidate,
       contact: { ...emptyCandidate.contact, email: "fixture@example.com" },
     };
-    const options = { profileId: "candidate", submitConfigured: true };
+    const accountId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const options = { accountId, profileId: "candidate", submitConfigured: true };
     const result = await prepareEmployerSignUp(
       page,
       url,
@@ -55,17 +57,19 @@ it("creates a unique Accenture login, waits for verification and retries a faile
     await flushRegistrationCredentials(page);
     expect(vault.saveEmployerCredentials).not.toHaveBeenCalled();
     const host = new URL(url).hostname;
-    expect(pendingRegistrationLogin(page, "candidate", host)?.password).toBe(
+    expect(pendingRegistrationLogin(page, "candidate", host, accountId)?.password).toBe(
       password,
     );
-    expect(pendingRegistrationLogin(page, "other", host)).toBeUndefined();
+    expect(pendingRegistrationLogin(page, "other", host, accountId)).toBeUndefined();
     expect(
       pendingRegistrationLogin(
         page,
         "candidate",
         "other.wd103.myworkdayjobs.com",
+        accountId,
       ),
     ).toBeUndefined();
+    expect(pendingRegistrationLogin(page, "candidate", host, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")).toBeUndefined();
     vi.mocked(vault.saveEmployerCredentials).mockRejectedValueOnce(
       new Error("locked"),
     );
@@ -78,11 +82,12 @@ it("creates a unique Accenture login, waits for verification and retries a faile
       flushRegistrationCredentials(page),
     ]);
     expect(vault.saveEmployerCredentials).toHaveBeenCalledTimes(2);
-    expect(pendingRegistrationLogin(page, "candidate", host)).toBeUndefined();
+    expect(pendingRegistrationLogin(page, "candidate", host, accountId)).toBeUndefined();
     expect(vault.saveEmployerCredentials).toHaveBeenCalledWith(
       "candidate",
       expect.objectContaining({ host: new URL(url).hostname }),
       { email: profile.contact.email, password },
+      accountId,
     );
     vi.mocked(vault.readEmployerCredentials).mockResolvedValue({
       email: profile.contact.email,

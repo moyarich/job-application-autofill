@@ -10,11 +10,11 @@ describe("full development stack startup", () => {
     try {
       writeFileSync(
         join(dir, ".env"),
-        "MOYA_WEB_PORT=5174\nWEB_VNC_PASSWORD=change-this-password\n",
+        "JAA_WEB_PORT=5174\nWEB_VNC_PASSWORD=change-this-password\n",
       );
       setupEnv(dir, {}, () => "a1b2c3d4");
       const config = readFileSync(join(dir, ".env"), "utf8");
-      expect(config).toContain("MOYA_WEB_PORT=5174");
+      expect(config).toContain("JAA_WEB_PORT=5174");
       expect(config).toContain("WEB_VNC_PASSWORD=a1b2c3d4");
     } finally {
       rmSync(dir, { recursive: true, force: true });

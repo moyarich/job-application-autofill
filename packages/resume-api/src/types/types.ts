@@ -8,6 +8,7 @@ export interface ApiRequest {
 }
 export interface ApiResponse {
   cookie?: string;
+  setCookie?: string;
   status: number;
   body: unknown;
   contentType?: string;
@@ -17,6 +18,7 @@ export interface RouteContext {
   url: URL;
   store: Store;
   profileId: string;
+  accountId?: string;
   resumeIdHeader?: string;
 }
 export type RouteHandler = (

@@ -4,6 +4,9 @@ set -Eeuo pipefail
 
 export DISPLAY="${DISPLAY:-:99}"
 umask 077
+if [[ -f /run/vault-ca/ca.pem ]]; then
+  export NODE_EXTRA_CA_CERTS=/run/vault-ca/ca.pem
+fi
 
 VNC_AUTH_FILE=""
 

@@ -46,4 +46,5 @@ sqlite-data/
 
 # Local encryption key
 .secrets/
+.local/
 **/.secrets/

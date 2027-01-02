@@ -5,7 +5,7 @@ import type { Page } from "playwright";
 import { missingWorkdayRequiredFields } from "./required-fields.ts";
 
 const dataDir = () =>
-  dirname(process.env.MOYA_DB_PATH || "data/workspace-v22.sqlite");
+  dirname(process.env.JAA_DB_PATH || "data/workspace-v22.sqlite");
 const accenture = "accenture.wd103.myworkdayjobs.com";
 
 function posting(url: URL) {

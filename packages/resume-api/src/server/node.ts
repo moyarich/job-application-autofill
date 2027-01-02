@@ -1,8 +1,11 @@
-import { subscribeApplication } from "@moyarich/job-boards/automation";
-import { createServer, request as httpRequest } from "node:http";
-import type { createApiHandler } from "./app.ts";
+import { attachPrivateVnc } from "./vnc-proxy.ts";
+import { getApplicationVncSocket, getApplication, subscribeApplication } from "@moyarich/job-boards/automation";
+import { createServer } from "node:http";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import type { ApiRequest } from "../types/types.ts";
+import type { createApiHandler } from "./app.ts";
 
 const MAX_BODY = 15 * 1024 * 1024;
 export async function readNodeJson(req: IncomingMessage): Promise<unknown> {
@@ -30,36 +33,24 @@ export function createNodeServer(
       readJson: () => readNodeJson(request),
     };
     try {
-      // Only the Node server may reach the internal noVNC static asset server.
-      if (req.method === "GET" && req.url.pathname.startsWith("/vnc/")) {
-        if (!handler.auth.current(req.headers)) {
-          response.writeHead(401);
-          response.end();
-          return;
+      // Serve only the installed, read-only noVNC client assets. Never proxy a shared desktop.
+      if (req.url.pathname.startsWith("/vnc/") && req.method === "GET") {
+        const path = req.url.pathname.slice("/vnc/".length);
+        if (/^(?:core|vendor)\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:m?js|css)$/.test(path) && !path.split("/").includes("..")) {
+          const asset = "/usr/share/novnc/" + path;
+          try {
+            const info = await stat(asset);
+            if (info.isFile() && info.size <= 2_000_000) {
+              response.writeHead(200, { "Content-Type": /\.m?js$/.test(path) ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+              createReadStream(asset).on("error", () => response.destroy()).pipe(response);
+              return;
+            }
+          } catch { /* Asset is not available in this deployment. */ }
         }
-        const upstream = httpRequest(
-          {
-            hostname: "127.0.0.1",
-            port: 6080,
-            path: req.url.pathname.slice(4),
-            method: "GET",
-          },
-          (source) => {
-            response.writeHead(source.statusCode ?? 502, {
-              "Content-Type":
-                source.headers["content-type"] ?? "application/octet-stream",
-              "Cache-Control": "no-store",
-              "Referrer-Policy": "no-referrer",
-              "X-Content-Type-Options": "nosniff",
-            });
-            source.pipe(response);
-          },
-        );
-        upstream.on("error", () => {
-          if (!response.headersSent) response.writeHead(502);
-          response.end();
-        });
-        upstream.end();
+      }
+      if (req.url.pathname.startsWith("/vnc/") || req.url.pathname === "/vnc") {
+        response.writeHead(handler.auth.current(req.headers) ? 404 : 401, { "Cache-Control": "no-store" });
+        response.end();
         return;
       }
       // Authenticate through the existing API handler before attaching a stream.
@@ -70,6 +61,7 @@ export function createNodeServer(
       if (stream && req.method === "GET") {
         const verified = await handler({
           ...req,
+          headers: { ...req.headers, "x-moya-client": "dashboard" },
           url: new URL("/api/apply/" + stream[1], req.url),
         });
         if (verified.status !== 200) {
@@ -80,12 +72,19 @@ export function createNodeServer(
           response.end(JSON.stringify(verified.body));
           return;
         }
-        const session = handler.auth.current(req.headers);
-        if (!session) {
-          response.writeHead(401);
+        const principal = handler.auth.current(req.headers);
+        const accountId = principal?.profileId;
+        if (!accountId) {
+          response.writeHead(401, { "Cache-Control": "no-store" });
           response.end();
           return;
         }
+        if (response.destroyed) return;
+        let closed = false;
+        // Ownership must be checked before committing the HTTP response.
+        const unsubscribe = subscribeApplication(stream[1], () => {
+          if (!closed) response.write("event: update\ndata: {}\n\n");
+        }, accountId);
         response.writeHead(200, {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
@@ -94,32 +93,41 @@ export function createNodeServer(
           "X-Content-Type-Options": "nosniff",
         });
         response.write("event: update\ndata: {}\n\n");
-        let closed = false;
         const finish = () => {
           if (closed) return;
           closed = true;
-          session.listeners.delete(finish);
           unsubscribe();
           clearInterval(heartbeat);
           response.end();
         };
-        const unsubscribe = subscribeApplication(stream[1], () => {
-          if (!closed) response.write("event: update\ndata: {}\n\n");
-        });
-        const heartbeat = setInterval(() => {
-          if (!closed) response.write(": heartbeat\n\n");
-        }, 25000);
+        let checking = false;
+        const heartbeat = setInterval(async () => {
+          if (closed || checking) return;
+          checking = true;
+          try {
+            if (handler.auth.current(req.headers) !== principal) {
+              finish();
+              return;
+            }
+            getApplication(stream[1], accountId);
+            if (!closed) response.write(": heartbeat\n\n");
+          } catch {
+            finish();
+          } finally {
+            checking = false;
+          }
+        }, 5000);
         // IncomingMessage can close as soon as the GET request is read;
         // only the outgoing response close indicates the stream ended.
-        session.listeners.add(finish);
-        response.on("close", finish);
+        response.once("close", finish);
+        if (response.destroyed) finish();
         return;
       }
       const result = await handler(req);
       const contentType = result.contentType ?? "application/json";
-      if (result.cookie) response.setHeader("Set-Cookie", result.cookie);
       response.writeHead(result.status, {
         "Content-Type": contentType,
+        ...(result.cookie ? { "Set-Cookie": result.cookie } : {}),
         "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
@@ -132,6 +140,7 @@ export function createNodeServer(
         throw new Error("Unsupported response body.");
       response.end(body);
     } catch {
+      if (response.headersSent) { response.end(); return; }
       response.writeHead(400, {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
@@ -142,86 +151,9 @@ export function createNodeServer(
       response.end(JSON.stringify({ error: "Invalid request." }));
     }
   });
-  // A WebSocket cannot supply dashboard headers. Validate the browser origin
-  // and existing application session before tunneling to loopback websockify.
-  server.on("upgrade", (request, socket, head) => {
-    void (async () => {
-      const url = new URL(request.url ?? "/", "http://localhost");
-      const session = url.searchParams.get("session");
-      const profile = url.searchParams.get("profile");
-      const validId = (id: string | null) =>
-        !!id && /^[0-9a-f-]{36}$/i.test(id);
-      if (
-        url.pathname !== "/vnc/websockify" ||
-        request.headers.origin !== allowedOrigin ||
-        request.headers["sec-fetch-site"] === "cross-site" ||
-        !validId(session) ||
-        !validId(profile)
-      ) {
-        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-        return;
-      }
-      const verified = await handler({
-        method: "GET",
-        url: new URL("/api/apply/" + session, "http://localhost"),
-        headers: {
-          ...request.headers,
-          "x-moya-client": "dashboard",
-          "x-profile-id": profile!,
-        },
-        readJson: async () => undefined,
-      });
-      if (verified.status !== 200) {
-        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-        return;
-      }
-      const user = handler.auth.current(request.headers);
-      const close = () => socket.destroy();
-      if (
-        !user ||
-        user.profileId !== profile ||
-        !handler.desktop.attach(user, close)
-      ) {
-        socket.destroy();
-        return;
-      }
-      socket.once("close", () => handler.desktop.detach(close));
-      const forwarded = { ...request.headers };
-      delete forwarded.cookie;
-      delete forwarded.authorization;
-      const upstream = httpRequest({
-        hostname: "127.0.0.1",
-        port: 6080,
-        path: "/websockify",
-        headers: {
-          ...forwarded,
-          host: "127.0.0.1:6080",
-        },
-      });
-      upstream.once("upgrade", (reply, tunnel, tunnelHead) => {
-        if (socket.destroyed) {
-          tunnel.destroy();
-          return;
-        }
-        socket.once("close", () => tunnel.destroy());
-        socket.write(
-          `HTTP/1.1 101 Switching Protocols\r\n${reply.rawHeaders.reduce((lines, value, index, array) => (index % 2 === 0 ? lines + value + ": " + array[index + 1] + "\r\n" : lines), "")}\r\n`,
-        );
-        if (head.length) tunnel.write(head);
-        if (tunnelHead.length) socket.write(tunnelHead);
-        socket.on("error", () => tunnel.destroy());
-        tunnel.on("error", () => socket.destroy());
-        socket.pipe(tunnel);
-        tunnel.pipe(socket);
-      });
-      upstream.once("response", () => socket.destroy());
-      upstream.once("error", () => socket.destroy());
-      socket.once("close", () => upstream.destroy());
-      upstream.end();
-    })().catch(() => socket.destroy());
-  });
-  const timer = setInterval(handler.auth.expire, 1000);
-  timer.unref();
-  server.once("close", () => clearInterval(timer));
+  attachPrivateVnc(server, handler, allowedOrigin, getApplicationVncSocket);
+  const expiry = setInterval(handler.auth.expire, 1000);
+  expiry.unref();
+  server.once("close", () => clearInterval(expiry));
   return server;
 }

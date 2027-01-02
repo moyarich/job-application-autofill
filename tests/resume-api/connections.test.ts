@@ -6,7 +6,7 @@ import { initializeDatabase } from "../../packages/resume-api/src/database/schem
 afterEach(() => vi.unstubAllEnvs());
 
 function fixture() {
-  vi.stubEnv("MOYA_CONNECTOR_KEY", "ab".repeat(32));
+  vi.stubEnv("JAA_CONNECTOR_KEY", "ab".repeat(32));
   const db = new DatabaseSync(":memory:");
   initializeDatabase(db);
   for (const id of ["first", "second"]) {
@@ -19,7 +19,7 @@ describe("persistent connections", () => {
   it("restricts custom MCP to approved endpoints and profile-owned credentials", () => {
     const { db, store } = fixture();
     try {
-      vi.stubEnv("MOYA_MCP_ENDPOINTS", "https://mcp.example.com/mcp");
+      vi.stubEnv("JAA_MCP_ENDPOINTS", "https://mcp.example.com/mcp");
       const config = {
         connectorId: "mcp",
         name: "Remote",
@@ -80,14 +80,14 @@ describe("persistent connections", () => {
   it("fails closed without an encryption key", () => {
     const { db, store } = fixture();
     try {
-      vi.stubEnv("MOYA_CONNECTOR_KEY", "");
+      vi.stubEnv("JAA_CONNECTOR_KEY", "");
       expect(() =>
         store.addConnection("first", {
           connectorId: "airtable",
           name: "Jobs",
           accessToken: "secret-token",
         }),
-      ).toThrow("MOYA_CONNECTOR_KEY");
+      ).toThrow("JAA_CONNECTOR_KEY");
       expect(store.listConnections("first")).toEqual([]);
     } finally {
       db.close();

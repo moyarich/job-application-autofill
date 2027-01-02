@@ -15,11 +15,11 @@ export default defineConfig({
     },
     proxy: {
       "/auth": process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:4177",
-      "/api": process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:4177",
-      "/vnc": {
+      "/api": {
         target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:4177",
         ws: true,
       },
+      "/vnc": process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:4177",
     },
   },
 });

@@ -14,6 +14,7 @@ export async function prepareRegistration(
     submitConfigured?: boolean;
     communications?: boolean;
     profileId?: string;
+    accountId?: string;
   } = {},
 ) {
   return prepareEmployerSignUp(page, jobUrl, company, profile, options);

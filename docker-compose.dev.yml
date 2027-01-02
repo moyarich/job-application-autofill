@@ -8,6 +8,9 @@ services:
     # Reuse cached packages and fetch missing dependencies when the lockfile changes.
     volumes:
       - .:/app
+      # Hide host secrets under the source mount.
+      - type: tmpfs
+        target: /app/.secrets
       - /app/node_modules
       - /app/packages/resume/dist
       - /app/packages/job-boards/dist
@@ -23,6 +26,9 @@ services:
   web:
     volumes:
       - .:/app
+      # Hide host secrets under the source mount.
+      - type: tmpfs
+        target: /app/.secrets
       - /app/node_modules
       - /app/packages/resume/dist
       - /app/packages/job-boards/dist

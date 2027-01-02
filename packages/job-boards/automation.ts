@@ -1,14 +1,4 @@
-export {
-  checkVault,
-  vaultMode,
-  VaultError,
-  configureVaultConnectionResolver,
-  setTemporaryVaultConnection,
-  clearVaultSession,
-  verifyVaultConnection,
-  validateVaultConnection,
-} from "./credential-store.ts";
-export type { VaultConnectionConfig } from "./credential-store.ts";
+export { checkVault, clearVaultSession, vaultMode, VaultError, configureVaultConnectionResolver, setTemporaryVaultConnection, validateVaultConnection, verifyVaultConnection } from "./credential-store.ts";
 import {
   workdayOptions,
   acceptWorkdayCookies,
@@ -20,10 +10,11 @@ import {
   registrationVaultState,
 } from "./registration-observer.ts";
 import { employerAccountIdentity } from "./employer-account.ts";
-import { workdayAccountAction, vaultEnabled } from "./credential-store.ts";
+import { credentialKey, workdayAccountAction, vaultEnabled } from "./credential-store.ts";
 import { captureEmployerAnswers } from "./answer-capture.ts";
 import { resumeToPlainText } from "./resume-text.ts";
 import { chromium } from "playwright";
+import { openSessionDisplay } from "./session-display.ts";
 import type { Browser, BrowserContext, Page } from "playwright";
 import type { Resume } from "@moyarich/resume";
 import type { ApplicationQuestion } from "./index.ts";
@@ -35,8 +26,8 @@ import {
   executeJobSiteMenuItem,
 } from "./core/orchestrator.ts";
 import { detectCurrentPage } from "./core/state-machine.ts";
-import { mkdtemp, rm, mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { adapterForUrl, formState } from "./index.ts";
@@ -50,8 +41,10 @@ type ApplicationSession = {
   id: string;
   jobId: string;
   profileId: string;
+  accountId?: string;
   url: string;
   browser: Browser;
+  display?: Awaited<ReturnType<typeof openSessionDisplay>>;
   context: BrowserContext;
   page: Page;
   directory: string;
@@ -78,6 +71,7 @@ type ApplicationPreparation = {
   jobUrl: string;
   jobId: string;
   profileId?: string;
+  accountId?: string;
   profile: Resume;
   applicationPreference?: import("./types.ts").JobSiteStepContext["applicationPreference"];
   resume?: ResumeAttachment;
@@ -95,9 +89,9 @@ const applicationListeners = new Map<string, Set<() => void>>();
 export function subscribeApplication(
   id: string,
   listener: () => void,
+  accountId?: string,
 ): () => void {
-  if (!sessions.has(id))
-    throw new Error("Unknown or expired application session.");
+  requireOwnedSession(id, accountId);
   const listeners = applicationListeners.get(id) ?? new Set<() => void>();
   listeners.add(listener);
   applicationListeners.set(id, listeners);
@@ -155,10 +149,12 @@ function status(session: ApplicationSession) {
 export function getActiveApplication(
   jobId?: string | null,
   profileId = "00000000-0000-4000-8000-000000000001",
+  accountId?: string,
 ) {
+  if (!accountId) throw new Error("Authenticated account identifier required.");
   pruneClosedSessions();
   const session = [...sessions.values()].find(
-    (item) => item.profileId === profileId && (!jobId || item.jobId === jobId),
+    (item) => item.accountId === accountId && item.profileId === profileId && (!jobId || item.jobId === jobId),
   );
   return session ? status(session) : null;
 }
@@ -171,7 +167,7 @@ function pruneClosedSessions() {
       (typeof session.browser.isConnected === "function" &&
         !session.browser.isConnected())
     )
-      void closeApplication(session.id);
+      void closeApplication(session.id, session.accountId);
   }
 }
 
@@ -217,9 +213,8 @@ async function populateSession(session: ApplicationSession) {
 }
 
 /** Pause at the next safe automation boundary without closing the employer browser. */
-export function pauseApplication(id: string) {
-  const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
+export function pauseApplication(id: string, accountId?: string) {
+  const session = requireOwnedSession(id, accountId);
   if (["submitted", "submission_unverified"].includes(session.state))
     throw new Error("Application submission has already been attempted.");
   session.pauseRequested = true;
@@ -231,9 +226,8 @@ export function pauseApplication(id: string) {
 }
 
 /** Only actions explicitly declared by the current site's adapter are visible. */
-export async function getApplicationMenu(id: string) {
-  const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
+export async function getApplicationMenu(id: string, accountId?: string) {
+  const session = requireOwnedSession(id, accountId);
   const adapter = adapterForUrl(session.page.url());
   if (!adapter) return [];
   return listJobSiteMenu(
@@ -253,7 +247,8 @@ export async function getApplicationMenu(id: string) {
 }
 
 /** A menu click invokes exactly one site-owned step; it never submits. */
-export async function runApplicationMenuItem(id: string, itemId: string) {
+export async function runApplicationMenuItem(id: string, itemId: string, accountId?: string) {
+  requireOwnedSession(id, accountId);
   return withRunningSession(id, () =>
     runApplicationMenuItemInternal(id, itemId),
   );
@@ -359,7 +354,9 @@ export async function continueApplication(
   id: string,
   profile?: Resume,
   preference?: ApplicationSession["applicationPreference"] | null,
+  accountId?: string,
 ) {
+  requireOwnedSession(id, accountId);
   return withRunningSession(id, () => {
     if (preference !== undefined)
       sessions.get(id)!.applicationPreference = preference ?? undefined;
@@ -460,7 +457,7 @@ async function continueApplicationInternal(id: string, profile?: Resume) {
     : session.missing.some((name) => name.startsWith("required:"))
       ? `${adapter?.label ?? "The employer"} requires additional information. Complete the listed fields in the employer viewer.`
       : "Current page autofill finished. Review the fields, then continue in the employer viewer when ready.";
-  await refreshScreenshot(id);
+  await refreshScreenshot(id, {}, session.accountId);
   return status(session);
 }
 
@@ -468,9 +465,9 @@ export async function prepareApplicationAccount(
   id: string,
   company: string,
   password?: string,
+  accountId?: string,
 ) {
-  const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
+  const session = requireOwnedSession(id, accountId);
   if (!adapterForUrl(session.page.url()))
     throw new Error("Open the supported employer application first.");
   if (
@@ -493,6 +490,7 @@ export async function prepareApplicationAccount(
       password,
       submitConfigured: true,
       profileId: session.profileId,
+      accountId: session.accountId,
     },
   );
   session.signupPrepared = result;
@@ -508,14 +506,13 @@ export async function prepareApplicationAccount(
     session.message =
       "No registration form was found. Continue in the employer browser or sign in to an existing account.";
   }
-  await refreshScreenshot(id).catch(() => {});
+  await refreshScreenshot(id, {}, session.accountId).catch(() => {});
   return status(session);
 }
 
 /** Read application-specific text answers directly from the employer's form. */
-export async function snapshotEmployerAnswers(id: string) {
-  const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
+export async function snapshotEmployerAnswers(id: string, accountId?: string) {
+  const session = requireOwnedSession(id, accountId);
   if (
     !adapterForUrl(session.page.url()) ||
     new URL(session.page.url()).hostname !== new URL(session.url).hostname
@@ -529,8 +526,9 @@ export async function snapshotEmployerAnswers(id: string) {
 export async function answerApplicationQuestions(
   id: string,
   answers: Record<string, string>,
+  accountId?: string,
 ) {
-  const session = sessions.get(id);
+  const session = requireOwnedSession(id, accountId);
   if (!session || session.state !== "ready_for_review")
     throw new Error(
       "Finish sign-in and prepare the application before answering questions.",
@@ -548,7 +546,7 @@ export async function answerApplicationQuestions(
   session.message = result.unresolved.length
     ? "Some answers need manual attention in the browser viewer."
     : "Supplied answers were filled. Review their exact selections in the browser viewer.";
-  await refreshScreenshot(id).catch(() => {});
+  await refreshScreenshot(id, {}, session.accountId).catch(() => {});
   return { ...status(session), answerResult: result };
 }
 
@@ -556,11 +554,11 @@ export async function prepareApplication({
   jobUrl,
   jobId,
   profileId = "00000000-0000-4000-8000-000000000001",
+  accountId,
   profile,
   applicationPreference,
   resume,
-  launchBrowser = () =>
-    chromium.launch({ headless: process.env.HEADLESS === "true" }),
+  launchBrowser,
   accountSetupRequired = false,
   accountAction,
   company = "",
@@ -569,23 +567,35 @@ export async function prepareApplication({
   const adapter = adapterForUrl(url);
   if (typeof jobId !== "string" || !jobId.trim())
     throw new Error("A job identifier is required.");
-  const sessionKey = profileId + ":" + jobId;
+  const identity = employerAccountIdentity(url, company);
+  if (vaultEnabled(accountId) && identity) credentialKey(profileId, identity, accountId);
+  if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId))
+    throw new Error("Authenticated account identifier required.");
+  const sessionKey = JSON.stringify([accountId, profileId, jobId]);
   pruneClosedSessions();
   if (
     launchingJobs.has(sessionKey) ||
     [...sessions.values()].some(
-      (item) => item.profileId === profileId && item.jobId === jobId,
+      (item) => item.accountId === accountId && item.profileId === profileId && item.jobId === jobId,
     )
   )
     throw new Error("This application already has an open browser session.");
   launchingJobs.add(sessionKey);
   let browser: Browser | undefined;
+  let display: Awaited<ReturnType<typeof openSessionDisplay>> | undefined;
   let directory: string | undefined;
   let id: string | undefined;
   try {
     id = randomUUID();
     directory = await mkdtemp(join(tmpdir(), "moya-apply-"));
-    browser = await launchBrowser();
+    if (launchBrowser) browser = await launchBrowser();
+    else if (process.env.JAA_PRIVATE_DISPLAY === "true") {
+      display = await openSessionDisplay();
+      browser = await chromium.launch({
+        headless: false,
+        env: { ...process.env, DISPLAY: display.display, XAUTHORITY: display.authority },
+      });
+    } else browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
       acceptDownloads: false,
@@ -595,8 +605,10 @@ export async function prepareApplication({
       id,
       jobId,
       profileId,
+      accountId,
       url,
       browser,
+      display,
       context,
       page,
       directory,
@@ -620,17 +632,16 @@ export async function prepareApplication({
         if (frame === page.mainFrame()) emitApplication(session.id);
       });
       page.on("close", () => {
-        void closeApplication(session.id);
+        void closeApplication(session.id, session.accountId);
       });
     }
     if (typeof browser.on === "function")
       browser.on("disconnected", () => {
-        void closeApplication(session.id);
+        void closeApplication(session.id, session.accountId);
       });
 
-    const identity = employerAccountIdentity(url, company);
-    if (identity?.provider === "workday" && vaultEnabled(profileId)) {
-      await observeRegistration(page, profileId, identity);
+    if (identity?.provider === "workday" && vaultEnabled(accountId)) {
+      await observeRegistration(page, profileId, identity, accountId);
     }
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
     // Account sign-in/SSO may redirect to an identity provider. Do not
@@ -649,9 +660,9 @@ export async function prepareApplication({
       await acceptWorkdayCookies(page, url);
     if (adapter?.openApplication)
       await adapter.openApplication(page).catch(() => {});
-    const vaultSignup = identity?.provider === "workday" && vaultEnabled(profileId);
+    const vaultSignup = identity?.provider === "workday" && vaultEnabled(accountId);
     if (vaultSignup) {
-      accountAction = await workdayAccountAction(profileId, identity, accountAction);
+      accountAction = await workdayAccountAction(profileId, identity, accountAction, accountId);
     }
     if (accountAction !== "signup" && adapter?.helpSignIn) {
       try {
@@ -692,6 +703,7 @@ export async function prepareApplication({
             .communications,
           submitConfigured: true,
           profileId,
+          accountId,
         },
       ).catch((error) => {
         if (vaultSignup) throw error;
@@ -735,13 +747,13 @@ export async function prepareApplication({
     emitApplication(id);
     session.message =
       "Fields prepared. Inspect the real employer form, complete missing questions and verify the destination before submitting.";
-    await mkdir(resolve("screenshots"), { recursive: true });
-    await refreshScreenshot(id);
+    await refreshScreenshot(id, {}, session.accountId);
     return status(session);
   } catch (error) {
-    if (id && sessions.has(id)) await closeApplication(id);
+    if (id && sessions.has(id)) await closeApplication(id, accountId);
     else {
       if (browser) await browser.close().catch(() => {});
+      await display?.close().catch(() => {});
       if (directory)
         await rm(directory, { recursive: true, force: true }).catch(() => {});
     }
@@ -751,17 +763,22 @@ export async function prepareApplication({
   }
 }
 
-export function getApplication(id: string) {
-  pruneClosedSessions();
+function requireOwnedSession(id: string, accountId?: string) {
   const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
-  return status(session);
+  if (!accountId || !session || session.accountId !== accountId)
+    throw new Error("Unknown or expired application session.");
+  return session;
+}
+
+export function getApplication(id: string, accountId?: string) {
+  pruneClosedSessions();
+  return status(requireOwnedSession(id, accountId));
 }
 
 /** Observe manual employer navigation without running autofill or submitting. */
-export async function refreshApplicationState(id: string) {
-  getApplication(id);
-  const session = sessions.get(id)!;
+export async function refreshApplicationState(id: string, accountId?: string) {
+  pruneClosedSessions();
+  const session = requireOwnedSession(id, accountId);
   await flushRegistrationCredentials(session.page);
   if (
     session.running ||
@@ -796,9 +813,8 @@ export async function refreshApplicationState(id: string) {
 }
 
 /** User-triggered clipboard insertion; text is neither persisted nor included in status. */
-export async function pasteApplicationText(id: string, text: unknown) {
-  const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
+export async function pasteApplicationText(id: string, text: unknown, accountId?: string) {
+  const session = requireOwnedSession(id, accountId);
   if (typeof text !== "string" || text.length > 100000)
     throw new Error("Invalid clipboard text.");
   if (
@@ -840,25 +856,37 @@ export async function pasteApplicationText(id: string, text: unknown) {
 export async function refreshScreenshot(
   id: string,
   { focus = false }: { focus?: boolean } = {},
+  accountId?: string,
 ) {
-  const session = sessions.get(id);
-  if (!session) throw new Error("Unknown or expired application session.");
+  const session = requireOwnedSession(id, accountId);
   if (focus) await session.page.bringToFront();
-  const path = resolve("screenshots", id + ".png");
-  await mkdir(resolve("screenshots"), { recursive: true });
+  const path = join(session.directory, "screenshot.png");
   await session.page.screenshot({ path, fullPage: false });
   session.screenshot = "/api/apply/" + id + "/screenshot";
   return status(session);
 }
 
-export async function submitApplication(id: string) {
-  if (
-    process.env.CONTAINER_MODE === "true" &&
-    (!process.env.BROWSER_REVIEW_URL || process.env.HEADLESS === "true")
-  )
-    throw new Error("Final submission requires an interactive browser viewer.");
-  const session = sessions.get(id);
-  if (!session || session.state !== "ready_for_review")
+/** Server-only endpoint lookup. Never serialize the socket path to clients. */
+export function getApplicationVncSocket(id: string, accountId: string): string {
+  pruneClosedSessions();
+  const session = requireOwnedSession(id, accountId);
+  const socket = session.display?.vncSocket;
+  if (!socket || !session.browser.isConnected())
+    throw new Error("Interactive viewer unavailable.");
+  return socket;
+}
+
+export async function readApplicationScreenshot(id: string, accountId: string) {
+  const session = requireOwnedSession(id, accountId);
+  return readFile(join(session.directory, "screenshot.png"));
+}
+
+export async function submitApplication(id: string, accountId?: string) {
+  const session = requireOwnedSession(id, accountId);
+  // No session-owned interactive desktop is provisioned yet.
+  if (process.env.CONTAINER_MODE === "true")
+    throw new Error("Final submission requires an isolated interactive browser viewer.");
+  if (session.state !== "ready_for_review")
     throw new Error("Application is not ready for submission.");
   const page = session.page;
   await flushRegistrationCredentials(page);
@@ -899,19 +927,18 @@ export async function submitApplication(id: string) {
     session.state === "submitted"
       ? "The employer page displays an application confirmation. Verify any follow-up steps."
       : "Submit was clicked but no employer confirmation was detected. Check the employer website; do not assume submission succeeded or retry blindly.";
-  await refreshScreenshot(id).catch(() => {});
+  await refreshScreenshot(id, {}, session.accountId).catch(() => {});
   return status(session);
 }
 
-export async function closeApplication(id: string) {
-  const session = sessions.get(id);
-  if (!session) return;
+export async function closeApplication(id: string, accountId?: string) {
+  if (!sessions.has(id)) return;
+  const session = requireOwnedSession(id, accountId);
   sessions.delete(id);
   emitApplication(id);
   applicationListeners.delete(id);
   await session.browser.close().catch(() => {});
+  await session.display?.close().catch(() => {});
   await rm(session.directory, { recursive: true, force: true }).catch(() => {});
-  await rm(resolve("screenshots", id + ".png"), { force: true }).catch(
-    () => {},
-  );
+
 }

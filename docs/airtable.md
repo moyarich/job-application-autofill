@@ -2,7 +2,7 @@
 
 Use **Integrations → Connections** to share tracked applications with an Airtable table. This is optional and does not require an AI model or OpenAI account.
 
-1. Generate a private encryption key with `openssl rand -hex 32`, add it to your untracked `.env` as `MOYA_CONNECTOR_KEY`, and restart the API.
+1. Generate a private encryption key with `openssl rand -hex 32`, add it to your untracked `.env` as `JAA_CONNECTOR_KEY`, and restart the API.
 2. Create an [Airtable personal access token](https://airtable.com/create/tokens) restricted to the intended bases. Grant `schema.bases:read` and `data.records:read`; add `data.records:write` only if you want to export or push changes.
 3. Add an Airtable connection in the dashboard, enter the token, and choose **Test connection**. Connections are read-only by default.
 4. Configure the application mapping: select a base, table, and distinct fields for company, job title, URL and notes. Optionally map all six application statuses to distinct Airtable values.

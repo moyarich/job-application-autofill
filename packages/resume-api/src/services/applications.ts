@@ -26,6 +26,7 @@ export async function prepareSavedApplication(
   profileId: string,
   resumeId: string | undefined,
   payload: Record<string, unknown>,
+  accountId?: string,
 ): Promise<PrepareResult> {
   const savedJob = store
     .getJobList(profileId)
@@ -86,12 +87,13 @@ export async function prepareSavedApplication(
     jobUrl: payload.jobUrl,
     jobId: payload.jobId,
     profileId,
+    accountId,
     profile,
     resume,
     company: savedJob.company,
     accountAction:
       savedJob.accountAction ??
-      (identity?.provider === "workday" && vaultMode(profileId) !== "disabled"
+      (identity?.provider === "workday" && vaultMode() !== "disabled"
         ? undefined
         : "signup"),
   });

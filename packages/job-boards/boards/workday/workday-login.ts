@@ -70,6 +70,7 @@ export async function helpWorkdaySignIn(
     loginAttempted?: boolean;
     url?: string;
     profileId?: string;
+    accountId?: string;
   },
   env: NodeJS.ProcessEnv = process.env,
 ) {
@@ -81,8 +82,8 @@ export async function helpWorkdaySignIn(
     employerHost,
   );
   const pending =
-    session.profileId && vaultEnabled(session.profileId)
-      ? pendingRegistrationLogin(page, session.profileId, employerHost)
+    session.profileId && vaultEnabled(session.accountId)
+      ? pendingRegistrationLogin(page, session.profileId, employerHost, session.accountId)
       : undefined;
   if (
     pending &&
@@ -95,17 +96,17 @@ export async function helpWorkdaySignIn(
     return;
   const override =
     pending ??
-    (session.profileId && identity
-      ? await readEmployerCredentials(session.profileId, identity)
+    (session.profileId && identity && vaultEnabled(session.accountId)
+      ? await readEmployerCredentials(session.profileId, identity, session.accountId)
       : null);
-  if (session.profileId && vaultEnabled(session.profileId) && !override) return;
+  if ((session.accountId || (session.profileId && vaultEnabled(session.accountId))) && !override) return;
   const effectiveEnv = override
     ? {
         ...env,
         WORKDAY_USERNAME: override.email,
         WORKDAY_PASSWORD: override.password,
       }
-    : session.profileId ? {} : env;
+    : env;
   const credentialsForPage = () =>
     workdayCredentials(page.url(), effectiveEnv, { employerHost });
   if (

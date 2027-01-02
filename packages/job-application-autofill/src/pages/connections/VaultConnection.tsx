@@ -14,7 +14,7 @@ const initial: VaultStatus = {
   mode: "disabled",
   configured: false,
   autoUnlock: false,
-  serverUrl: "http://vaultwarden",
+  serverUrl: "https://vaultwarden:80",
 };
 
 export function VaultConnection({ profileId }: { profileId: string }) {
@@ -156,9 +156,9 @@ export function VaultConnection({ profileId }: { profileId: string }) {
             onChange={(event) => setServerUrl(event.target.value)} disabled={busy}/>
         </label>
         <p>
-          For the bundled Docker service, use http://vaultwarden.
-          Open the web vault at <a href="http://localhost:8222" target="_blank"
-          rel="noreferrer">localhost:8222</a>.
+          For the bundled Docker service, use https://vaultwarden:80.
+          Open the web vault at <a href="https://localhost:5176" target="_blank"
+          rel="noreferrer">localhost:5176</a>.
         </p>
         <label>
           Personal API client ID

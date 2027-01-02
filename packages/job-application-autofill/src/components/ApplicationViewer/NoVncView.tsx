@@ -197,9 +197,7 @@ export const NoVncView = forwardRef<
         ) => RemoteFrame;
       };
       if (disposed) return;
-      const socket = new URL("/vnc/websockify", location.href);
-      socket.searchParams.set("session", session);
-      socket.searchParams.set("profile", profile);
+      const socket = new URL("/api/apply/" + encodeURIComponent(session) + "/vnc", location.href);
       socket.protocol = location.protocol === "https:" ? "wss:" : "ws:";
       rfb = new RFB(target, socket.href, {});
       setFit(fit.current);

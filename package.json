@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "api:restart": "docker compose exec -T api sh /app/docker/restart-api.sh",
+    "vaultwarden:register": "bash docker/vaultwarden-register.sh",
     "vaultwarden:start": "docker compose --profile vaultwarden up -d vaultwarden",
     "vaultwarden:stop": "docker compose --profile vaultwarden stop vaultwarden",
     "vaultwarden:status": "docker compose --profile vaultwarden ps -a vaultwarden",

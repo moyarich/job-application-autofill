@@ -39,7 +39,7 @@ function singleHeader(headers: Headers, name: string, label: string) {
 
 /** Transport-independent API: pass the same request shape from Node, Express, Fastify, etc. */
 export function createApiHandler(store: Store, options: { origin: string }) {
-  configureVaultConnectionResolver((profileId) => store.getVaultCredentials(profileId));
+  configureVaultConnectionResolver((accountId) => store.getVaultCredentials(accountId));
   const auth = createAuth(store, options.origin, clearVaultSession);
   const desktop = createDesktop();
   const dispatch = async (req: ApiRequest): Promise<ApiResponse> => {
@@ -132,7 +132,7 @@ export function createProfileHandler(
         return reply(403, { error: "This profile is not available." });
       const resumeIdHeader = singleHeader(headers, "x-resume-id", "resume");
 
-      const context = { req, url, store, profileId, resumeIdHeader };
+      const context = { req, url, store, profileId, accountId: profileId, resumeIdHeader };
       for (const route of routes) {
         const result = await route(context);
         if (result !== undefined) return result;

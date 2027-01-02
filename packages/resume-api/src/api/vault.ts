@@ -14,7 +14,7 @@ export const handleVault: RouteHandler = async ({ req, url, store, profileId }) 
   const saved = store.getVaultConnection(profileId);
   const status = () => ({
     configured: Boolean(store.getVaultConnection(profileId)),
-    serverUrl: store.getVaultConnection(profileId)?.serverUrl ?? "http://vaultwarden",
+    serverUrl: store.getVaultConnection(profileId)?.serverUrl ?? "https://vaultwarden:80",
     autoUnlock: Boolean(store.getVaultConnection(profileId)?.autoUnlock),
     mode: vaultMode(profileId) === "disabled" && saved
       ? "manual" : vaultMode(profileId),

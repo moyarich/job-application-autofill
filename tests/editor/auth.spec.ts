@@ -66,3 +66,16 @@ test("register, switch accounts and sign back into the original profile", async 
     store.close();
   }
 });
+
+test("the dashboard recovers when the API starts after the web server", async ({ page }) => {
+  let ready = false;
+  await page.route("**/auth/session", (route) =>
+    ready ? route.fulfill({ body: "null", contentType: "application/json" }) : route.abort(),
+  );
+  await page.goto("/");
+  await expect(page.getByText(/Reconnecting to API/)).toBeVisible();
+  ready = true;
+  await expect(page.getByText("Sign in", { exact: true }).first()).toBeVisible({
+    timeout: 10000,
+  });
+});

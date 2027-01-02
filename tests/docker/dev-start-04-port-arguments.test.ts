@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDevArgs } from "../../docker/dev.ts";
+import { devProfiles, parseDevArgs } from "../../docker/dev.ts";
 
 describe("development launcher arguments", () => {
   it("preserves default startup and rebuild behavior", () => {
@@ -34,5 +34,18 @@ describe("development launcher arguments", () => {
       /once/,
     );
     expect(() => parseDevArgs(["--unknown"])).toThrow(/Unknown argument/);
+  });
+});
+
+describe("development services", () => {
+  it("adds the local model once and preserves configured profiles", () => {
+    expect(devProfiles({})).toBe("llm");
+    expect(devProfiles({ COMPOSE_PROFILES: "vaultwarden,db-viewer,llm" }))
+      .toBe("vaultwarden,db-viewer,llm");
+  });
+
+  it("skips the bundled model for external providers and custom servers", () => {
+    expect(devProfiles({ RESUME_LLM_PROVIDER: "openai" })).toBe("");
+    expect(devProfiles({ RESUME_LLM_URL: "http://host.docker.internal:4178" })).toBe("");
   });
 });

@@ -22,10 +22,7 @@ import {
 import { retryWorkdayResumeUpload, savedResume } from "./resume/resume.ts";
 import { resumeFields } from "./resume/selectors.ts";
 import { skillsFields } from "./skills/selectors.ts";
-// Avoid loading the board registry while it is registering Workday.
-async function discoverQuestions(page: Page) {
-  return (await import("../../index.ts")).discoverQuestions(page);
-}
+import { discoverQuestions } from "../../question-discovery.ts";
 import { educationFields } from "./education/selectors.ts";
 import { inspectWorkdayFields } from "./menu-status.ts";
 

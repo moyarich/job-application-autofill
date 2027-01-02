@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { employerAccountIdentity } from "@moyarich/job-boards/employer-account";
 import {
   pasteApplicationText,
@@ -13,6 +11,7 @@ import {
   answerApplicationQuestions,
   snapshotEmployerAnswers,
   refreshScreenshot,
+  readApplicationScreenshot,
   submitApplication,
   prepareApplicationAccount,
   closeApplication,
@@ -32,6 +31,7 @@ export const handleApplications: RouteHandler = async ({
   store,
   profileId,
   resumeIdHeader,
+  accountId,
 }) => {
   const savedAnswers = url.pathname.match(
     /^\/api\/applications\/([0-9a-f-]+)\/answers$/,
@@ -112,11 +112,12 @@ export const handleApplications: RouteHandler = async ({
     const active = getActiveApplication(
       url.searchParams.get("jobId"),
       profileId,
+      accountId,
     );
     return reply(200, {
       session: active
         ? {
-            ...(await refreshApplicationState(active.id)),
+            ...(await refreshApplicationState(active.id, accountId)),
             employerAccount: accountForJob(store, profileId, active.jobId),
           }
         : null,
@@ -128,6 +129,7 @@ export const handleApplications: RouteHandler = async ({
       profileId,
       resumeIdHeader,
       record(await req.readJson()),
+      accountId,
     );
     if (result.ok && result.data.state === "submitted")
       store.setJobStatus(profileId, result.data.jobId, "submitted");
@@ -140,26 +142,26 @@ export const handleApplications: RouteHandler = async ({
   );
   if (match) {
     const [, id, action] = match;
-    if (getApplication(id).profileId !== profileId)
+    if (getApplication(id, accountId).profileId !== profileId)
       throw new Error("Application session belongs to another local profile.");
     if (req.method === "GET" && !action)
       return reply(200, {
-        ...(await refreshApplicationState(id)),
+        ...(await refreshApplicationState(id, accountId)),
         employerAccount: accountForJob(
           store,
           profileId,
-          getApplication(id).jobId,
+          getApplication(id, accountId).jobId,
         ),
       });
     if (req.method === "GET" && action === "menu") {
-      const session = await refreshApplicationState(id);
-      return reply(200, { items: await getApplicationMenu(id), session });
+      const session = await refreshApplicationState(id, accountId);
+      return reply(200, { items: await getApplicationMenu(id, accountId), session });
     }
     if (req.method === "POST" && action === "menu") {
       const payload = record(await req.readJson());
       if (typeof payload.itemId !== "string")
         throw new Error("Invalid job-site menu item.");
-      return reply(200, await runApplicationMenuItem(id, payload.itemId));
+      return reply(200, await runApplicationMenuItem(id, payload.itemId, accountId));
     }
     if (req.method === "POST" && action === "account-signup") {
       const body = record(await req.readJson());
@@ -167,12 +169,13 @@ export const handleApplications: RouteHandler = async ({
         throw new Error("Invalid account password.");
       const job = store
         .getJobList(profileId)
-        .jobs.find((item) => item.id === getApplication(id).jobId);
+        .jobs.find((item) => item.id === getApplication(id, accountId).jobId);
       if (!job) throw new Error("Job does not belong to this profile.");
       const updated = await prepareApplicationAccount(
         id,
         job.company,
         body.password as string | undefined,
+        accountId,
       );
       const identity = employerAccountIdentity(job.url, job.company);
       return reply(200, {
@@ -184,14 +187,14 @@ export const handleApplications: RouteHandler = async ({
       return reply(200, {
         answers: store.listApplicationAnswers(
           profileId,
-          getApplication(id).jobId,
+          getApplication(id, accountId).jobId,
         ),
       });
     if (req.method === "POST" && action === "save-answers") {
-      const captured = await snapshotEmployerAnswers(id);
+      const captured = await snapshotEmployerAnswers(id, accountId);
       const answers = store.saveApplicationAnswers(
         profileId,
-        getApplication(id).jobId,
+        getApplication(id, accountId).jobId,
         captured,
       );
       return reply(200, { answers, count: Object.keys(captured).length });
@@ -203,21 +206,22 @@ export const handleApplications: RouteHandler = async ({
         await answerApplicationQuestions(
           id,
           record(payload.answers) as Record<string, string>,
+          accountId,
         ),
       );
     }
     if (req.method === "POST" && action === "pause")
-      return reply(200, pauseApplication(id));
+      return reply(200, pauseApplication(id, accountId));
     if (req.method === "POST" && action === "continue") {
       // Capture answers on the current step before automation moves forward.
-      const captured = await snapshotEmployerAnswers(id).catch(() => ({}));
+      const captured = await snapshotEmployerAnswers(id, accountId).catch(() => ({}));
       if (Object.keys(captured).length)
         store.saveApplicationAnswers(
           profileId,
-          getApplication(id).jobId,
+          getApplication(id, accountId).jobId,
           captured,
         );
-      const session = getApplication(id);
+      const session = getApplication(id, accountId);
       const job = store
         .getJobList(profileId)
         .jobs.find((item) => item.id === session.jobId);
@@ -236,6 +240,7 @@ export const handleApplications: RouteHandler = async ({
         preference?.jobBoard
           ? { jobBoard: preference.jobBoard, data: preference.data }
           : null,
+        accountId,
       );
       if (result.state === "submitted")
         store.setJobStatus(profileId, result.jobId, "submitted");
@@ -243,12 +248,12 @@ export const handleApplications: RouteHandler = async ({
     }
     if (req.method === "POST" && action === "paste") {
       const body = record(await req.readJson());
-      return reply(200, await pasteApplicationText(id, body.text));
+      return reply(200, await pasteApplicationText(id, body.text, accountId));
     }
     if (req.method === "POST" && action === "focus")
-      return reply(200, await refreshScreenshot(id, { focus: true }));
+      return reply(200, await refreshScreenshot(id, { focus: true }, accountId));
     if (req.method === "POST" && action === "snapshot")
-      return reply(200, await refreshScreenshot(id));
+      return reply(200, await refreshScreenshot(id, {}, accountId));
     if (req.method === "POST" && action === "submit") {
       const payload = record(await req.readJson());
       if (
@@ -259,14 +264,14 @@ export const handleApplications: RouteHandler = async ({
           error:
             "Confirm submission and acknowledge reviewing the browser first.",
         });
-      const captured = await snapshotEmployerAnswers(id).catch(() => ({}));
+      const captured = await snapshotEmployerAnswers(id, accountId).catch(() => ({}));
       if (Object.keys(captured).length)
         store.saveApplicationAnswers(
           profileId,
-          getApplication(id).jobId,
+          getApplication(id, accountId).jobId,
           captured,
         );
-      const result = await submitApplication(id);
+      const result = await submitApplication(id, accountId);
       store.setJobStatus(
         profileId,
         result.jobId,
@@ -275,19 +280,19 @@ export const handleApplications: RouteHandler = async ({
       return reply(200, result);
     }
     if (req.method === "POST" && action === "close") {
-      const captured = await snapshotEmployerAnswers(id).catch(() => ({}));
+      const captured = await snapshotEmployerAnswers(id, accountId).catch(() => ({}));
       if (Object.keys(captured).length)
         store.saveApplicationAnswers(
           profileId,
-          getApplication(id).jobId,
+          getApplication(id, accountId).jobId,
           captured,
         );
-      await closeApplication(id);
+      await closeApplication(id, accountId);
       return reply(200, { closed: true });
     }
     if (req.method === "GET" && action === "screenshot") {
-      getApplication(id); // Verify session exists.
-      const file = await readFile(resolve("screenshots", id + ".png"));
+      if (!accountId) return reply(401, { error: "Authentication required." });
+      const file = await readApplicationScreenshot(id, accountId);
       return reply(200, file, "image/png");
     }
   }

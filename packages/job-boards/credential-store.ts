@@ -69,9 +69,13 @@ export function vaultMode(profileId?: string) {
 export function credentialKey(
   profileId: string,
   identity: EmployerAccountIdentity,
+  accountId?: string,
 ) {
+  if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId)) throw new Error("Invalid credential account identifier.");
   return [
     "job-application-autofill",
+    "accounts",
+    accountId,
     profileId,
     identity.provider,
     identity.employerKey,
@@ -95,11 +99,13 @@ export function validateVaultConnection(input: unknown): VaultConnectionConfig {
   let parsed: URL;
   try { parsed = new URL(serverUrl); }
   catch { throw new VaultError("Invalid vault server URL."); }
+  // Upgrade saved connections to the bundled service before sending credentials.
+  if (parsed.href === "http://vaultwarden/") parsed = new URL("https://vaultwarden:80");
   if (
-    (parsed.protocol !== "https:" && parsed.href !== "http://vaultwarden/") ||
+    parsed.protocol !== "https:" ||
     !parsed.hostname || parsed.username || parsed.password ||
     parsed.search || parsed.hash || parsed.pathname !== "/"
-  ) throw new VaultError("Use the internal http://vaultwarden service or an HTTPS Vaultwarden URL.");
+  ) throw new VaultError("Use an HTTPS Vaultwarden URL.");
   return {
     serverUrl: parsed.origin,
     clientId, clientSecret, masterPassword, autoUnlock,
@@ -260,11 +266,11 @@ async function findItem(bw: Command, key: string): Promise<VaultItem | null> {
 export async function readEmployerCredentials(
   profileId: string,
   identity: EmployerAccountIdentity,
+  accountId?: string,
 ): Promise<AccountCredentials | null> {
-  if (!vaultEnabled(profileId)) return null;
-  const item = await withVault(profileId, (bw) =>
-    findItem(bw, credentialKey(profileId, identity)),
-  );
+  const key = credentialKey(profileId, identity, accountId);
+  if (!vaultEnabled(accountId)) return null;
+  const item = await withVault(accountId!, (bw) => findItem(bw, key));
   if (!item) return null;
   if (item.type !== 1 || !item.login?.username || !item.login.password)
     throw new VaultError("Employer credential vault item is invalid.");
@@ -275,20 +281,23 @@ export async function workdayAccountAction(
   profileId: string,
   identity: EmployerAccountIdentity,
   requested?: "signup" | "login",
+  accountId?: string,
 ) {
+  credentialKey(profileId, identity, accountId);
   if (requested === "login") return "login";
-  return (await readEmployerCredentials(profileId, identity)) ? "login" : "signup";
+  return (await readEmployerCredentials(profileId, identity, accountId)) ? "login" : "signup";
 }
 
 export async function saveEmployerCredentials(
   profileId: string,
   identity: EmployerAccountIdentity,
   credentials: AccountCredentials,
+  accountId?: string,
 ): Promise<void> {
-  if (!vaultEnabled(profileId))
+  if (!vaultEnabled(accountId))
     throw new VaultError("Connect Vaultwarden before saving employer credentials.");
-  const name = credentialKey(profileId, identity);
-  return withVault(profileId, async (bw) => {
+  const name = credentialKey(profileId, identity, accountId);
+  return withVault(accountId!, async (bw) => {
     const existing = await findItem(bw, name);
     if (existing) {
       if (

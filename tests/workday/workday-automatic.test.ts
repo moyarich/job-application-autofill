@@ -52,7 +52,7 @@ it("scopes Workday decisions by host and requisition", () => {
 });
 it("honors consent, fills prior employment, stops at missing fields and submits one matching review only", async () => {
   const dir = await mkdtemp(join(tmpdir(), "workday-test-"));
-  vi.stubEnv("MOYA_DB_PATH", join(dir, "test.sqlite"));
+  vi.stubEnv("JAA_DB_PATH", join(dir, "test.sqlite"));
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();

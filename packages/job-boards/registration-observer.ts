@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import {
   saveEmployerCredentials,
+  credentialKey,
   type AccountCredentials,
 } from "./credential-store.ts";
 import type { EmployerAccountIdentity } from "./employer-account.ts";
@@ -11,6 +12,7 @@ type Observer = {
   pendingLogin: (
     profile: string,
     host: string,
+    accountId?: string,
   ) => AccountCredentials | undefined;
 };
 const observers = new WeakMap<Page, Observer>();
@@ -20,7 +22,9 @@ export async function observeRegistration(
   page: Page,
   profileId: string,
   identity: EmployerAccountIdentity,
+  accountId?: string,
 ) {
+  credentialKey(profileId, identity, accountId);
   if (observers.has(page)) return;
   const origin = "https://" + identity.host;
   let pending: AccountCredentials | undefined;
@@ -76,7 +80,7 @@ export async function observeRegistration(
       return;
     saving = true;
     try {
-      await saveEmployerCredentials(profileId, identity, pending);
+      await saveEmployerCredentials(profileId, identity, pending, accountId);
       saved = true;
       pending = undefined;
       failure = false;
@@ -94,8 +98,8 @@ export async function observeRegistration(
   observers.set(page, {
     state: () =>
       failure ? "failed" : pending ? "pending" : saved ? "saved" : undefined,
-    pendingLogin: (profile, host) =>
-      !closed && profile === profileId && host === identity.host && safe()
+    pendingLogin: (profile, host, account) =>
+      !closed && account === accountId && profile === profileId && host === identity.host && safe()
         ? pending
         : undefined,
     check: async () => {
@@ -225,8 +229,9 @@ export function pendingRegistrationLogin(
   page: Page,
   profile: string,
   host: string,
+  accountId?: string,
 ) {
-  return observers.get(page)?.pendingLogin(profile, host);
+  return observers.get(page)?.pendingLogin(profile, host, accountId);
 }
 
 export function registrationVaultState(page: Page) {

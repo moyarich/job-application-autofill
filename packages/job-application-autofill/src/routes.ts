@@ -3,6 +3,9 @@ import { Cpu, BriefcaseBusiness, FileText, FileUp, UserRound, ContactRound, Slid
 /** Canonical frontend paths. Define route URLs here, not in components or actions. */
 export const routes = {
   home: "/",
+  register: "/register",
+  login: "/login",
+  changePassword: "/account/password",
   applications: "/applications",
   applicationReview: "/apply/:applicationId",
   applicationViewer: "/application-viewer",

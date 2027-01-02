@@ -498,7 +498,7 @@ function Connections({ profileId }: { profileId: string }) {
               </>
             )}
             <p>
-              Configure MOYA_CONNECTOR_KEY on the server before saving. Tokens
+              Configure JAA_CONNECTOR_KEY on the server before saving. Tokens
               are not returned to the dashboard.
             </p>
             <div className="actions">

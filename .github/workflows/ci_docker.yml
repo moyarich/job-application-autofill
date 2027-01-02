@@ -37,8 +37,6 @@ jobs:
       WEB_VNC_PASSWORD: "testpass123"
     steps:
       - uses: actions/checkout@v7
-      - name: Provision local test encryption key
-        run: npm run secrets:setup
       - name: Validate Compose definition
         run: docker compose config --quiet
       - name: Build native ARM64 API and frontend images
@@ -51,15 +49,14 @@ jobs:
       WEB_VNC_PASSWORD: "testpass123"
     steps:
       - uses: actions/checkout@v7
-      - name: Provision local test encryption key
-        run: npm run secrets:setup
       - name: Validate Compose definition
         run: docker compose config --quiet
       - name: Build API and frontend images
         run: docker compose build
       - name: Start application
         run: |
-          mkdir -p sqlite-data
+          mkdir -p sqlite-data .secrets
+          (umask 077; openssl rand -hex 32 > .secrets/encryption_key)
           docker compose up -d --no-build --pull never
       - name: Verify installed OCR and browser runtimes
         run: |
@@ -95,9 +92,11 @@ jobs:
           done
           curl --fail --silent --show-error http://127.0.0.1:5173/ | grep -q '<div id="root"></div>'
           curl --fail --silent --show-error http://127.0.0.1:5173/api/health | grep -q '"ok":true'
-          test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5173/vnc/vnc.html)" = 401
-          curl -fsS -c "$RUNNER_TEMP/moya.cookies" -H "X-Moya-Client: dashboard" -H "Content-Type: application/json" --data "{\"username\":\"ci-user\",\"password\":\"$(openssl rand -hex 24)\"}" http://127.0.0.1:5173/auth/register >/dev/null
-          curl -fsS -b "$RUNNER_TEMP/moya.cookies" http://127.0.0.1:5173/vnc/vnc.html | grep -qi novnc
+          curl --fail --silent --show-error http://127.0.0.1:5173/vnc/core/rfb.js -o /tmp/moya-rfb.js
+          grep -q RFB /tmp/moya-rfb.js
+          curl --fail --silent --show-error http://127.0.0.1:5174/api/health | grep -q '"ok":true'
+          # The removed shared desktop must not be reachable.
+          ! curl --max-time 2 --silent --fail http://127.0.0.1:5173/vnc/vnc.html >/dev/null
           # The raw VNC port is private to the API container.
           ! curl --max-time 2 --silent --fail http://127.0.0.1:6080/vnc.html >/dev/null
       - name: Check Xvfb keyboard mapping for unresolved XF86 symbols

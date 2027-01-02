@@ -1,0 +1,2 @@
+FROM adminer:4.8.1
+COPY docker/adminer-local-login.php /var/www/html/plugins-enabled/99-local-login.php
