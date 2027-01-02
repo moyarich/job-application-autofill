@@ -186,7 +186,7 @@ export const NoVncView = forwardRef<
     void (async () => {
       if (!session)
         throw new Error("Open the browser from an application page.");
-      const modulePath = "/vendor/novnc/core/rfb.js";
+      const modulePath = "/vnc/core/rfb.js";
       const { default: RFB } = (await import(
         /* @vite-ignore */ modulePath
       )) as {
