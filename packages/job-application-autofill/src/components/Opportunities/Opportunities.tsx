@@ -1,4 +1,5 @@
 import { JobDescription } from "../JobDescription/JobDescription";
+import { RichTextEditor } from "../RichTextEditor/RichTextEditor";
 import { applicationReviewPath } from "../../routes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TrackerData } from "../../types/feature-props";
@@ -25,6 +26,7 @@ import {
   Pencil,
   StickyNote,
   X,
+  ChevronRight,
 } from "lucide-react";
 
 import { statusLabels } from "../../constants/fields";
@@ -233,40 +235,58 @@ export function Opportunities({
               {metadataBusy ? "Reading posting…" : "Add application"}
             </button>
             {newJob.url && !metadataBusy && (
-              <div className="detected-job-summary">
-                <h3>Review job details</h3>
-                <div className="application-edit-fields">
-                  {([
-                    ["location", "Location"],
-                    ["employmentType", "Employment type"],
-                    ["requisitionId", "Requisition ID"],
-                    ["salary", "Salary"],
-                  ] as const).map(([key, label]) => (
-                    <label key={key}>
-                      {label}
-                      <input
-                        value={jobDetails?.[key] ?? ""}
-                        placeholder="Not detected"
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          setJobDetails((old) => ({ ...old, [key]: value }));
-                        }}
+              <details className="detected-job-summary">
+                <summary>
+                  <span className="detected-job-heading">
+                    <ChevronRight size={17} aria-hidden="true" />
+                    <span>Review job details</span>
+                  </span>
+                  <span className="detected-job-hint">Location, salary, employment type and description</span>
+                </summary>
+                <div className="detected-job-content">
+                  <div className="application-edit-fields">
+                    {([
+                      ["location", "Location"],
+                      ["employmentType", "Employment type"],
+                      ["requisitionId", "Requisition ID"],
+                      ["salary", "Salary"],
+                    ] as const).map(([key, label]) => (
+                      <label key={key}>
+                        {label}
+                        <input
+                          value={jobDetails?.[key] ?? ""}
+                          placeholder="Not detected"
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setJobDetails((old) => ({ ...old, [key]: value }));
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <details className="detected-description">
+                    <summary>
+                      <span className="detected-job-heading">
+                        <ChevronRight size={16} aria-hidden="true" />
+                        Job description
+                      </span>
+                      <span className="detected-job-hint">
+                        {jobDetails?.description ? "Detected · review or edit" : "Not detected · add manually"}
+                      </span>
+                    </summary>
+                    <div className="detected-description-editor">
+                      <RichTextEditor
+                        label="Job description"
+                        value={jobDetails?.description ?? ""}
+                        onChange={(description) =>
+                          setJobDetails((old) => ({ ...old, description }))
+                        }
+                        placeholder="Paste or write the job description"
                       />
-                    </label>
-                  ))}
-                  <label>
-                    Job description
-                    <textarea
-                      value={jobDetails?.description ?? ""}
-                      placeholder="Not detected"
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setJobDetails((old) => ({ ...old, description: value }));
-                      }}
-                    />
-                  </label>
+                    </div>
+                  </details>
                 </div>
-              </div>
+              </details>
             )}
           </form>
           {metadataBusy && (
