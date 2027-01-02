@@ -36,12 +36,12 @@ export function createNodeServer(
       // Serve only the installed, read-only noVNC client assets. Never proxy a shared desktop.
       if (req.url.pathname.startsWith("/vnc/") && req.method === "GET") {
         const path = req.url.pathname.slice("/vnc/".length);
-        if (/^(?:core|vendor)\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|css)$/.test(path) && !path.split("/").includes("..")) {
+        if (/^(?:core|vendor)\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:m?js|css)$/.test(path) && !path.split("/").includes("..")) {
           const asset = "/usr/share/novnc/" + path;
           try {
             const info = await stat(asset);
             if (info.isFile() && info.size <= 2_000_000) {
-              response.writeHead(200, { "Content-Type": path.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+              response.writeHead(200, { "Content-Type": /\.m?js$/.test(path) ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
               createReadStream(asset).on("error", () => response.destroy()).pipe(response);
               return;
             }
@@ -49,7 +49,7 @@ export function createNodeServer(
         }
       }
       if (req.url.pathname.startsWith("/vnc/") || req.url.pathname === "/vnc") {
-        response.writeHead(503, { "Cache-Control": "no-store" });
+        response.writeHead(handler.auth.current(req.headers) ? 404 : 401, { "Cache-Control": "no-store" });
         response.end();
         return;
       }

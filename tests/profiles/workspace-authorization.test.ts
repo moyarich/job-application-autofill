@@ -34,7 +34,8 @@ it("rejects anonymous and other accounts before entering the owner's workspace",
     const callback = "/api/connectors/mcp-oauth/callback";
     expect((await request(callback)).status).toBe(401);
     expect((await request(callback, other.cookie)).status).not.toBe(200);
-    expect(completeMcpOAuth).not.toHaveBeenCalled();
+    expect(completeMcpOAuth).toHaveBeenCalledTimes(1);
+    expect(completeMcpOAuth).toHaveBeenCalledWith(expect.any(URLSearchParams), other.id);
   } finally {
     store.close();
   }

@@ -55,7 +55,8 @@ jobs:
         run: docker compose build
       - name: Start application
         run: |
-          mkdir -p sqlite-data
+          mkdir -p sqlite-data .secrets
+          (umask 077; openssl rand -hex 32 > .secrets/encryption_key)
           docker compose up -d --no-build --pull never
       - name: Verify installed OCR and browser runtimes
         run: |
@@ -91,7 +92,9 @@ jobs:
           done
           curl --fail --silent --show-error http://127.0.0.1:5173/ | grep -q '<div id="root"></div>'
           curl --fail --silent --show-error http://127.0.0.1:5173/api/health | grep -q '"ok":true'
-          curl --fail --silent --show-error http://127.0.0.1:5173/vnc/core/rfb.js | grep -q 'RFB'
+          curl --fail --silent --show-error http://127.0.0.1:5173/vnc/core/rfb.js -o /tmp/moya-rfb.js
+          grep -q RFB /tmp/moya-rfb.js
+          curl --fail --silent --show-error http://127.0.0.1:4177/api/health | grep -q '"ok":true'
           # The removed shared desktop must not be reachable.
           ! curl --max-time 2 --silent --fail http://127.0.0.1:5173/vnc/vnc.html >/dev/null
           # The raw VNC port is private to the API container.
@@ -108,13 +111,13 @@ jobs:
         run: docker compose exec -T api npx --no-install vitest run tests/ats
       - name: Verify SQLite persists after Compose shutdown and restart
         run: |
-          docker compose exec -T api sh -c 'test -f /app/data/job_application_autofill.sqlite && printf "persistent" > /app/data/.ci-volume-marker'
-          test -f sqlite-data/job_application_autofill.sqlite
+          docker compose exec -T api sh -c 'test -f /app/data/workspace-v22.sqlite && printf "persistent" > /app/data/.ci-volume-marker'
+          test -f sqlite-data/workspace-v22.sqlite
           test "$(cat sqlite-data/.ci-volume-marker)" = persistent
           docker compose down
           docker compose up -d --no-build
-          docker compose exec -T api sh -c 'test -f /app/data/job_application_autofill.sqlite && test "$(cat /app/data/.ci-volume-marker)" = persistent'
-          test -f sqlite-data/job_application_autofill.sqlite
+          docker compose exec -T api sh -c 'test -f /app/data/workspace-v22.sqlite && test "$(cat /app/data/.ci-volume-marker)" = persistent'
+          test -f sqlite-data/workspace-v22.sqlite
           test "$(cat sqlite-data/.ci-volume-marker)" = persistent
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:5173/api/health | grep -q '"ok":true'; then
@@ -126,7 +129,7 @@ jobs:
           exit 1
       - name: Verify SQLite directory is ignored by Git and Docker builds
         run: |
-          git check-ignore -q sqlite-data/job_application_autofill.sqlite
+          git check-ignore -q sqlite-data/workspace-v22.sqlite
           grep -qx 'sqlite-data/' .dockerignore
       - name: Container logs
         if: failure()
