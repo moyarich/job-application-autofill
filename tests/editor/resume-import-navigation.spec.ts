@@ -79,9 +79,9 @@ for (const width of [1440, 375]) {
       page.getByRole("button", { name: "Browse files" }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Import resume", exact: true }),
+      page.getByRole("button", { name: "Save", exact: true }),
     ).toBeInViewport();
-    await page.getByRole("button", { name: "Cancel import" }).click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Choose another file" }),
     ).toBeVisible();

@@ -132,10 +132,10 @@ function ContactImportDecision({
             void confirmImport(hasLinkedContact ? strategy : "resume")
           }
         >
-          Import resume
+          Save
         </button>
         <button className="secondary" type="button" onClick={cancelImport}>
-          Cancel import
+          Cancel
         </button>
       </div>
     </section>
