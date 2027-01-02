@@ -136,7 +136,9 @@ export function VaultConnection({ profileId }: { profileId: string }) {
           </p>
           <ol>
             <li>
-              Create your Vaultwarden account, then open the{" "}
+              Use the Vaultwarden web vault's <strong>Create account</strong>
+              flow to create your vault and its encryption keys. JAA does not
+              create or choose your master password. Open the{" "}
               <a href="https://localhost:5176" target="_blank" rel="noreferrer">
                 Vaultwarden web vault
               </a>. For the bundled local server, sign-up is normally closed;
