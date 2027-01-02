@@ -1,4 +1,4 @@
-export { checkVault, vaultMode, VaultError } from "./credential-store.ts";
+export { checkVault, clearVaultSession, vaultMode, VaultError } from "./credential-store.ts";
 import {
   workdayOptions,
   acceptWorkdayCookies,
