@@ -20,7 +20,7 @@ test("viewer connects through the session-scoped proxy without receiving an envi
       constructor(target,url,options) {
         super();
         if(options.credentials?.password) throw new Error('Browser must not receive VNC password');
-        if(!url.includes('session=aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaaa')) throw new Error('Missing session');
+        if(new URL(url).pathname !== '/api/apply/aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaaa/vnc') throw new Error('Missing session');
         target.textContent='Authenticated viewer';
         setTimeout(()=>this.dispatchEvent(new Event('connect')),0);
       }
