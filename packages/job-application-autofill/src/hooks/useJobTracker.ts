@@ -21,6 +21,7 @@ interface JobTracker {
       url: string;
     }>
   >;
+  setJobDetails: React.Dispatch<React.SetStateAction<JobPostingDetails | null>>;
   metadataBusy: boolean;
   metadataError: string;
   search: string;
@@ -32,7 +33,7 @@ interface JobTracker {
 }
 
 export function useJobTracker(workspace: JobTrackerData): JobTracker {
-  const { jobs, setJobs, setMessage, activeProfileId } = workspace;
+  const { jobs, setJobs, setMessage, activeProfileId, activeResumeId } = workspace;
   const [newJob, setNewJob] = useState({ company: "", role: "", url: "" });
   const [jobDetails, setJobDetails] = useState<JobPostingDetails | null>(null);
   const [search, setSearch] = useState("");
@@ -42,12 +43,19 @@ export function useJobTracker(workspace: JobTrackerData): JobTracker {
   useEffect(() => {
     const url = newJob.url.trim();
     setJobDetails(null);
+    setNewJob((current) => ({
+      ...current,
+      company: current.company === autoFilled.current.company ? "" : current.company,
+      role: current.role === autoFilled.current.role ? "" : current.role,
+    }));
+    autoFilled.current = { company: "", role: "" };
     if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(url)) {
       setMetadataError("");
       setMetadataBusy(false);
       return;
     }
     setMetadataBusy(true);
+    setMetadataError("");
     let cancelled = false;
     const timer = setTimeout(async () => {
       setMetadataBusy(true);
@@ -89,7 +97,7 @@ export function useJobTracker(workspace: JobTrackerData): JobTracker {
       } catch {
         if (!cancelled)
           setMetadataError(
-            "This site did not provide job details. Enter the company and role manually.",
+            "Job details could not be detected. Review the missing fields.",
           );
       } finally {
         if (!cancelled) setMetadataBusy(false);
@@ -111,6 +119,7 @@ export function useJobTracker(workspace: JobTrackerData): JobTracker {
           newJob.role,
           jobDetails?.postingUrl || newJob.url,
         ),
+        resumeId: activeResumeId,
         ...(jobDetails ? { details: jobDetails } : {}),
       };
       if (
@@ -143,6 +152,7 @@ export function useJobTracker(workspace: JobTrackerData): JobTracker {
 
   return {
     jobDetails,
+    setJobDetails,
     newJob,
     setNewJob,
     metadataBusy,
