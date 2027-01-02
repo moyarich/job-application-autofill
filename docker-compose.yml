@@ -115,9 +115,6 @@ services:
       - ./sqlite-data:/data:${MOYA_DB_VIEWER_ACCESS:-ro}
     environment:
       MOYA_DB_VIEWER_PASSWORD: "${MOYA_DB_VIEWER_PASSWORD:-}"
-    depends_on:
-      api:
-        condition: service_healthy
 
 
 volumes:
