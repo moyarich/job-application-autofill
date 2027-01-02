@@ -98,6 +98,17 @@ function cleanup() {
   for (const entry of automatic.values()) rmSync(entry.directory, { recursive: true, force: true });
 }
 
+export function clearVaultSession(accountId: string): void {
+  const existing = automatic.get(accountId);
+  if (!existing) return;
+  automatic.delete(accountId);
+  if (!automatic.size) process.off("exit", cleanup);
+  // Do not remove CLI state while an operation for this account is in flight.
+  void (queues.get(accountId) ?? Promise.resolve()).then(() =>
+    rm(existing.directory, { recursive: true, force: true }),
+  );
+}
+
 export function vaultMode() {
   if (!vaultEnabled()) return "disabled";
   return process.env.MOYA_VAULT_AUTO === "true" ? "automatic" : "manual";

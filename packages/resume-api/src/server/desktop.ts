@@ -16,14 +16,14 @@ export function createDesktop() {
   async function release() {
     if (!owner || pending) return;
     const session = owner;
-    if (!ending && getActiveApplication(null, session.profileId)) return;
+    if (!ending && getActiveApplication(null, session.profileId, session.profileId)) return;
     pending++;
     try {
       for (const close of tunnels) close();
       tunnels.clear();
       let app;
-      while ((app = getActiveApplication(null, session.profileId)))
-        await closeApplication(app.id);
+      while ((app = getActiveApplication(null, session.profileId, session.profileId)))
+        await closeApplication(app.id, session.profileId);
       session.listeners.delete(end);
       owner = undefined;
       ending = false;

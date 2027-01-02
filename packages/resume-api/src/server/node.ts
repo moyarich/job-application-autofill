@@ -129,7 +129,7 @@ export function createNodeServer(
       const contentType = result.contentType ?? "application/json";
       response.writeHead(result.status, {
         "Content-Type": contentType,
-        ...(result.setCookie ? { "Set-Cookie": result.setCookie } : {}),
+        ...(result.cookie ? { "Set-Cookie": result.cookie } : {}),
         "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
